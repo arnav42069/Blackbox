@@ -1,0 +1,58 @@
+import json
+
+from conftest import call
+from test_api import new
+
+
+async def test_workspace_proposal_requires_exact_approval_and_persists_evidence(client, app, mock_ollama):
+    sid = await new(client)
+    other = await new(client)
+    (app.state.settings.data_dir / 'workspace' / 'fixture.txt').write_text('release=paused\n')
+    mock_ollama.replies = [{'content': json.dumps({
+        'intent': 'Check the release marker',
+        'tasks': [{'id': 'read', 'action': 'read', 'path': 'fixture.txt', 'expected': 'contains', 'value': 'release=ready'}],
+    })}]
+    route = f'/api/sessions/{sid}/workspace-objective'
+    proposed = (await client.post(route + '/plan', json={'instruction': 'Confirm fixture.txt contains release=ready'})).json()
+    assert proposed['actions'] == [] and proposed['can_run']
+    approval = {'objective_id': proposed['id'], 'revision': proposed['revision']}
+    wrong = await client.post(f'/api/sessions/{other}/workspace-objective/run', json=approval)
+    assert wrong.status_code == 400
+    accepted = await client.post(route + '/run', json=approval)
+    assert accepted.status_code == 202
+    await app.state.workspace_objectives.active[sid]
+    snapshot = (await client.get(route)).json()
+    assert snapshot['state']['status'] == 'failed'
+    evidence, = snapshot['actions']
+    assert evidence['observation']['text'] == 'release=paused\n'
+    assert snapshot['state']['tasks'][0]['evidence_id'] == evidence['id']
+    stale = await client.post(route + '/run', json=approval)
+    assert stale.status_code == 400
+
+
+async def test_command_proposal_repair_exact_approval_and_recorded_results(client, app, mock_ollama):
+    sid = await new(client)
+    wrong_sid = await new(client)
+    invalid = call('diagnostics.run_command', command='echo marker')
+    valid = call('diagnostics.run_command', command='echo', text='marker')
+    mock_ollama.replies = [invalid, valid, {'content': '{"count":1,"statuses":["success"],"echo":"marker"}'}]
+    route = f'/api/sessions/{sid}/diagnostics'
+    response = await client.post(route + '/plan', json={'instruction': 'Echo marker'})
+    assert response.status_code == 200, response.text
+    plan = response.json()
+    assert plan['status'] == 'proposed' and plan['planning_turns'] == 2
+    assert plan['commands'] == [{'command': 'echo', 'text': 'marker'}]
+    assert plan['results'] == []
+    approval = {'run_id': plan['id'], 'revision': plan['revision']}
+    unapproved = await client.post(f'/api/sessions/{wrong_sid}/diagnostics/run', json=approval)
+    assert unapproved.status_code == 400
+    assert (await client.post(route + '/run', json=approval)).status_code == 202
+    await app.state.command_sessions.active[sid]
+    snapshot = (await client.get(route)).json()
+    result, = snapshot['results']
+    assert result['stdout'] == 'marker\n' and result['stderr'] == ''
+    assert result['exit_code'] == 0 and snapshot['review']['verified']
+    events = [item for item in app.state.db.events(sid) if item.get('diagnostic_id') == plan['id']]
+    types = [item['type'] for item in events]
+    assert types.index('diagnostic_started') < types.index('diagnostic_output') < types.index('diagnostic_result')
+    assert (await client.post(route + '/run', json=approval)).status_code == 400

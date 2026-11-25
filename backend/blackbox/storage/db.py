@@ -51,6 +51,24 @@ class Database:
             args_json TEXT, output_json TEXT, exit_code INTEGER, status TEXT, started_at REAL, ended_at REAL);
         CREATE TABLE IF NOT EXISTS task_goals (
             session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, payload_json TEXT, updated_at REAL);
+        CREATE TABLE IF NOT EXISTS diagnostic_runs (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
+            revision TEXT NOT NULL, request TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL,
+            commands_json TEXT NOT NULL, results_json TEXT NOT NULL DEFAULT '[]',
+            review_json TEXT NOT NULL DEFAULT 'null', note TEXT, created_at REAL NOT NULL, ended_at REAL,
+            planning_turns INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS diagnostic_runs_session ON diagnostic_runs(session_id, created_at);
+        CREATE TABLE IF NOT EXISTS workspace_objectives (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
+            revision TEXT NOT NULL, state_json TEXT NOT NULL, metrics_json TEXT NOT NULL,
+            created_at REAL NOT NULL, updated_at REAL NOT NULL, replans INTEGER NOT NULL DEFAULT 0,
+            failure TEXT, failures_json TEXT NOT NULL DEFAULT '[]');
+        CREATE INDEX IF NOT EXISTS workspace_objectives_session ON workspace_objectives(session_id, created_at);
+        CREATE TABLE IF NOT EXISTS workspace_objective_actions (
+            id TEXT PRIMARY KEY, objective_id TEXT NOT NULL REFERENCES workspace_objectives ON DELETE CASCADE,
+            task_id TEXT NOT NULL, action TEXT NOT NULL, path TEXT NOT NULL, status TEXT NOT NULL,
+            started_at REAL NOT NULL, ended_at REAL, observation_json TEXT);
+        CREATE INDEX IF NOT EXISTS workspace_objective_actions_id ON workspace_objective_actions(objective_id, started_at);
         CREATE TABLE IF NOT EXISTS scan_results (
             id TEXT PRIMARY KEY, session_id TEXT REFERENCES sessions ON DELETE CASCADE,
             scope_key TEXT, tool TEXT, args_json TEXT, target TEXT, observed_at REAL,

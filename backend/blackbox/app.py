@@ -37,6 +37,23 @@ class Approval(BaseModel):
     approve: bool
 
 
+class WorkspaceObjectiveInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instruction: str = Field(min_length=1, max_length=4000)
+
+
+class WorkspaceObjectiveApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    objective_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    revision: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
+class DiagnosticApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    revision: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
 def create_app(settings: Settings | None = None, transport=None):
     settings = settings or Settings()
     settings.prepare()
@@ -45,12 +62,20 @@ def create_app(settings: Settings | None = None, transport=None):
     auth = Auth()
     ollama = OllamaClient(settings, db, transport)
     agent = Agent(settings, db, ollama)
+    from .core.workspace_objectives import WorkspaceObjectives
+    objectives = WorkspaceObjectives(settings, db, ollama)
+    objectives.recover()
+    from .core.command_sessions import CommandSessions
+    commands = CommandSessions(settings, db, ollama)
+    commands.recover()
     from .dependencies import detect
     dependencies = detect()
 
     @asynccontextmanager
     async def lifespan(app):
         yield
+        await commands.shutdown()
+        await objectives.shutdown()
         await agent.shutdown()
         await ollama.close()
         db.close()
@@ -58,6 +83,8 @@ def create_app(settings: Settings | None = None, transport=None):
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.db, app.state.auth = settings, db, auth
     app.state.ollama, app.state.agent = ollama, agent
+    app.state.workspace_objectives = objectives
+    app.state.command_sessions = commands
     app.state.dependencies = dependencies
     app.state.draining_events = False
     app.add_middleware(SecurityMiddleware, auth=auth, port=settings.port)
@@ -86,7 +113,7 @@ def create_app(settings: Settings | None = None, transport=None):
 
     def idle(sid):
         session(sid)
-        if agent.active(sid):
+        if agent.active(sid) or objectives.busy(sid) or commands.busy(sid):
             raise HTTPException(409, "Run already active; stop it before changing this session")
 
     @app.get("/api/health")
@@ -107,7 +134,8 @@ def create_app(settings: Settings | None = None, transport=None):
 
     @app.patch("/api/config")
     async def update_config(body: Preferences):
-        if any(agent.active(sid) for sid in agent.tasks):
+        if (any(agent.active(sid) for sid in agent.tasks) or objectives.active or objectives.planning
+                or commands.active or commands.planning):
             raise HTTPException(409, "Stop active runs before changing settings")
         settings.save_preferences(body)
         prune(settings, db)
@@ -154,6 +182,55 @@ def create_app(settings: Settings | None = None, transport=None):
         idle(sid)
         db.execute("UPDATE sessions SET model=? WHERE id=?", (prefs.model, sid))
         return session(sid)
+
+    @app.get("/api/sessions/{sid}/workspace-objective")
+    async def get_workspace_objective(sid: str):
+        session(sid)
+        return objectives.load(sid)
+
+    @app.post("/api/sessions/{sid}/workspace-objective/plan")
+    async def plan_workspace_objective(sid: str, body: WorkspaceObjectiveInput):
+        idle(sid)
+        return await objectives.propose(sid, session(sid)["model"], body.instruction)
+
+    @app.post("/api/sessions/{sid}/workspace-objective/replan")
+    async def replan_workspace_objective(sid: str):
+        idle(sid)
+        return await objectives.propose(sid, session(sid)["model"], "", replan=True)
+
+    @app.post("/api/sessions/{sid}/workspace-objective/run", status_code=202)
+    async def run_workspace_objective(sid: str, body: WorkspaceObjectiveApproval):
+        idle(sid)
+        objectives.begin(sid, body.objective_id, body.revision)
+        return {"accepted": True}
+
+    @app.post("/api/sessions/{sid}/workspace-objective/stop")
+    async def stop_workspace_objective(sid: str):
+        session(sid)
+        objectives.stop(sid)
+        return {"accepted": True}
+
+    @app.get("/api/sessions/{sid}/diagnostics")
+    async def get_diagnostics(sid: str):
+        session(sid)
+        return commands.load(sid)
+
+    @app.post("/api/sessions/{sid}/diagnostics/plan")
+    async def plan_diagnostics(sid: str, body: WorkspaceObjectiveInput):
+        idle(sid)
+        return await commands.propose(sid, session(sid)["model"], body.instruction)
+
+    @app.post("/api/sessions/{sid}/diagnostics/run", status_code=202)
+    async def run_diagnostics(sid: str, body: DiagnosticApproval):
+        idle(sid)
+        commands.begin(sid, body.run_id, body.revision)
+        return {"accepted": True}
+
+    @app.post("/api/sessions/{sid}/diagnostics/stop")
+    async def stop_diagnostics(sid: str):
+        session(sid)
+        commands.stop(sid)
+        return {"accepted": True}
 
     @app.get("/api/ssh-profiles")
     async def ssh_profiles():
@@ -315,6 +392,8 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.delete("/api/sessions/{sid}")
     async def delete_session(sid: str):
         session(sid)
+        if objectives.busy(sid) or commands.busy(sid):
+            raise HTTPException(409, 'Stop the active diagnostics or workspace objective before deleting this session.')
         await agent.cancel(sid)
         for attachment in db.rows("SELECT path FROM attachments WHERE session_id=?", (sid,)):
             Path(attachment["path"]).unlink(missing_ok=True)
