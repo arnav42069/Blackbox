@@ -144,10 +144,10 @@ class OllamaClient:
     def _think_digest(self, model):
         return next((entry['digest'] for entry in self.cache or [] if entry['name'] == model), None)
 
-    async def chat(self, model, messages, tools=None, *, response_format=None):
+    async def chat(self, model, messages, tools=None, *, response_format=None, temperature=None):
         p = self.settings.prefs
         digest = self._think_digest(model)
-        body = {"model": model, "messages": messages, "stream": False, "options": {"num_ctx": p.num_ctx, "temperature": p.temperature}, "keep_alive": p.keep_alive}
+        body = {"model": model, "messages": messages, "stream": False, "options": {"num_ctx": p.num_ctx, "temperature": p.temperature if temperature is None else temperature}, "keep_alive": p.keep_alive}
         if tools:
             body["tools"] = tools
         if response_format is not None:

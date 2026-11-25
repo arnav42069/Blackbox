@@ -42,9 +42,12 @@ class WorkspaceObjectiveInput(BaseModel):
     instruction: str = Field(min_length=1, max_length=4000)
 
 
-class WorkspaceObjectiveApproval(BaseModel):
+class WorkspaceObjectiveControl(BaseModel):
     model_config = ConfigDict(extra="forbid")
     objective_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
+class WorkspaceObjectiveApproval(WorkspaceObjectiveControl):
     revision: str = Field(pattern=r'^[a-f0-9]{32}$')
 
 
@@ -208,6 +211,18 @@ def create_app(settings: Settings | None = None, transport=None):
     async def stop_workspace_objective(sid: str):
         session(sid)
         objectives.stop(sid)
+        return {"accepted": True}
+
+    @app.post("/api/sessions/{sid}/workspace-objective/pause")
+    async def pause_workspace_objective(sid: str, body: WorkspaceObjectiveControl):
+        session(sid)
+        objectives.pause(sid, body.objective_id)
+        return {"accepted": True}
+
+    @app.post("/api/sessions/{sid}/workspace-objective/cancel")
+    async def cancel_workspace_objective(sid: str, body: WorkspaceObjectiveControl):
+        session(sid)
+        objectives.cancel(sid, body.objective_id)
         return {"accepted": True}
 
     @app.get("/api/sessions/{sid}/diagnostics")

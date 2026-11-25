@@ -224,7 +224,7 @@ export function App() {
     <div class="panes"><aside class={`sessions ${sessionsOpen?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]</div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
       <section class="chat" aria-label="Chat"><div class="pane-title">[ TERMINAL / CHAT ] <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span></div><div class="scope-strip"><div class="row"><span>TARGET {current?.scope?.allowed_targets.join(', ') || 'NONE — authorization required for network tools'}</span><button disabled={!current||busy} onClick={()=>setDialog('scope')}>Scope</button></div><span>{current?.scope?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>{current&&<div>{modelStatus}</div>}</div>
         {current && workspaceOpen && <WorkspaceObjective key={current.id} sid={current.id}
-          eventID={events.findLast(event => event.type === 'workspace_objective_updated')?.event_id}
+          events={events.filter(event => event.type === 'workspace_objective_updated')}
           close={() => setWorkspaceOpen(false)} />}
         {current && diagnosticsOpen && <CommandDiagnostics key={current.id} sid={current.id} events={events}
           close={() => setDiagnosticsOpen(false)} />}

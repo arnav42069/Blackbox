@@ -9,6 +9,9 @@ from ..storage.db import now, uid
 from ..storage.files import clean_text
 from ..tools import workspace
 from . import workspace_objective_graph as graph
+from .workspace_plan_constraints import (
+    PlanConstraintError, outside_workspace, preserve_constraints, preserve_replan_scope,
+)
 
 
 _INTERPRETATION = """Propose a plan for the user's local workspace objective, using the JSON schema.
@@ -40,6 +43,8 @@ class WorkspaceObjectives:
         self.settings, self.db, self.ollama = settings, db, ollama
         self.active: dict[str, asyncio.Task] = {}
         self.planning: set[str] = set()
+        self.pausing: set[str] = set()
+        self.cancelling: set[str] = set()
 
     @staticmethod
     def _decode(row):
@@ -62,8 +67,9 @@ class WorkspaceObjectives:
         return {
             'id': row['id'], 'revision': row['revision'], 'state': state, 'actions': audit,
             'can_run': not self.busy(sid) and state.get('remaining_budget', 0) > 0
-                       and (state.get('status') == 'interrupted' or graph.next_task(state) is not None),
+                       and (state.get('status') in {'interrupted', 'paused'} or graph.next_task(state) is not None),
             'executing': sid in self.active and not self.active[sid].done(),
+            'pause_requested': sid in self.pausing,
             'metrics': json.loads(row['metrics_json']), 'replans': row['replans'],
             'failure': row['failure'], 'previous_failures': json.loads(row['failures_json']),
             'authorization': 'Read-only application workspace, with explicit approval of the exact plan.',
@@ -98,8 +104,10 @@ class WorkspaceObjectives:
             with self.db.transaction():
                 self._interrupt(row['session_id'], row['id'], state, 'The server stopped during an approved run.')
 
-    def _interrupt(self, sid, oid, state, reason):
-        state = graph.interrupt(state) or state
+    def _interrupt(self, sid, oid, state, reason, *, terminal='interrupted'):
+        state = graph.interrupt(state)
+        if state['status'] != 'completed':
+            state['status'] = terminal
         self._save(oid, state)
         self.db.execute(
             "UPDATE workspace_objective_actions SET status='interrupted', ended_at=? WHERE objective_id=? AND status='running'",
@@ -107,13 +115,13 @@ class WorkspaceObjectives:
         )
         self.db.execute('UPDATE workspace_objectives SET revision=? WHERE id=?', (uid(), oid))
         self._fail(oid, reason)
-        self._notify(sid, oid, 'interrupted')
+        self._notify(sid, oid, terminal)
 
     async def propose(self, sid, model, original, *, replan=False):
         if self.busy(sid):
             raise ValueError('A workspace objective is already running or being planned.')
         old = self.load(sid) if replan else None
-        if replan and (old is None or old['replans'] >= 2 or old['state']['status'] == 'completed'
+        if replan and (old is None or old['replans'] >= 2 or old['state']['status'] in {'completed', 'cancelled'}
                        or old['state'].get('remaining_budget', 0) <= 0):
             raise ValueError('There is no objective with remaining replanning and execution budget.')
         if old:
@@ -127,34 +135,50 @@ class WorkspaceObjectives:
             if old:
                 # Outcomes are facts. File contents are deliberately excluded from replanning input.
                 facts = {'intent': old['state']['intent'], 'remaining_budget': old['state']['remaining_budget'],
-                         'tasks': [{key: task[key] for key in ('id', 'action', 'path', 'depends_on', 'condition', 'expected', 'value', 'required', 'status') if key in task}
+                         'tasks': [{key: task[key] for key in ('id', 'action', 'path', 'depends_on', 'condition', 'expected', 'value', 'required', 'status', 'reason') if key in task}
                                    for task in old['state']['tasks']],
                          'outcomes': [{k: a[k] for k in ('task_id', 'status')} for a in old['actions']]}
-                messages.append({'role': 'user', 'content': 'Prior bounded task outcomes: ' + json.dumps(facts)})
+                messages.append({'role': 'user', 'content': (
+                    'Prior bounded task outcomes: ' + json.dumps(facts)
+                    + '\nUse only the requested paths. An observed failure does not authorize a guessed substitute or backup. '
+                      'To request a bounded retry, return that failed step with its same exact ID and definition fields '
+                      '(omit runtime status and reason from the proposal). Do not reschedule successful work or invent a result.'
+                )})
             started = now()
             usage = {}
-            try:
-                async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
-                    attempts = min(2, self.settings.prefs.max_turns)
-                    for attempt in range(1, attempts + 1):
-                        response = await self.ollama.chat(model, messages, response_format=graph.PlanProposal.model_json_schema())
-                        for field in ('prompt_eval_count', 'eval_count'):
-                            observed = response.get(field)
-                            if type(observed) is int and observed >= 0:
-                                usage[field] = usage.get(field, 0) + observed
-                        raw = response.get('message', {}).get('content')
-                        if not isinstance(raw, str) or len(raw) > 24000:
-                            raise ValueError('The model did not return a bounded plan proposal.')
-                        try:
-                            proposal = graph.PlanProposal.model_validate_json(raw)
-                            break
-                        except ValueError:
-                            if attempt == attempts:
-                                raise ValueError('The proposed plan failed validation. Clarify the objective or use a compatible model.') from None
-                            messages.append({'role': 'user', 'content':
-                                'The proposal failed schema validation. Use only the exact action, evidence and dependency fields in the examples. For a regular read, expected is readable and value is null.'})
-            except TimeoutError as exc:
-                raise ValueError('The model did not produce a plan within the configured time budget.') from exc
+            if outside_workspace(original):
+                proposal = graph.PlanProposal(intent='Read-only workspace request', tasks=[], questions=[
+                    'Use a relative path inside the application workspace without parent traversal.',
+                ])
+            else:
+                try:
+                    async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
+                        attempts = min(2, self.settings.prefs.max_turns)
+                        for attempt in range(1, attempts + 1):
+                            response = await self.ollama.chat(model, messages, response_format=graph.PlanProposal.model_json_schema(), temperature=0)
+                            for field in ('prompt_eval_count', 'eval_count'):
+                                observed = response.get(field)
+                                if type(observed) is int and observed >= 0:
+                                    usage[field] = usage.get(field, 0) + observed
+                            raw = response.get('message', {}).get('content')
+                            if not isinstance(raw, str) or len(raw) > 24000:
+                                raise ValueError('The model did not return a bounded plan proposal.')
+                            try:
+                                proposal = graph.PlanProposal.model_validate_json(raw)
+                                proposal = preserve_constraints(original, proposal)
+                                if old:
+                                    proposal = preserve_replan_scope(original, old['state']['tasks'], proposal)
+                                break
+                            except ValueError as exc:
+                                if attempt == attempts:
+                                    if isinstance(exc, PlanConstraintError):
+                                        raise
+                                    raise ValueError('The proposed plan failed validation. Clarify the objective or use a compatible model.') from None
+                                feedback = (str(exc) if isinstance(exc, PlanConstraintError) else
+                                            'The proposal failed schema validation. Use only the action, evidence and dependency fields in the examples.')
+                                messages.append({'role': 'user', 'content': feedback})
+                except TimeoutError as exc:
+                    raise ValueError('The model did not produce a plan within the configured time budget.') from exc
             try:
                 state = (graph.merge_replan(old['state'], proposal) if old else
                          graph.create_state(original, proposal, self.settings.prefs.max_tool_calls))
@@ -191,8 +215,10 @@ class WorkspaceObjectives:
         state = current['state']
         available = self.settings.prefs.max_tool_calls - len(current['actions'])
         state['remaining_budget'] = min(state['remaining_budget'], max(available, 0))
-        resumed = state['status'] == 'interrupted'
-        if resumed:
+        resumed = state['status'] in {'interrupted', 'paused'}
+        if state['status'] == 'paused':
+            state['status'] = 'ready'
+        elif resumed:
             saved_plan = {'intent': state['intent'], 'questions': [],
                           'tasks': [{key: task[key] for key in graph.WorkspaceTask.model_fields}
                                     for task in state['tasks']]}
@@ -207,12 +233,22 @@ class WorkspaceObjectives:
             self._notify(sid, oid, 'resumed' if resumed else 'approved')
         child = asyncio.create_task(self._run(sid, oid, state))
         self.active[sid] = child
-        child.add_done_callback(lambda finished: self._finished(sid, finished))
+        child.add_done_callback(lambda finished: self._finished(sid, oid, finished))
 
-    def _finished(self, sid, task):
-        if self.active.get(sid) is task:
-            self.active.pop(sid)
-        if not task.cancelled():
+    def _finished(self, sid, oid, task):
+        if self.active.get(sid) is not task:
+            return
+        self.active.pop(sid)
+        self.pausing.discard(sid)
+        was_cancelled = sid in self.cancelling
+        self.cancelling.discard(sid)
+        if task.cancelled():
+            # A task cancelled before entering _run has no in-flight record to settle.
+            current = self.load(sid)
+            if was_cancelled and current and current['id'] == oid and current['state']['status'] not in {'completed', 'cancelled'}:
+                with self.db.transaction():
+                    self._interrupt(sid, oid, current['state'], 'Objective cancelled. Recorded evidence is retained.', terminal='cancelled')
+        else:
             task.exception()  # The verifier already persisted the error state.
 
     async def _execute(self, task):
@@ -228,7 +264,7 @@ class WorkspaceObjectives:
         started = now()
         try:
             async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
-                while task := graph.next_task(state):
+                while sid not in self.pausing and (task := graph.next_task(state)):
                     task_id, evidence_id = task['id'], uid()
                     with self.db.transaction():
                         state = graph.start_task(state, task_id) or state
@@ -257,9 +293,19 @@ class WorkspaceObjectives:
                         )
                         self._save(oid, state)
                         self._notify(sid, oid, 'task_observed', task_id)
+                    await asyncio.sleep(0)
+                if sid in self.pausing and graph.next_task(state) is not None:
+                    with self.db.transaction():
+                        state['status'] = 'paused'
+                        self._save(oid, state)
+                        self.db.execute('UPDATE workspace_objectives SET revision=? WHERE id=?', (uid(), oid))
+                        self._notify(sid, oid, 'paused')
         except asyncio.CancelledError:
+            cancelled = sid in self.cancelling
+            reason = ('Objective cancelled. Recorded evidence is retained.' if cancelled
+                      else 'The operator or server interrupted execution.')
             with self.db.transaction():
-                self._interrupt(sid, oid, state, 'The operator or server interrupted execution.')
+                self._interrupt(sid, oid, state, reason, terminal='cancelled' if cancelled else 'interrupted')
             raise
         except TimeoutError:
             with self.db.transaction():
@@ -275,6 +321,26 @@ class WorkspaceObjectives:
             with self.db.transaction():
                 self.db.execute('UPDATE workspace_objectives SET metrics_json=? WHERE id=?', (json.dumps(timings), oid))
                 self._notify(sid, oid, 'finished')
+
+    def pause(self, sid, oid):
+        current = self.load(sid)
+        if not current or current['id'] != oid or sid not in self.active or self.active[sid].done():
+            raise ValueError('There is no running workspace objective to pause.')
+        self.pausing.add(sid)
+        self._notify(sid, oid, 'pause_requested')
+
+    def cancel(self, sid, oid):
+        current = self.load(sid)
+        if (sid in self.planning or not current or current['id'] != oid
+                or current['state']['status'] in {'completed', 'cancelled'}):
+            raise ValueError('There is no available workspace objective to cancel.')
+        if sid in self.active and not self.active[sid].done():
+            self.cancelling.add(sid)
+            self.active[sid].cancel()
+        else:
+            with self.db.transaction():
+                self._interrupt(sid, current['id'], current['state'],
+                                'Objective cancelled. Recorded evidence is retained.', terminal='cancelled')
 
     def stop(self, sid):
         task = self.active.get(sid)

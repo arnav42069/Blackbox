@@ -26,6 +26,7 @@ interface Objective {
   revision: string;
   can_run: boolean;
   executing: boolean;
+  pause_requested: boolean;
   state: { original: string; intent: string; tasks: Task[]; questions?: string[]; status: string; remaining_budget: number; reason?: string };
   actions: Action[];
   failure?: string | null;
@@ -34,7 +35,15 @@ interface Objective {
   replans: number;
 }
 
-export function WorkspaceObjective({ sid, eventID, close }: { sid: string; eventID?: number; close: () => void }) {
+interface ObjectiveEvent {
+  event_id: number;
+  objective_id?: string;
+  phase?: string;
+  task_id?: string;
+}
+
+export function WorkspaceObjective({ sid, events, close }: { sid: string; events: ObjectiveEvent[]; close: () => void }) {
+  const eventID = events.at(-1)?.event_id;
   const [objective, setObjective] = useState<Objective | null>(null);
   const [instruction, setInstruction] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +72,9 @@ export function WorkspaceObjective({ sid, eventID, close }: { sid: string; event
 
   const state = objective?.state;
   const running = objective?.executing || state?.status === 'running';
-  const finished = state?.status === 'completed' || state?.status === 'complete';
+  const finished = state?.status === 'completed' || state?.status === 'cancelled';
+  const activeTask = state?.tasks.find(task => task.status === 'running');
+  const decisions = events.filter(event => event.objective_id === objective?.id).slice(-10);
 
   return <section class="workspace-objective" aria-label="Workspace objective">
     <header class="row"><h2>Workspace objective</h2><button onClick={close}>Close objectives</button></header>
@@ -75,7 +86,8 @@ export function WorkspaceObjective({ sid, eventID, close }: { sid: string; event
     {objective && state && <>
       <p><strong>{state.intent}</strong></p>
       <p>{state.original}</p>
-      <p role="status">{state.status} · {state.remaining_budget} actions remaining · {objective.replans} replans</p>
+      <p role="status">{objective.pause_requested ? 'pausing' : state.status} · {state.remaining_budget} actions remaining · {objective.replans} replans</p>
+      {activeTask && <p>Active task <code>{activeTask.id}</code></p>}
       <p>{objective.authorization}</p>
       {objective.failure && <p class="error">{objective.failure}</p>}
       {state.reason && <p>{state.reason}</p>}
@@ -91,12 +103,18 @@ export function WorkspaceObjective({ sid, eventID, close }: { sid: string; event
         </tr>)}</tbody>
       </table>}
       <div class="row">
-        {running ? <button disabled={busy} onClick={() => void post('/stop')}>Stop execution</button> :
+        {running ? <button disabled={busy || objective.pause_requested} onClick={() => void post('/pause', { objective_id: objective.id })}>Pause after current step</button> :
           <button disabled={busy || finished || !objective.can_run}
-            onClick={() => void post('/run', { objective_id: objective.id, revision: objective.revision })}>{state.status === 'interrupted' ? 'Resume exact plan' : 'Approve exact plan and run'}</button>}
+            onClick={() => void post('/run', { objective_id: objective.id, revision: objective.revision })}>
+            {['paused', 'interrupted'].includes(state.status) ? 'Resume exact plan' : 'Approve exact plan and run'}
+          </button>}
+        {!finished && <button disabled={busy} onClick={() => void post('/cancel', { objective_id: objective.id })}>Cancel objective</button>}
         {!running && !finished && (objective.actions.length > 0 || state.questions?.length) &&
           <button disabled={busy || objective.replans >= 2 || !state.remaining_budget} onClick={() => void post('/replan')}>Propose replan</button>}
       </div>
+      {decisions.length > 0 && <details><summary>Planner decisions and execution history</summary>
+        <ol>{decisions.map(event => <li key={event.event_id}>{event.phase?.replaceAll('_', ' ')}{event.task_id ? ` · ${event.task_id}` : ''}</li>)}</ol>
+      </details>}
       {objective.actions.map(action => <details key={action.id}>
         <summary>{action.task_id} · {action.status} · Evidence {action.id.slice(0, 12)}</summary>
         {action.observation?.error && <p>{action.observation.error}</p>}

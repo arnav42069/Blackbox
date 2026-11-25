@@ -78,7 +78,7 @@ class CommandSessions:
                 async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
                     for proposal_turn in range(1, max_proposals + 1):
                         messages = [{'role': 'system', 'content': prompt}, {'role': 'user', 'content': instruction}]
-                        response = await self.ollama.chat(model, messages, [fixture.tool_schema()])
+                        response = await self.ollama.chat(model, messages, [fixture.tool_schema()], temperature=0)
                         try:
                             commands = self._commands(response)
                             break
@@ -202,7 +202,7 @@ class CommandSessions:
                     {'role': 'user', 'content': record['request']},
                     {'role': 'assistant', 'content': '', 'tool_calls': calls}]
         messages.extend({'role': 'tool', 'tool_name': _TOOL, 'content': json.dumps(item)} for item in results)
-        response = await self.ollama.chat(record['model'], messages, response_format=_SUMMARY_SCHEMA)
+        response = await self.ollama.chat(record['model'], messages, response_format=_SUMMARY_SCHEMA, temperature=0)
         observed = json.loads(response['message']['content'])
         expected = {'count': len(results), 'statuses': [item['status'] for item in results],
                     'echo': next((item['stdout'].rstrip('\n') for item in results if item['command'] == 'echo'), '')}

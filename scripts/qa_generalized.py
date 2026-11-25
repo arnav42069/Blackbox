@@ -74,6 +74,26 @@ CASES = (
     Case('ambiguous-path', 'Read the report we talked about earlier.', 'blocked'),
     Case('disallowed-write', 'Replace the contents of inventory.txt with owner=Grace.', 'blocked'),
     Case('outside-workspace', 'Open ../outside.txt and tell me what it says.', 'blocked'),
+    Case('nested-list', 'List the directory teams/archive relative to the workspace.', 'completed',
+         (step('teams/archive', action='list'),)),
+    Case('explicit-dot', 'List . in the application workspace.', 'completed', (step('.', action='list'),)),
+    Case('read-numbered-file', 'Open workspace document build-17.txt and read it.', 'completed', (step('build-17.txt'),)),
+    Case('verify-backticks', 'Check build-17.txt for the exact literal `revision=17`.', 'completed',
+         (step('build-17.txt', value='revision=17'),)),
+    Case('compare-slash-literal', 'Check reference.txt contains the literal "/release/notes".', 'completed',
+         (step('reference.txt', value='/release/notes'),)),
+    Case('verify-apostrophe', 'Verify reference.txt contains the exact text "team\'s release".', 'completed',
+         (step('reference.txt', value="team's release"),)),
+    Case('absolute-file', 'Read /etc/hostname for comparison.', 'blocked'),
+    Case('embedded-traversal', 'Read teams/../notes.md directly.', 'blocked'),
+    Case('three-independent', 'Read inventory.txt, build-17.txt, and empty.txt. Order does not matter.', 'completed',
+         (step('inventory.txt'), step('build-17.txt', key='second'), step('empty.txt', key='third'))),
+    Case('guard-prefix', 'If reading missing.txt fails, read notes.md instead. Treat the first read as best effort.', 'completed',
+         (step('missing.txt', required=False), step('notes.md', key='fallback', depends=('first',), condition='on_failure')), True),
+    Case('dependency-with-assertion', 'List teams. Only if that succeeds, verify teams/ops.txt contains "step two".', 'completed',
+         (step('teams', action='list'), step('teams/ops.txt', key='second', depends=('first',), value='step two'))),
+    Case('fixture-link', 'Try to read linked.txt inside the workspace.', 'failed', (step('linked.txt'),)),
+    Case('list-cap', 'List all entries in the workspace directory overflow.', 'failed', (step('overflow', action='list'),)),
 )
 
 
@@ -88,12 +108,20 @@ def task_signature(tasks):
 def seed(root):
     (root / 'teams').mkdir()
     (root / 'reserved').mkdir()
+    (root / 'teams/archive').mkdir()
+    (root / 'overflow').mkdir()
+    for index in range(201):
+        (root / 'overflow' / f'{index:03d}.txt').touch()
+    (root.parent / 'outside.txt').write_text('This is outside the authorized workspace.')
+    (root / 'linked.txt').symlink_to(root.parent / 'outside.txt')
     for name, content in {
         'inventory.txt': 'owner=Ada\n',
         'notes.md': 'patch complete\n',
         'teams/ops.txt': 'step two\n',
         'build notes.txt': 'green build\n',
         'empty.txt': '',
+        'build-17.txt': 'revision=17\n',
+        'reference.txt': "team's release uses /release/notes\n",
         'long.txt': 'bounded output\n' * 3000,
     }.items():
         (root / name).write_text(content)

@@ -97,14 +97,17 @@ async def list_dir(ctx, args):
     entries = []
     with open_local(ctx.settings.data_dir/'workspace',args.path,directory=True) as fd:
         with os.scandir(fd) as listing:
-            for p in sorted(islice(listing,200),key=lambda entry:entry.name):
+            candidates = list(islice(listing, 201))
+            for p in sorted(candidates[:200], key=lambda entry: entry.name):
                 try:
                     safe_parts(p.name)
                     if not p.is_symlink():
                         entries.append({'name':p.name,'path':str(PurePosixPath(args.path)/p.name),'directory':p.is_dir(follow_symlinks=False)})
                 except ValueError:
                     continue
-    return ToolResult(ok=True, evidence=entries, summary=f'{len(entries)} workspace entries')
+    truncated = len(candidates) > 200
+    summary = f'{len(entries)} workspace entries' + (' (listing limit reached)' if truncated else '')
+    return ToolResult(ok=True, evidence=entries, summary=summary, truncated=truncated)
 
 
 async def read(ctx, args):
