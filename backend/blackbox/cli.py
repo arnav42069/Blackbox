@@ -207,6 +207,11 @@ def serve(settings,args):
             pairing=address+'/#pair='+app.state.auth.pairing
             warnings=app.state.dependencies['messages']+asset_warnings(settings)
             class Server(uvicorn.Server):
+                async def shutdown(self, sockets=None):
+                    # Uvicorn waits for streaming requests before calling the lifespan shutdown.
+                    app.state.draining_events = True
+                    await super().shutdown(sockets)
+
                 async def startup(self,sockets=None):
                     nonlocal opener,control
                     await super().startup(sockets)

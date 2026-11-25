@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None, transport=None):
     app.state.settings, app.state.db, app.state.auth = settings, db, auth
     app.state.ollama, app.state.agent = ollama, agent
     app.state.dependencies = dependencies
+    app.state.draining_events = False
     app.add_middleware(SecurityMiddleware, auth=auth, port=settings.port)
 
     @app.exception_handler(HTTPException)
@@ -292,7 +293,7 @@ def create_app(settings: Settings | None = None, transport=None):
             if after and earliest and after < earliest - 1:
                 # A retained snapshot repairs clients older than the bounded journal.
                 yield 'data: ' + json.dumps({'type': 'resync_required', 'event_id': earliest - 1}) + '\n\n'
-            while not await request.is_disconnected():
+            while not app.state.draining_events and not await request.is_disconnected():
                 for event in db.events(sid, cursor):
                     cursor = event["event_id"]
                     yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"

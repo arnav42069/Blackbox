@@ -448,3 +448,22 @@ print(json.dumps({'pid':parent.pid,'start':parent.start,'child':child.pid}),flus
         os.close(child_fd)
         unrelated.terminate()
         unrelated.wait(timeout=3)
+
+
+def test_shutdown_drains_an_open_browser_event_stream(backends):
+    _, _, port, process, log = backends()
+    base = f'http://127.0.0.1:{port}'
+    with httpx.Client(base_url=base, trust_env=False, headers={'Origin': base}) as client:
+        pairing = client.post('/api/pair', json={'token': pair_url(log)})
+        pairing.raise_for_status()
+        client.headers['Authorization'] = 'Bearer ' + pairing.json()['token']
+        created = client.post('/api/sessions', json={})
+        created.raise_for_status()
+        sid = created.json()['id']
+        with client.stream('GET', f'/api/sessions/{sid}/events') as stream:
+            stream.raise_for_status()
+            lines = stream.iter_lines()
+            assert next(lines) == ': heartbeat'
+            process.terminate()
+            process.wait(timeout=3)
+            assert all(line in ('', ': heartbeat') for line in lines)
