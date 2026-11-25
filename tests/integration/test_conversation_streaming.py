@@ -186,7 +186,7 @@ async def test_budget_exhaustion_visible_checkpoint(client, app, mock_ollama):
     app.state.settings.prefs.max_turns = 1
     mock_ollama.replies = [call('workspace.list')]
     await client.post(f'/api/sessions/{sid}/messages', data={'text': 'List workspace and explain'})
-    assert (await finish(app, sid))['status'] == 'failed'
+    assert (await finish(app, sid))['status'] == 'partial'
     answer = final_message(app, sid)['content']
     assert 'budget exhausted' in answer and 'Recorded actions' in answer
     assert 'new bounded run' in answer

@@ -142,7 +142,7 @@ async def test_local_workspace_workflow_recovers_and_reports_verified_content(
     assert final['metadata']['conversation_kind'] == 'final'
     assert observations[2]['evidence'][0]['path'] == 'maintenance-backup.txt'
     assert observations[-1]['stdout'] == note
-    assert final['content'].splitlines()[0] == note
+    assert 'Verified workspace reads' in final['content'] and note in final['content']
     assert observations[-1]['tool_id'] in final['content']
     provider_tool_message = mock_ollama.requests[-1]['messages'][-1]
     assert provider_tool_message['role'] == 'tool'

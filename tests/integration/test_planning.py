@@ -174,12 +174,13 @@ async def test_ip_alone_and_http_intent_cannot_trigger_ssh(client,app,mock_ollam
 
 
 async def test_text_model_fallback_vision_never_sends_images_to_text_model(client,app,mock_ollama,png,monkeypatch):
-    original=app.state.ollama.capabilities
-    async def caps(model):
-        if model=='vision:fixture':
-            return {'vision':True,'tools':False}
-        return {**(await original(model)), 'vision':False}
-    monkeypatch.setattr(app.state.ollama,'capabilities',caps)
+    fixture, = await app.state.ollama.models()
+
+    async def models(*args, **kwargs):
+        return [{**fixture, 'vision': False},
+                {**fixture, 'name': 'vision:fixture', 'digest': 'vision-fixture', 'vision': True, 'tools': False}]
+
+    monkeypatch.setattr(app.state.ollama, 'models', models)
     sid=await new(client)
     response=await client.post(f'/api/sessions/{sid}/messages',data={'text':'Read screenshot'},files={'images':('screen.png',png,'image/png')})
     assert response.status_code==400 and not mock_ollama.vision_requests

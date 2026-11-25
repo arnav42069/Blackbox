@@ -18,6 +18,7 @@ COUNT_METRICS = (
 )
 BACKEND_TESTS = [
     'tests/integration/test_local_completion.py',
+    'tests/integration/test_capability_verification.py',
     'tests/integration/test_tool_recovery.py::test_safe_workspace_path_and_integer_repairs',
     'tests/integration/test_tool_recovery.py::test_ambiguous_or_escaping_paths_are_never_guessed',
     'tests/integration/test_tool_recovery.py::test_symlink_escape_is_denied_without_opening_secret',
@@ -84,7 +85,7 @@ def main():
     backend_report = report / 'backend.xml'
     npm = ['npm', '--prefix', 'frontend']
     browser_tests = ('workspace tool arguments|journal reconnect|Stop cancels|Retry starts|delayed send|'
-                     'session snapshots fail|restored missing model|restored session|clipboard|screenshot-only|capability probe')
+                     'session snapshots fail|restored missing model|restored session|clipboard|screenshot-only|capability probe|without the required action|becomes selectable|live updates reconnect')
     print('Workspace QA artifacts:', report, flush=True)
     def run(command):
         print('Running:', shlex.join(command), flush=True)

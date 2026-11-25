@@ -102,7 +102,7 @@ class OllamaClient:
                 probes = {}
                 self.db.execute("INSERT OR REPLACE INTO model_capabilities VALUES (?,?,?,?,?)", (digest, name, json.dumps({"capabilities": metadata.get("capabilities", []), "details": metadata.get("details", {})}), "{}", time.time()))
             caps = metadata.get("capabilities", [])
-            models.append({"name": name, "digest": digest, "size": tag.get("size"), "vision": "vision" in caps and probes.get("vision") is True, "vision_advertised": "vision" in caps, "tools": "tools" in caps and probes.get("tools") is True, "tools_advertised": "tools" in caps, "thinking": "thinking" in caps, "source": "metadata + probes" if probes else "metadata (unprobed)", "probes": probes})
+            models.append({"name": name, "digest": digest, "size": tag.get("size"), "structured": probes.get("structured") is True, "vision": "vision" in caps and probes.get("vision") is True, "vision_advertised": "vision" in caps, "tools": "tools" in caps and probes.get("tools") is True, "tools_advertised": "tools" in caps, "thinking": "thinking" in caps, "source": "metadata + probes" if probes else "metadata (unprobed)", "probes": probes})
         self.cache, self.cache_at = models, time.monotonic()
         return models
 
@@ -144,12 +144,14 @@ class OllamaClient:
     def _think_digest(self, model):
         return next((entry['digest'] for entry in self.cache or [] if entry['name'] == model), None)
 
-    async def chat(self, model, messages, tools=None):
+    async def chat(self, model, messages, tools=None, *, response_format=None):
         p = self.settings.prefs
         digest = self._think_digest(model)
         body = {"model": model, "messages": messages, "stream": False, "options": {"num_ctx": p.num_ctx, "temperature": p.temperature}, "keep_alive": p.keep_alive}
         if tools:
             body["tools"] = tools
+        if response_format is not None:
+            body["format"] = response_format
         if model not in self.models_without_think or self.models_without_think[model] != digest:
             body["think"] = p.think
         try:
@@ -280,7 +282,7 @@ class OllamaClient:
 
     async def probe(self, model):
         cap = await self.capabilities(model, check_identity=True)
-        probes = {'vision': False, 'tools': False, 'diagnostics': {}}
+        probes = {'vision': False, 'tools': False, 'structured': False, 'diagnostics': {}}
         def failure(kind, code, message):
             probes['diagnostics'][kind] = {'code': code, 'message': str(message)[:500]}
         def classify(error):
@@ -346,6 +348,28 @@ class OllamaClient:
                 failure('vision',classify(e),e)
         else:
             failure('vision','unsupported','Ollama metadata does not advertise vision.')
+        schema = {
+            'type': 'object',
+            'properties': {'label': {'type': 'string'}, 'sum': {'type': 'integer'}},
+            'required': ['label', 'sum'],
+            'additionalProperties': False,
+        }
+        try:
+            requested = [{'role': 'user', 'content': 'Return a JSON object containing label "probe" and the integer sum of 2 and 3.'}]
+            answer = await self.chat(model, requested, response_format=schema)
+            content = answer.get('message', {}).get('content', '')
+            value = json.loads(content)
+            probes['structured'] = value == {'label': 'probe', 'sum': 5} and type(value['sum']) is int
+            if not probes['structured']:
+                failure('structured', 'invalid_response', 'Output did not match the required schema and known answer.')
+        except _ProviderHTTPError as e:
+            text = e.reason.lower()
+            unsupported = e.status_code in {400, 422} and any(term in text for term in ('unsupported', 'does not support')) and any(term in text for term in ('format', 'schema'))
+            failure('structured', 'unsupported' if unsupported else classify(e), e)
+        except OllamaError as e:
+            failure('structured', classify(e), e)
+        except (AttributeError, TypeError, ValueError):
+            failure('structured', 'invalid_response', 'No valid schema-conforming JSON output was returned.')
         # Confirm the tag still identifies the same model after inference.
         tags=(await self.request('GET','/api/tags')).get('models',[])
         if not any(t.get('name',t.get('model'))==model and t.get('digest')==cap['digest'] for t in tags):

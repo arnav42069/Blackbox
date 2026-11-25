@@ -3,7 +3,7 @@ import { api, events as streamEvents, pair, paired, pairingExpiredEvent, pairing
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { Activity } from './components/Activity';
 import { Messages } from './components/Messages';
-import { ScopeDialog, SettingsDialog } from './components/Dialogs';
+import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dialogs';
 
 type DraftImage={file:File,url:string};
 export function App() {
@@ -43,11 +43,10 @@ export function App() {
   const goalPhase=events.findLast(e=>e.type==='goal_state'&&e.goal_id===current?.task_goal?.id);
   const capability=models.find(m=>m.name===current?.model);
   const needsCatalogRefresh = Boolean(current?.model && (!connected || !capability || current.model_availability?.status === 'unknown'));
-  const visionStatus=capability?.vision ? 'Vision verified' : !capability?.vision_advertised ? 'Vision unsupported' : capability?.probes?.diagnostics?.vision ? `Vision supported · Probe failed: ${capability.probes.diagnostics.vision.message}` : 'Vision supported · Probe pending';
-  const modelStatus=!connected||current?.model_availability?.status==='unknown'
+  const modelStatus = !connected || current?.model_availability?.status === 'unknown'
     ? 'Model availability unknown'
     : capability
-      ? `${visionStatus} · ${capability.tools?'Tools verified':capability.tools_advertised?'Tools unverified':'Tools unsupported'} · ${capability.source}`
+      ? `Vision ${capabilityStatus(capability, 'vision')} · Tools ${capabilityStatus(capability, 'tools')} · Structured output ${capabilityStatus(capability, 'structured')}`
       : 'Model not installed — select an installed model';
 
   useEffect(() => {

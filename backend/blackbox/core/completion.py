@@ -42,9 +42,86 @@ def named_workspace_reads(instruction):
     return []
 
 
+_WORKSPACE_CONTENT = re.compile(
+    r'\s+and\s+(?:verify|confirm)\s+(?:it|the file)\s+contains\s+'
+    r'(?P<value>"[^"\n]+"|\'[^\'\n]+\'|`[^`\n]+`)[.!?]?\s*$', re.I,
+)
+_EXPLICIT_GET = re.compile(
+    r'^\s*(?:please\s+)?(?:GET\s+|(?:make|send|perform|run)\s+[^.!?\n]*?\bGET\s+(?:request\s+)?(?:to\s+)?|(?:fetch|retrieve)\s+)'
+    r'(?P<url>https?://[^\s<>"\'`]+)', re.I,
+)
+
+
+def action_instruction(instruction):
+    return re.sub(
+        r'^\s*(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|please\s+|I\s+(?:want|need)\s+you\s+to\s+)',
+        '', instruction, count=1, flags=re.I,
+    )
+
+
+def workspace_requirement(instruction):
+    assertion = _WORKSPACE_CONTENT.search(instruction)
+    if assertion:
+        paths = named_workspace_reads(instruction[:assertion.start()])
+        if paths:
+            return paths, assertion['value'][1:-1]
+    return named_workspace_reads(instruction), None
+
+
+def requested_get(instruction):
+    match = _EXPLICIT_GET.match(instruction)
+    return match['url'].rstrip('.,;)') if match else None
+
+
+def required_execution(instruction, intent):
+    """Identify actionable requests without treating informational questions as actions."""
+    operation = re.match(
+        r'^\s*(?:please\s+)?(?:read|open|view|check|inspect|verify|confirm|list|search|fetch|retrieve|request|run|execute|perform|send|make|test)\b',
+        instruction, re.I,
+    )
+    if requested_get(instruction):
+        return {'web.inspect'}
+    if not operation:
+        return set()
+    if re.search(r'\bworkspace\b', instruction, re.I):
+        verb = operation.group().split()[-1].lower()
+        if verb == 'list':
+            return {'workspace.list'}
+        if verb == 'search':
+            return {'workspace.search'}
+        if verb in {'read', 'open', 'view'}:
+            if re.search(r'\bor\s+list\s+(?:the\s+)?workspace\s+if\b', instruction, re.I):
+                return {'workspace.read', 'workspace.list'}
+            return {'workspace.read'}
+        return {'workspace.read', 'workspace.list', 'workspace.search'}
+    if re.search(r'\b(?:this|local)\s+host\b|\bhost\.preflight\b', instruction, re.I):
+        return {'host.preflight', 'host.diagnostics'}
+    if re.search(r'https?://|\bHTTP\b', instruction, re.I):
+        return {'web.inspect'}
+    if intent == 'remote_access':
+        return {'ssh.read_file', 'ssh.list_dir', 'ssh.find_files'}
+    if re.search(r'\b(?:current|running)\s+(?:service|process)\b|\blocal system health\b', instruction, re.I):
+        return {'host.diagnostics'}
+    return set()
+
+
+def workspace_report(paths, observations):
+    lines = ['Verified workspace reads']
+    for path in dict.fromkeys(paths):
+        tool_id, content = observations[path]
+        excerpt = content[:1600]
+        lines.extend(['', f'{path} · Evidence `{tool_id}`', ''])
+        lines.extend('    ' + line for line in excerpt.splitlines())
+        if len(content) > len(excerpt):
+            lines.extend(['', 'Additional content is available in the tool evidence.'])
+    lines.extend(['', 'Scope: local workspace. No remote file access was established.'])
+    return '\n'.join(lines)
+
+
 def local_completion_problem(expected_paths, observed_paths, image_request, image, hosts):
-    if any(path not in observed_paths for path in expected_paths):
-        return 'Each requested workspace file requires its own successful, complete read.'
+    missing = list(dict.fromkeys(path for path in expected_paths if path not in observed_paths))
+    if missing:
+        return 'Each requested workspace file requires its own successful, complete read. Missing: ' + ', '.join(missing)
     if image_request:
         if not image or not image.get('attachment_ids'):
             return 'A current attachment observation is required.'
@@ -69,7 +146,7 @@ class CompletionReview(Arguments):
 
 
 REVIEW_TOOL = {'type': 'function', 'function': {'name': 'agent.review_completion',
-    'description': 'Assess the proposed answer against the original user task and verified observations. Complete only when all requested work is done or a genuine access/scope/tool limitation is evidenced and clearly explained. Otherwise continue.',
+    'description': 'Assess the proposed answer against the original user task and verified observations. Complete only when all requested work is done. A scope, access or tool limitation leaves the objective incomplete.',
     'parameters': CompletionReview.model_json_schema()}}
 
 REVIEW_INSTRUCTION = '''Controller completion review: the preceding assistant answer is a draft, not completion.

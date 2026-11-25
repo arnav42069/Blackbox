@@ -51,6 +51,13 @@ export function ScopeDialog({sid, scope, close, saved, error}:any) {
   </form></div>;
 }
 
+export function capabilityStatus(model: any, kind: 'vision' | 'tools' | 'structured') {
+  const diagnostic = model?.probes?.diagnostics?.[kind];
+  if (model?.[kind]) return 'verified';
+  if (diagnostic?.code === 'unsupported' || (kind !== 'structured' && model?.[`${kind}_advertised`] === false)) return 'unsupported';
+  return diagnostic ? `probe failed: ${diagnostic.message}` : 'unprobed';
+}
+
 export function SettingsDialog({prefs,models,selectedModel,close,saved,error,refresh}:any) {
   useModalFocus(close);
   const [localError,setLocalError]=useState('');
@@ -60,7 +67,21 @@ export function SettingsDialog({prefs,models,selectedModel,close,saved,error,ref
   const [profiles,setProfiles]=useState<any[]>([]);
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
   async function submit(e:Event) {e.preventDefault();try {saved(await api('/config',{method:'PATCH',body:JSON.stringify(value)}));close();}catch(e){setLocalError(String(e));error(String(e));}}
-  async function runProbe(){const target=selectedModel || value.model;setProbing(true);setProbe(`Testing ${target} with a small image and echo tool…`);try {const r=await api(`/models/${encodeURIComponent(target)}/probe`,{method:'POST'});setProbe(`Vision ${r.vision?'verified':`failed: ${r.diagnostics?.vision?.message || 'unknown error'}`} · Tools ${r.tools?'verified':`failed: ${r.diagnostics?.tools?.message || 'unknown error'}`}`);await refresh();}catch(e){setProbe(String(e));}finally{setProbing(false);}}
+  async function runProbe() {
+    const target = selectedModel || value.model;
+    setProbing(true);
+    setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
+    try {
+      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST'});
+      const measured = {...result, probes: result};
+      setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
+      await refresh();
+    } catch (error) {
+      setProbe(String(error));
+    } finally {
+      setProbing(false);
+    }
+  }
   return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" onSubmit={submit}><h2>Settings</h2>
     <label class="field">Default model<select value={value.model} onChange={e=>change('model',e.currentTarget.value)}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <button type="button" disabled={probing} onClick={runProbe}>Probe capabilities</button>{probe&&<p role="status">{probe}</p>}

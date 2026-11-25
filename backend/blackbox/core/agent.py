@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from urllib.parse import urlsplit
 from datetime import datetime, UTC
 
 from ..storage.db import now, uid
@@ -20,7 +21,8 @@ from .vision import observe
 from .context import complete_tool_messages, bound_context
 from .completion import (
     CompletionReview, LOCAL_IMAGE_AND_HOST, REVIEW_TOOL, REVIEW_INSTRUCTION,
-    local_completion_problem, named_workspace_reads, unfinished_promise,
+    action_instruction, local_completion_problem, requested_get, required_execution, unfinished_promise,
+    workspace_report, workspace_requirement,
 )
 
 
@@ -137,6 +139,8 @@ class Agent:
         goal_controller = None
         terminal_message = ''
         local_tools = None
+        execution_required = set()
+        verified_tools = []
         ctx = ToolContext(self.settings, self.db, sid, rid, Scope(self.db.session(sid)['scope']), self.registry.runner, self)
         try:
             self.event(sid, rid, 'run_started')
@@ -148,7 +152,11 @@ class Agent:
                 history = await self.history(sid)
                 current = [m for m in self.db.messages(sid, 300) if m['role']=='user'][-1]
                 instruction = current['content']
-                workspace_reads = named_workspace_reads(instruction)
+                objective_instruction = action_instruction(instruction)
+                workspace_reads, marker = workspace_requirement(objective_instruction)
+                workspace_observations = {}
+                get_url = requested_get(objective_instruction)
+                require_title = bool(get_url and re.search(r'\b(?:page|document) title\b', instruction, re.I))
                 image_host = LOCAL_IMAGE_AND_HOST.fullmatch(instruction)
                 if workspace_reads:
                     workspace_reads = [normalize_path(self.settings.data_dir / 'workspace', path)
@@ -157,6 +165,18 @@ class Agent:
                 elif image_host:
                     local_tools = {'host.preflight', 'host.diagnostics'}
                 ctx.intent = 'general' if local_tools else classify(instruction)
+                execution_required = required_execution(objective_instruction, ctx.intent)
+                if workspace_reads:
+                    execution_required = {'workspace.read'}
+                if marker and len(workspace_reads) != 1:
+                    status, terminal_message = 'unsupported', 'A content assertion needs one explicit workspace file.'
+                    return
+                minimum = 2 if execution_required and re.search(r'\btwice\b', instruction, re.I) and not workspace_reads else 1
+                if execution_required:
+                    self.event(sid, rid, 'objective_criteria', tools=sorted(execution_required),
+                               workspace_paths=workspace_reads, minimum_executions=minimum,
+                               expected_text=marker, request_url=get_url, require_title=require_title)
+
                 users = [m for m in self.db.messages(sid, 300) if m['role']=='user']
                 prior_remote = any(classify(m['content'])=='remote_access' for m in users[:-1])
                 from ..tools.ssh import public_profiles
@@ -179,12 +199,37 @@ class Agent:
                     self.event(sid, rid, 'metrics', tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=0)
                     return
                 plan = await Planner().build(ctx, 'Check the requested local evidence.' if local_tools else instruction)
+                if get_url:
+                    from ..tools.web import Inspect
+                    if not ctx.scope.data:
+                        status, terminal_message = 'needs_access', 'The exact HTTP destination must be authorized before execution.'
+                        return
+                    if self.settings.prefs.mode != 'manual' or urlsplit(get_url).hostname not in {'127.0.0.1', '::1'}:
+                        status, terminal_message = 'unsupported', 'This direct GET workflow requires manual approval and an exact loopback destination.'
+                        return
+                    plan.state, plan.tool, plan.target = 'ready', 'web.inspect', urlsplit(get_url).hostname
+                    plan.arguments = Inspect(url=get_url, method='GET', follow_redirects=False).model_dump()
+                    plan.rationale = 'Request one read-only HTTP observation from the exact authorized endpoint.'
+                assertion = (workspace_reads[0], marker) if marker is not None else None
+                if assertion:
+                    plan.state, plan.tool = 'ready', 'workspace.read'
+                    plan.arguments = {'path': assertion[0]}
+                    plan.rationale = 'Read the exact workspace file and check the required literal against the observed contents.'
                 ctx.force_rescan = plan.rescan
-                self.plans[sid]['execution_plan'] = plan.model_dump()
-                self.event(sid, rid, 'execution_plan', plan=plan.model_dump(), reason=plan.rationale)
+                planned = plan.model_dump()
+                if workspace_reads:
+                    planned['steps'] = [{'tool': 'workspace.read', 'path': path} for path in dict.fromkeys(workspace_reads)]
+                    if not assertion:
+                        history[0]['content'] += '\nRequired current-run workspace reads: ' + json.dumps(workspace_reads) + '. Prior turns do not satisfy these reads.'
+                self.plans[sid]['execution_plan'] = planned
+                self.event(sid, rid, 'execution_plan', plan=planned, reason=plan.rationale)
                 if plan.state != 'delegate':
-                    status = await self.execute_plan(ctx, plan, image_observation)
+                    status = await self.execute_plan(ctx, plan, image_observation, require_title=require_title, assertion=assertion)
                     self.event(sid, rid, 'metrics', tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=0, vision_calls=int(image_observation is not None))
+                    return
+                if execution_required and not cap['tools']:
+                    status = 'needs_access' if cap['tools_advertised'] else 'unsupported'
+                    terminal_message = 'Verified tool capability is required for this objective. Select or probe a compatible model.'
                     return
                 relevant = [] if local_tools else await ScanStore(self.db).relevant(ctx)
                 if relevant:
@@ -196,10 +241,25 @@ class Agent:
                     access = []
                 history[0]['content'] += '\nUser-approved scope and access metadata (no credentials): ' + json.dumps({'scope': session['scope'], 'ssh_profiles': access})
                 failures, repair, observation_size = {}, False, 0
-                verified_reads, verified_hosts, verified_tools = [], [], []
-                observed_workspace_paths = set()
+                verified_reads, verified_hosts = [], []
                 local_results = {}
                 pending_answer, review_repair, final_repair = None, False, False
+                workspace_only = execution_required and all(tool.startswith('workspace.') for tool in execution_required)
+
+                def completion_problem():
+                    problem = local_completion_problem(workspace_reads, workspace_observations,
+                                                       image_host, image_observation, verified_hosts)
+                    if problem:
+                        return problem
+                    observed = sum(
+                        item['ok'] and not item['cached_scan_id'] and not item['truncated']
+                        and item['tool'] in execution_required
+                        for item in verified_tools
+                    )
+                    if execution_required and observed < minimum:
+                        return f'Required successful executions: {minimum}; observed matching executions: {observed}.'
+                    return ''
+
                 for turn in range(self.settings.prefs.max_turns):
                     reviewing = pending_answer is not None
                     model_turns += 1
@@ -243,8 +303,7 @@ class Agent:
                             self.event(sid, rid, 'completion_review', decision='invalid', reason='Retrying malformed completion control response')
                             history.append({'role': 'system', 'content': 'Return exactly one agent.review_completion call with decision, reason and remaining_steps. This is a control assessment, not an executable action.'})
                             continue
-                        problem = local_completion_problem(workspace_reads, observed_workspace_paths,
-                                                           image_host, image_observation, verified_hosts)
+                        problem = completion_problem()
                         veto = unfinished_promise(pending_answer)
                         reason = 'Draft promises unexecuted work' if veto else problem or clean_text(review.reason)
                         decision = 'continue' if veto or problem else review.decision
@@ -256,7 +315,9 @@ class Agent:
                             else:
                                 if image_host:
                                     pending_answer += f"\n\nCurrent attachment evidence: `{image_observation['evidence_id']}`."
-                                self.finish_answer(sid, rid, self.with_evidence(pending_answer, verified_reads, verified_hosts, verified_tools))
+                                answer = (workspace_report(workspace_reads, workspace_observations)
+                                          if workspace_reads else self.with_evidence(pending_answer, verified_reads, verified_hosts, verified_tools))
+                                self.finish_answer(sid, rid, answer)
                                 status = 'completed'
                             break
                         history.append({'role': 'system', 'content': 'Controller: task is not finished. ' + reason + '\nRemaining steps (not commands to execute): ' + json.dumps(clean_value(review.remaining_steps)) + '\nUse registered tools for necessary remaining work, or replace the draft with an evidence-grounded answer if all requested checks already ran. Do not repeat completed checks or add unrelated work. Never claim completion while promising future commands. Only the executor can run actions; scope and budgets still apply.'})
@@ -295,11 +356,10 @@ class Agent:
                             continue
                         if unfinished_promise(content):
                             raise ValueError('Model promised tool execution but has no verified tool capability; select/probe a tool-capable model')
-                        problem = local_completion_problem(workspace_reads, observed_workspace_paths,
-                                                           image_host, image_observation, verified_hosts)
+                        problem = completion_problem()
                         if problem:
-                            status = 'needs_access'
-                            terminal_message = 'Verified tool capability is unavailable for the local objective. ' + problem
+                            status = 'unsupported' if response.get('tool_fallback') else 'needs_access'
+                            terminal_message = 'Verified tool capability is unavailable for the objective. ' + problem
                             break
                         self.finish_answer(sid, rid, content)
                         status = 'completed'
@@ -317,7 +377,7 @@ class Agent:
                         if ctx.calls >= self.settings.prefs.max_tool_calls:
                             raise ValueError('Tool call budget exhausted; partial evidence is retained')
                         name, args = call['function']['name'], call['function']['arguments']
-                        if local_tools and name not in local_tools:
+                        if (local_tools and name not in local_tools) or (workspace_only and not name.startswith('workspace.')):
                             raise ValueError('This local objective does not permit unrelated tools.')
                         local_key = None
                         if local_tools:
@@ -343,13 +403,13 @@ class Agent:
                         self.event(sid, rid, 'assistant_status', value='running tools')
                         result, tid = await self.registry.execute(ctx, name, args)
                         if name == 'workspace.read' and result.ok and not result.truncated and result.validated_arguments:
-                            observed_workspace_paths.add(result.validated_arguments['path'])
+                            workspace_observations[result.validated_arguments['path']] = (tid, result.stdout)
                         self.progress(sid, rid, f'{name}: {milestone(name,result)}. Evidence: {tid}.')
                         observation = result.model_dump()
                         observation['tool_id'], observation['timestamp'] = tid, now()
                         observation['observed_at_utc'] = datetime.fromtimestamp(observation['timestamp'],UTC).isoformat(timespec='seconds')
                         observation['measurement_limits'] = 'No HTTP latency was measured. Copy observed_at_utc literally if reporting the observation timestamp; do not calculate or invent one.'
-                        verified_tools.append({'tool_id':tid, 'tool':name, 'arguments':args, 'ok':result.ok, 'summary':result.summary, 'cached_scan_id':result.cached_scan_id, 'observed_at_utc':observation['observed_at_utc']})
+                        verified_tools.append({'tool_id':tid, 'tool':name, 'arguments':args, 'ok':result.ok, 'truncated':result.truncated, 'summary':result.summary, 'cached_scan_id':result.cached_scan_id, 'observed_at_utc':observation['observed_at_utc']})
                         observation['untrusted_observation'] = True
                         if name == 'ssh.read_file' and result.ok:
                             verified_reads.append({'tool_id': tid, 'timestamp': observation['timestamp'], 'target': args['target'], 'path': result.evidence[0]['path'], 'snippet': result.stdout[:300]})
@@ -393,10 +453,10 @@ class Agent:
                     if status in {'denied', 'needs_access'}:
                         break
                 else:
-                    if not local_tools:
+                    if not local_tools and not execution_required:
                         raise ValueError('Agent turn budget exhausted; partial evidence is retained')
-                    status = 'checkpointed'
-                    terminal_message = 'Agent turn budget exhausted; partial local evidence is retained.'
+                    status = 'partial' if workspace_observations or any(item['ok'] for item in verified_tools) else 'checkpointed'
+                    terminal_message = 'Agent turn budget exhausted. ' + (completion_problem() or 'Evidence review did not finish.')
             self.event(sid, rid, 'metrics', **metrics, tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=model_turns)
         except asyncio.CancelledError:
             status = 'cancelled'
@@ -406,6 +466,8 @@ class Agent:
         except Exception as e:
             message = 'Run wall-time limit reached' if isinstance(e, TimeoutError) else clean_text(str(e))[:1000]
             terminal_message = message
+            if execution_required and any(item['ok'] for item in verified_tools) and ('budget' in message.lower() or isinstance(e, TimeoutError)):
+                status = 'partial'
             if goal_controller and goal_controller.state:
                 status = goal_controller.checkpoint(message, 'checkpointed' if isinstance(e, TimeoutError) else 'denied' if isinstance(e, ScopeDenied) else 'failed')
         finally:
@@ -421,8 +483,8 @@ class Agent:
                 if 'budget' in terminal_message.lower() or 'wall-time' in terminal_message:
                     self.event(sid, rid, 'run_checkpoint', reason=terminal_message, plan=self.plans.get(sid), tool_calls=ctx.calls)
                 tools = self.db.rows('SELECT id,tool_name,status FROM tool_events WHERE run_id=? ORDER BY started_at', (rid,))
-                if local_tools and partial:
-                    partial = 'Unverified partial response:\n' + partial
+                if execution_required or local_tools:
+                    partial = ''
                 text = (partial + '\n\n' if partial else '') + f'Run {status}: {terminal_message}'
                 if tools:
                     text += '\n\nRecorded actions: ' + '; '.join(f"{t['tool_name']} ({t['status']}, evidence {t['id']})" for t in tools)
@@ -448,11 +510,11 @@ class Agent:
         self.db.message(ctx.sid, 'tool', json.dumps(observation), metadata={'tool_name':name})
         return result, tid
 
-    async def execute_plan(self, ctx, plan, image_observation):
+    async def execute_plan(self, ctx, plan, image_observation, *, require_title=False, assertion=None):
         sid, rid = ctx.sid, ctx.rid
         if plan.state in {'needs_target','unsupported'}:
             self.finish_answer(sid, rid, plan.rationale)
-            return 'needs_access'
+            return 'unsupported' if plan.state == 'unsupported' else 'needs_access'
         if plan.state == 'observe':
             if image_observation is None:
                 self.finish_answer(sid, rid, 'No current image attachment was provided. Attach a screenshot to extract visual observations.')
@@ -463,9 +525,23 @@ class Agent:
         if result.denied_reason:
             self.finish_answer(sid, rid, f'Action denied: {result.denied_reason}. Evidence: {tid}.')
             return 'denied'
+        incomplete = result.truncated or (require_title and not any(item.get('title') for item in result.evidence))
+        if result.ok and incomplete:
+            reason = 'The response contained no measured page title.' if require_title else 'The tool returned incomplete evidence.'
+            self.event(sid, rid, 'completion_review', decision='partial', reason=reason, evidence_ids=[tid])
+            self.finish_answer(sid, rid, f'{reason} Evidence: {tid}.\n\n' + evidence_summary(result.evidence))
+            return 'partial'
         if not result.ok:
             self.finish_answer(sid, rid, f'{plan.tool} failed: {result.summary}. No successful scan is claimed. Partial evidence: {tid}.\n' + json.dumps(result.evidence[:32]))
             return 'failed'
+        if assertion:
+            path, expected_text = assertion
+            present = expected_text in result.stdout
+            reason = 'The required text was observed.' if present else 'The requested text was absent from the fully read workspace file.'
+            self.event(sid, rid, 'completion_review', decision='complete' if present else 'failed', reason=reason, evidence_ids=[tid])
+            self.finish_answer(sid, rid, reason + '\n\n' + workspace_report([path], {path: (tid, result.stdout)}))
+            return 'completed' if present else 'failed'
+        self.event(sid, rid, 'completion_review', decision='complete', reason='Required action returned measured evidence.', evidence_ids=[tid])
         provenance = ''
         if any(row['source'] in {'screenshot','import'} for row in plan.previous_findings):
             provenance = '\nCandidate endpoint included visual/imported observations, not a verified live scan. HTTP responses below were measured by the executor.'

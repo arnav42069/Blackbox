@@ -263,3 +263,16 @@ test('an outdated token at startup returns the browser to pairing', async ({ pag
   await expect(page.getByText('Open the one-use pairing link', { exact: false })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Pairing expired');
 });
+
+test('a model answer without the required action stays incomplete after reload', async ({ page }) => {
+  await page.getByLabel('Message', { exact: true }).fill('List the files in the workspace');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const terminal = page.locator('.pane-title').filter({ hasText: 'TERMINAL / CHAT' });
+  await expect(terminal).toContainText('Checkpoint saved');
+  await expect(page.locator('.message.assistant').last()).toContainText('observed matching executions: 0');
+  await expect(page.locator('.tool-card')).toHaveCount(0);
+  await expect(page.locator('.log-entry').filter({ hasText: 'objective criteria' })).toContainText('workspace.list');
+  await page.reload();
+  await expect(terminal).toContainText('Checkpoint saved');
+  await expect(page.locator('.message.assistant').last()).toContainText('observed matching executions: 0');
+});

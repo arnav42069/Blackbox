@@ -32,6 +32,8 @@ def evidence_summary(evidence, include_headers=False):
     for item in evidence[:32]:
         if item.get('url') and item.get('status') is not None:
             rows.append((item['url'],f"HTTP {item['status']}"))
+            if item.get('title'):
+                rows.append(('Page title', item['title']))
             headers=item.get('headers',{})
             if include_headers:
                 if isinstance(headers,str):

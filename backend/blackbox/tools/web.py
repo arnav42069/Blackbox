@@ -47,6 +47,7 @@ WORDLISTS = {'small': ['', 'robots.txt', 'sitemap.xml', 'index.html', 'admin', '
 class Inspect(Arguments):
     url: str = Field(max_length=2048,description='Explicit HTTP(S) URL with scheme, authorized host and port. No credentials/fragments. Use observed endpoints; never assume SSH.')
     method: Literal['GET', 'HEAD'] = Field(default='GET',description='GET reads a bounded body; HEAD reads headers only')
+    follow_redirects: bool = Field(default=True, description='Follow only independently authorized redirects when using GET')
 
     @field_validator('url')
     @classmethod
@@ -115,7 +116,7 @@ async def fetch(ctx, value, method='GET', redirect_limit=3, follow=True):
 
 async def inspect(ctx, args):
     if args.method != 'HEAD' or not ctx.runner.binaries.get('curl'):
-        return await fetch(ctx, args.url, args.method, follow=args.method == 'GET')
+        return await fetch(ctx, args.url, args.method, follow=args.method == 'GET' and args.follow_redirects)
     u, port = parse_url(args.url)
     ip = await ctx.scope.destination(u.hostname, port)
     ctx.request()

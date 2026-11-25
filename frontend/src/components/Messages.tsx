@@ -42,9 +42,9 @@ function ToolSummaries({ids,events}:{ids:string[],events:any[]}) {
 
 export function Messages({messages,sid,events=[]}:{messages:any[],sid:string,events?:any[]}) {
   return <>{messages.filter(m=>m.role!=='tool' && m.metadata?.conversation_kind!=='tool_call' && (m.content || m.attachment_ids?.length)).map(m=>
-    m.metadata?.conversation_kind==='progress' ? <details class="conversation-progress" key={m.id}><summary>{m.metadata?.target&&`[${m.metadata.target}] `}{m.content.split('\n')[0].slice(0,160)}</summary><Markdown content={m.content}/><ToolSummaries ids={m.metadata.tool_ids || []} events={events}/></details> :
+    m.metadata?.conversation_kind==='progress' ? <details class="conversation-progress" key={m.id}><summary>Unverified model output · {m.metadata?.target&&`[${m.metadata.target}] `}{m.content.split('\n')[0].slice(0,160)}</summary><Markdown content={m.content}/><ToolSummaries ids={m.metadata.tool_ids || []} events={events}/></details> :
     <article key={m.id} class={`message ${m.role}`}>
-      <div class="role">{m.role==='user'?'USER':'BLACKBOX'}<small>{new Date(m.created_at*1000).toLocaleTimeString()}</small></div>
+      <div class="role">{m.role==='user'?'USER':m.metadata?.state==='streaming'?'BLACKBOX · DRAFT':'BLACKBOX'}<small>{new Date(m.created_at*1000).toLocaleTimeString()}</small></div>
       {m.metadata?.target&&<small>Target {m.metadata.target} · Run {m.metadata.run_id}</small>}
       <Markdown content={m.content}/>
       <ToolSummaries ids={m.metadata?.tool_ids || []} events={events}/>

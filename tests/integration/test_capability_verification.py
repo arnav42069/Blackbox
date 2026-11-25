@@ -21,6 +21,9 @@ async def test_metadata_and_independent_probes(tmp_path,capabilities,name):
         if request.url.path=='/api/tags': return httpx.Response(200,json={'models':[{'name':name,'digest':digest[0]}]})
         if request.url.path=='/api/show': return httpx.Response(200,json={'capabilities':capabilities})
         body=json.loads(request.content);seen.append(body)
+        if body.get('format'):
+            assert body['format']['required'] == ['label', 'sum']
+            return httpx.Response(200, json={'message': {'content': '{"label":"probe","sum":5}'}})
         if body.get('tools'):
             value='blackbox-second' if len(body['messages'])>1 else 'blackbox-probe'
             return httpx.Response(200,json={'message':{'content':'', 'tool_calls':[{'function':{'name':'echo_test','arguments':{'value':value}}}]}})
@@ -37,11 +40,12 @@ async def test_metadata_and_independent_probes(tmp_path,capabilities,name):
         outcome=await client.probe(name)
         assert outcome['vision']==('vision' in capabilities)
         assert outcome['tools']==('tools' in capabilities)
-        assert len(seen)==len(capabilities)+(2 if 'tools' in capabilities else 0)
+        assert outcome['structured'] and before['structured'] is False
+        assert len(seen)==len(capabilities)+(2 if 'tools' in capabilities else 0)+1
         after=await client.capabilities(name)
         assert after['vision']==outcome['vision'] and after['tools']==outcome['tools']
         digest[0]='second';changed=(await client.models(refresh=True))[0]
-        assert changed['digest']=='second' and not changed['vision'] and not changed['tools']
+        assert changed['digest']=='second' and not changed['vision'] and not changed['tools'] and not changed['structured']
     finally:
         await client.close();db.close()
 

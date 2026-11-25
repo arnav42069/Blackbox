@@ -140,12 +140,21 @@ class GoalController:
 
     def complete(self):
         state=self.state
+        result = state.result or {}
+        measured = self.ctx.db.one(
+            'SELECT t.output_json FROM tool_events t JOIN runs r ON r.id=t.run_id '
+            "WHERE r.session_id=? AND t.id=? AND t.run_id=? AND t.status='success'",
+            (self.ctx.sid, result.get('tool_id'), result.get('run_id')),
+        )
+        output = json.loads(measured['output_json']) if measured else {}
+        if not output or not output.get('ok') or output.get('truncated') or output.get('cached_scan_id'):
+            state.result = None
+            return self.checkpoint('Required executor evidence is missing or incomplete', 'checkpointed')
         state.status='completed'
         state.phase='EVALUATE'
         state.pending=None
         state.pending_steps=[]
         self.save()
-        result=state.result
         self.agent.finish_answer(self.ctx.sid,self.ctx.rid,
             'Retrieved file candidate with verified tool provenance. Room completion is not independently verified.\n\n'
             + '**Candidate contents:**\n\n> '+result['content'].replace('\n','\n> ')+'\n\n'

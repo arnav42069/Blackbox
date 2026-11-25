@@ -4,6 +4,8 @@ import { api } from '../api';
 export function Activity({events, sid, onError}: {events:any[],sid:string,onError:(v:string)=>void}) {
   const [expanded, setExpanded] = useState<Record<string,boolean>>({});
   const tools = new Map<string,any>();
+  const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
+  const criteria = events.findLast(event => event.type === 'objective_criteria' && event.run_id === activeRun);
   for (const event of events) {
     if (!event.tool_id) continue;
     const tool = tools.get(event.tool_id) || {id:event.tool_id,name:event.name,status:'running',chunks:'',commands:[],ts:event.ts};
@@ -22,6 +24,11 @@ export function Activity({events, sid, onError}: {events:any[],sid:string,onErro
   }
   return <div class="activity-log" aria-live="polite">
     {!events.length && <small>Idle // no tools executed</small>}
+    {criteria && <div class="log-entry">objective criteria
+      <p>{(criteria.workspace_paths?.length ? criteria.workspace_paths : criteria.tools)?.join(', ')}</p>
+      {criteria.expected_text && <p>Required file text {criteria.expected_text}</p>}
+      {criteria.require_title && <p>A measured page title is required.</p>}
+    </div>}
     {Array.from(tools.values()).map(tool=><article key={tool.id} class={`tool-card ${tool.status}`}>
       <time>{new Date(tool.ts*1000).toLocaleTimeString()}</time>
       <header>{tool.status.toUpperCase()} · {tool.name}</header>
