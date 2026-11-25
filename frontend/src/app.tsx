@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, events as streamEvents, pair, paired } from './api';
+import { api, events as streamEvents, pair, paired, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { Activity } from './components/Activity';
 import { Messages } from './components/Messages';
@@ -42,12 +42,23 @@ export function App() {
   const state=executionState(current?.status,events);
   const goalPhase=events.findLast(e=>e.type==='goal_state'&&e.goal_id===current?.task_goal?.id);
   const capability=models.find(m=>m.name===current?.model);
+  const needsCatalogRefresh = Boolean(current?.model && (!connected || !capability || current.model_availability?.status === 'unknown'));
   const visionStatus=capability?.vision ? 'Vision verified' : !capability?.vision_advertised ? 'Vision unsupported' : capability?.probes?.diagnostics?.vision ? `Vision supported · Probe failed: ${capability.probes.diagnostics.vision.message}` : 'Vision supported · Probe pending';
   const modelStatus=!connected||current?.model_availability?.status==='unknown'
     ? 'Model availability unknown'
     : capability
       ? `${visionStatus} · ${capability.tools?'Tools verified':capability.tools_advertised?'Tools unverified':'Tools unsupported'} · ${capability.source}`
       : 'Model not installed — select an installed model';
+
+  useEffect(() => {
+    function onPairingExpired() {
+      setStreamError('');
+      setError(pairingExpiredMessage);
+      setAuthenticated(false);
+    }
+    window.addEventListener(pairingExpiredEvent, onPairingExpired);
+    return () => window.removeEventListener(pairingExpiredEvent, onPairingExpired);
+  }, []);
 
   useEffect(()=>{
     const fragment=new URLSearchParams(location.hash.slice(1));
@@ -80,6 +91,23 @@ export function App() {
       return {...old,model_availability};
     });
   }
+  useEffect(() => {
+    if (!authenticated || !needsCatalogRefresh) return;
+    let disposed = false;
+    let timeout: ReturnType<typeof setTimeout>;
+    async function retryCatalog() {
+      if (document.visibilityState === 'visible') {
+        await refreshModels().catch(() => {});
+      }
+      if (!disposed) timeout = setTimeout(retryCatalog, 5000);
+    }
+    timeout = setTimeout(retryCatalog, 5000);
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+    };
+  }, [authenticated, needsCatalogRefresh]);
+
   async function refreshSessions(){setSessions(await api('/sessions'));}
   async function refreshCurrent(sid:string){
     const snapshot=await api(`/sessions/${sid}`);
@@ -96,7 +124,7 @@ export function App() {
     (async()=>{try {setPrefs(await api('/config'));await refreshModels();const list=await api('/sessions');setSessions(list);if(list.length)await select(list[0].id);else await create();}catch(e){setError(String(e));}})();
   },[authenticated]);
   useEffect(()=>{
-    if(!current?.id)return;
+    if(!authenticated || !current?.id)return;
     const sid=current.id;
     const controller=new AbortController();
     const after=Math.max(0,...events.map(e=>e.event_id));
@@ -117,7 +145,7 @@ export function App() {
       }
     },controller.signal,setStreamError);
     return ()=>controller.abort();
-  },[current?.id]);
+  },[authenticated,current?.id]);
   useEffect(()=>{if(follow.current)transcript.current?.scrollTo({top:transcript.current.scrollHeight});},[current?.messages,events.at(-1)?.event_id]);
 
   function changeText(value:string){setText(value);if(current)draft.current[current.id]=value;}
@@ -187,9 +215,9 @@ export function App() {
     }
     catch(e){setError(String(e));}finally{setSending(false);}
   }
-  if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Restart <code>blackbox</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>setAuthenticated(true)).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
+  if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Restart <code>blackbox</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>{setError('');setPairCode('');setAuthenticated(true);}).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
   return <main class={`workbench ${prefs?.visual_effects?'effects':''}`}>
-    <header class="topbar"><button class="drawer-toggle" onClick={()=>setSessionsOpen(!sessionsOpen)}>Sessions</button><span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span><label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select><span class="mono mode-label">{prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span><button class="drawer-toggle activity-toggle" onClick={()=>setActivityOpen(!activityOpen)}>Activity</button><button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button></header>
+    <header class="topbar"><button class="drawer-toggle" onClick={()=>setSessionsOpen(!sessionsOpen)}>Sessions</button><span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span><label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select><span class="mono mode-label">{prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span><button class="drawer-toggle activity-toggle" onClick={()=>setActivityOpen(!activityOpen)}>Activity</button><button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button></header>
     <div class="panes"><aside class={`sessions ${sessionsOpen?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]</div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
       <section class="chat" aria-label="Chat"><div class="pane-title">[ TERMINAL / CHAT ] <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span></div><div class="scope-strip"><div class="row"><span>TARGET {current?.scope?.allowed_targets.join(', ') || 'NONE — authorization required for network tools'}</span><button disabled={!current||busy} onClick={()=>setDialog('scope')}>Scope</button></div><span>{current?.scope?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>{current&&<div>{modelStatus}</div>}</div>
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>

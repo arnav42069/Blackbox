@@ -227,3 +227,39 @@ test('Stop during assistant tokens preserves the partial response after reload',
   await expect(page.locator('.message.assistant')).toContainText('Inspected the authorized');
   await expect(page.locator('.message.assistant')).toContainText('Stopped by user');
 });
+
+test('live updates reconnect after a transport interruption', async ({ page }) => {
+  let resumeStream = false;
+  await page.route('**/api/sessions/*/events?*', route => resumeStream ? route.continue() : route.abort('connectionreset'));
+  await page.reload();
+  await expect(page.getByText('Live updates disconnected.', { exact: false })).toBeVisible();
+  resumeStream = true;
+  await expect(page.getByText('Live updates disconnected.', { exact: false })).toBeHidden();
+  await page.getByLabel('Message', { exact: true }).fill('Hello after stream recovery');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  await expect(page.locator('.message.assistant').last()).toBeVisible();
+  await expect(page.locator('.pane-title').filter({ hasText: 'TERMINAL / CHAT' })).toContainText('Completed');
+});
+
+test('rejected stream credentials return the browser to pairing without repeated requests', async ({ page }) => {
+  await page.goto('/api/health');
+  let rejected = 0;
+  await page.route('**/api/sessions/*/events?*', async route => {
+    rejected++;
+    await route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED', message: 'Pair this tab' } } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('Open the one-use pairing link', { exact: false })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('blackbox_token'))).toBeNull();
+  expect(rejected).toBe(1);
+});
+
+test('an outdated token at startup returns the browser to pairing', async ({ page }) => {
+  await page.route('**/api/config', route => route.fulfill({
+    status: 401, json: { error: { code: 'AUTH_REQUIRED', message: 'Pair this tab' } },
+  }));
+  await page.reload();
+  await expect(page.getByText('Open the one-use pairing link', { exact: false })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+});

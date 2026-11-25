@@ -1,17 +1,32 @@
-let token = sessionStorage.getItem('blackbox_token') || '';
+const tokenKey = 'blackbox_token';
+let token = sessionStorage.getItem(tokenKey) || '';
+export const pairingExpiredEvent = 'blackbox-pairing-expired';
+export const pairingExpiredMessage = 'Pairing expired. Open the current one-use pairing link.';
+
+function expirePairing(requestToken: string) {
+  if (!requestToken || token !== requestToken) return;
+  token = '';
+  sessionStorage.removeItem(tokenKey);
+  window.dispatchEvent(new Event(pairingExpiredEvent));
+}
 export const origin = location.origin;
 export function paired() { return !!token; }
 export async function pair(value: string) {
   const result = await api('/pair', {method:'POST',body:JSON.stringify({token:value})});
   token = result.token;
-  sessionStorage.setItem('blackbox_token', token);
+  sessionStorage.setItem(tokenKey, token);
 }
 export async function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set('X-BlackBox-Origin', origin);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const requestToken = token;
+  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
   const res = await fetch(`/api${path}`, {...init,headers});
+  if (res.status === 401 && path !== '/pair' && requestToken) {
+    expirePairing(requestToken);
+    throw new Error(pairingExpiredMessage);
+  }
   const body = await res.json();
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
@@ -34,8 +49,14 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
   };
   while (!signal.aborted) {
     let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
+    let retryMessage = 'Live updates disconnected. Reconnecting…';
     try {
-      const res = await fetch(`/api/sessions/${sid}/events?after=${cursor}`, {headers:{Authorization:`Bearer ${token}`,'X-BlackBox-Origin':origin},signal});
+      const requestToken = token;
+      const res = await fetch(`/api/sessions/${sid}/events?after=${cursor}`, {headers:{Authorization:`Bearer ${requestToken}`,'X-BlackBox-Origin':origin},signal});
+      if (res.status === 401) {
+        expirePairing(requestToken);
+        return;
+      }
       if (!res.ok) throw new Error(`Event stream HTTP ${res.status}`);
       onConnection?.('');
       reader = res.body!.getReader(); const decoder = new TextDecoder(); let pending='';
@@ -50,9 +71,17 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
           if(data){ const e=JSON.parse(data.slice(6)); if(e.event_id>cursor){cursor=e.event_id;deliver(e);} }
         }
       }
-    } catch(e) { if(signal.aborted)return; onConnection?.(`Live updates disconnected. Reconnecting… ${String(e)}`); }
-    finally {flush();if(reader){await reader.cancel().catch(()=>{});reader.releaseLock();}}
-    if(!signal.aborted)onConnection?.('Live updates disconnected. Reconnecting…');
+    } catch (error) {
+      retryMessage += ` ${String(error)}`;
+    } finally {
+      flush();
+      if (reader) {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+    if (signal.aborted) return;
+    onConnection?.(retryMessage);
     await new Promise(resolve=>setTimeout(resolve,1000));
   }
 }

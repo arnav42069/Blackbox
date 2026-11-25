@@ -64,3 +64,21 @@ test('restored session recovers model availability without a reload',async({page
   await expect(model).toHaveValue('fixture:4b');
   await expect(composer).toHaveValue('Draft survives reconnect');
 });
+
+test('a saved model becomes selectable when it appears in the Ollama catalog', async ({ page }) => {
+  let installed = false;
+  await page.route('**/api/models', async route => {
+    const response = await route.fetch();
+    await route.fulfill(installed ? { response } : { json: [] });
+  });
+  await page.reload();
+  await expect(page.getByText('Model not installed', { exact: false })).toBeVisible();
+  const model = page.getByLabel('Model', { exact: true });
+  await expect(model).toHaveValue('fixture:4b');
+
+  await page.getByLabel('Message', { exact: true }).fill('Draft survives model installation');
+  installed = true;
+  await expect(page.getByText('Model not installed', { exact: false })).toBeHidden({ timeout: 12000 });
+  await expect(model.locator('option:enabled')).toHaveText('fixture:4b');
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Draft survives model installation');
+});
