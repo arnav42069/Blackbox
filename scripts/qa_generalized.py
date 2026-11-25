@@ -123,6 +123,17 @@ async def measure(model, selected):
 
         app = create_app(settings, None if model else httpx.MockTransport(provider))
         seed(settings.data_dir / 'workspace')
+        usage = Counter()
+        chat = app.state.ollama.chat
+
+        async def measured_chat(*args, **kwargs):
+            response = await chat(*args, **kwargs)
+            for field in ('prompt_eval_count', 'eval_count'):
+                if type(response.get(field)) is int:
+                    usage[field] += response[field]
+            return response
+
+        app.state.ollama.chat = measured_chat
         transport = httpx.ASGITransport(app=app)
         origin = 'http://127.0.0.1:8765'
         try:
@@ -131,6 +142,7 @@ async def measure(model, selected):
                 pairing.raise_for_status()
                 client.headers['Authorization'] = 'Bearer ' + pairing.json()['token']
                 for case in cases:
+                    usage.clear()
                     started = time.monotonic()
                     new = await client.post('/api/sessions', json={'model': model_name})
                     new.raise_for_status()
@@ -158,7 +170,7 @@ async def measure(model, selected):
                         'recovery_expected': case.recovery,
                         'recovered': case.recovery and status == 'completed' and any(a['status'] == 'failed' for a in actions),
                         'latency_seconds': round(time.monotonic() - started, 3),
-                        'usage': {} if rejected else record['metrics'],
+                        'usage': {**({} if rejected else record['metrics']), **usage},
                         'error': record.get('error') if rejected else None,
                         'proposed_tasks': tasks,
                     })

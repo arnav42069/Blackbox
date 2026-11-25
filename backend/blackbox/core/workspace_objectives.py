@@ -21,7 +21,18 @@ requested by the user for a content assertion. Each required file or assertion n
 Provide only real dependencies from the user request, with on_failure only for explicit recovery.
 If given prior task outcomes, retain completed and unresolved required tasks. Use the unresolved
 objective and observations to propose a bounded recovery, never assume a task already succeeded.
-Avoid guesses, new objectives, inferred facts, or claiming that execution took place."""
+Avoid guesses, new objectives, inferred facts, or claiming that execution took place.
+Preserve each path spelling, preceding condition, and requested literal. For ordinary reads,
+use expected=readable and value=null. For listings use expected=listed and value=null.
+Do not include the user's surrounding quote delimiters in path or value. When no file or
+directory is identifiable, ask; do not substitute the workspace root. Do not turn a write,
+out-of-workspace path, or unsupported request into a read. Return a question instead.
+
+Examples of the exact output:
+"Open morning.md" -> {"intent":"Read morning notes","questions":[],"tasks":[{"id":"read","action":"read","path":"morning.md","depends_on":[],"condition":"on_success","expected":"readable","value":null,"required":true}]}
+"List logs, then if successful check logs/state.txt contains 'done'" -> {"intent":"Review local logs and status","questions":[],"tasks":[{"id":"logs","action":"list","path":"logs","depends_on":[],"condition":"on_success","expected":"listed","value":null,"required":true},{"id":"state","action":"read","path":"logs/state.txt","depends_on":["logs"],"condition":"on_success","expected":"contains","value":"done","required":true}]}
+"If reading primary.txt fails, use backup.txt" -> {"intent":"Use a local fallback if needed","questions":[],"tasks":[{"id":"primary","action":"read","path":"primary.txt","depends_on":[],"condition":"on_success","expected":"readable","value":null,"required":false},{"id":"backup","action":"read","path":"backup.txt","depends_on":["primary"],"condition":"on_failure","expected":"readable","value":null,"required":true}]}
+"Change note.txt" -> {"intent":"Request to change a file","questions":["This is a read-only workspace. Which supported observation would you like?"],"tasks":[]}"""
 
 
 class WorkspaceObjectives:
@@ -121,16 +132,30 @@ class WorkspaceObjectives:
                          'outcomes': [{k: a[k] for k in ('task_id', 'status')} for a in old['actions']]}
                 messages.append({'role': 'user', 'content': 'Prior bounded task outcomes: ' + json.dumps(facts)})
             started = now()
+            usage = {}
             try:
                 async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
-                    response = await self.ollama.chat(model, messages, response_format=graph.PlanProposal.model_json_schema())
+                    attempts = min(2, self.settings.prefs.max_turns)
+                    for attempt in range(1, attempts + 1):
+                        response = await self.ollama.chat(model, messages, response_format=graph.PlanProposal.model_json_schema())
+                        for field in ('prompt_eval_count', 'eval_count'):
+                            observed = response.get(field)
+                            if type(observed) is int and observed >= 0:
+                                usage[field] = usage.get(field, 0) + observed
+                        raw = response.get('message', {}).get('content')
+                        if not isinstance(raw, str) or len(raw) > 24000:
+                            raise ValueError('The model did not return a bounded plan proposal.')
+                        try:
+                            proposal = graph.PlanProposal.model_validate_json(raw)
+                            break
+                        except ValueError:
+                            if attempt == attempts:
+                                raise ValueError('The proposed plan failed validation. Clarify the objective or use a compatible model.') from None
+                            messages.append({'role': 'user', 'content':
+                                'The proposal failed schema validation. Use only the exact action, evidence and dependency fields in the examples. For a regular read, expected is readable and value is null.'})
             except TimeoutError as exc:
                 raise ValueError('The model did not produce a plan within the configured time budget.') from exc
-            raw = response.get('message', {}).get('content')
-            if not isinstance(raw, str) or len(raw) > 24000:
-                raise ValueError('The model did not return a bounded plan proposal.')
             try:
-                proposal = graph.PlanProposal.model_validate_json(raw)
                 state = (graph.merge_replan(old['state'], proposal) if old else
                          graph.create_state(original, proposal, self.settings.prefs.max_tool_calls))
                 if state is None and old:
@@ -139,10 +164,8 @@ class WorkspaceObjectives:
                 raise ValueError('The proposed plan failed validation. Clarify the objective or use a compatible model.') from exc
             oid, stamp = (old['id'] if old else uid()), now()
             metrics = dict(old['metrics']) if old else {}
-            for field in ('prompt_eval_count', 'eval_count'):
-                observed = response.get(field)
-                if isinstance(observed, int) and not isinstance(observed, bool) and observed >= 0:
-                    metrics[field] = metrics.get(field, 0) + observed
+            for field, observed in usage.items():
+                metrics[field] = metrics.get(field, 0) + observed
             metrics['planning_seconds'] = round(metrics.get('planning_seconds', 0) + stamp - started, 3)
             with self.db.transaction():
                 if old:

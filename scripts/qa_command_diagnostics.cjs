@@ -18,6 +18,17 @@ if (!pair) throw new Error('No pairing link in the private test instance log');
     const panel=page.getByRole('region',{name:'Command diagnostics'});
     const prompt=panel.getByLabel('Diagnostic request');
     const propose=panel.getByRole('button',{name:'Propose commands'});
+    await panel.evaluate(element => {
+      window.diagnosticLiveOutput = [];
+      const observer = new MutationObserver(() => {
+        if (!element.querySelector('[role="status"]')?.textContent?.includes('Run running')) return;
+        for (const output of element.querySelectorAll('pre[aria-label="stdout"], pre[aria-label="stderr"]')) {
+          const value = output.textContent;
+          if (!window.diagnosticLiveOutput.includes(value)) window.diagnosticLiveOutput.push(value);
+        }
+      });
+      observer.observe(element, { childList: true, characterData: true, subtree: true });
+    });
     let sid;
     async function diagnostics() {
       return page.evaluate(async sid => {
@@ -91,7 +102,9 @@ if (!pair) throw new Error('No pairing link in the private test instance log');
       throw new Error('Unexpected real command output or exit code');
     await expect(panel.locator('.diagnostic-command').nth(2).getByLabel('stdout',{exact:true})).toHaveText('BLACKBOX_STREAM_CHECK');
     await expect(panel.locator('.diagnostic-command').nth(3)).toContainText('Exit code 0');
-    console.log(JSON.stringify({success}));
+    const liveOutput = await page.evaluate(() => window.diagnosticLiveOutput);
+    if(!liveOutput.some(value=>value.includes('BLACKBOX_STREAM_CHECK'))) throw new Error('The visible UI did not show stdout while running');
+    console.log(JSON.stringify({success, stdoutDisplayedBeforeTerminal:true}));
     const failure=await run('Run exactly the missing-file failure test, then the timeout test, then echo RECOVERED_AFTER_TIMEOUT. Propose all three tools together.', ['fail','timeout','echo'],'partial');
     const [missing, timeout, recovered]=failure.result.results;
     if(missing.status!=='failed'||missing.exit_code===0||!/missing/i.test(missing.stderr)||
