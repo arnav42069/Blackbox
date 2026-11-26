@@ -57,6 +57,11 @@ class DiagnosticApproval(BaseModel):
     revision: str = Field(pattern=r'^[a-f0-9]{32}$')
 
 
+class DefensiveHTTPReviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    evidence_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
 def create_app(settings: Settings | None = None, transport=None):
     settings = settings or Settings()
     settings.prepare()
@@ -71,6 +76,8 @@ def create_app(settings: Settings | None = None, transport=None):
     from .core.command_sessions import CommandSessions
     commands = CommandSessions(settings, db, ollama)
     commands.recover()
+    from .core.defensive_http_review import DefensiveHTTPReviews
+    http_reviews = DefensiveHTTPReviews(settings, db, ollama)
     from .dependencies import detect
     dependencies = detect()
 
@@ -88,6 +95,7 @@ def create_app(settings: Settings | None = None, transport=None):
     app.state.ollama, app.state.agent = ollama, agent
     app.state.workspace_objectives = objectives
     app.state.command_sessions = commands
+    app.state.defensive_http_reviews = http_reviews
     app.state.dependencies = dependencies
     app.state.draining_events = False
     app.add_middleware(SecurityMiddleware, auth=auth, port=settings.port)
@@ -247,6 +255,16 @@ def create_app(settings: Settings | None = None, transport=None):
         commands.stop(sid)
         return {"accepted": True}
 
+    @app.get("/api/sessions/{sid}/defensive-http-review")
+    async def get_defensive_http_review(sid: str):
+        session(sid)
+        return http_reviews.load(sid)
+
+    @app.post("/api/sessions/{sid}/defensive-http-review")
+    async def generate_defensive_http_review(sid: str, body: DefensiveHTTPReviewInput):
+        idle(sid)
+        return await http_reviews.generate(sid, session(sid)["model"], body.evidence_id)
+
     @app.get("/api/ssh-profiles")
     async def ssh_profiles():
         try:
@@ -263,7 +281,10 @@ def create_app(settings: Settings | None = None, transport=None):
             raise HTTPException(400, str(e))
         idle(sid)
         previous=session(sid).get('scope') or {}
-        db.execute("UPDATE sessions SET scope_json=? WHERE id=?", (json.dumps(approved), sid))
+        from .core.scans import scope_key
+        with db.transaction():
+            db.execute("UPDATE sessions SET scope_json=? WHERE id=?", (json.dumps(approved), sid))
+            db.event(sid, None, 'scope_saved', {'scope_key': scope_key(approved)})
         if previous and previous!=approved:
             from .core.goals import GoalController
             goal=GoalController.load(db,sid)

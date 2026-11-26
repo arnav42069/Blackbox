@@ -20,7 +20,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+def main(browser_script="qa_command_diagnostics.cjs"):
     if not (ROOT / 'frontend/dist/index.html').is_file():
         raise SystemExit('Build the frontend before running the command diagnostics acceptance.')
     with socket.socket() as reservation:
@@ -50,7 +50,7 @@ def main():
                     time.sleep(.15)
                 else:
                     raise SystemExit('The disposable BlackBox instance failed readiness.')
-            return subprocess.run(['node', str(ROOT / 'scripts/qa_command_diagnostics.cjs'), str(instance)],
+            return subprocess.run(['node', str(ROOT / 'scripts' / browser_script), str(instance)],
                                   cwd=ROOT, timeout=300).returncode
         finally:
             if server.poll() is None:
