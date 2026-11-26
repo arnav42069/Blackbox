@@ -51,6 +51,10 @@ class Database:
             args_json TEXT, output_json TEXT, exit_code INTEGER, status TEXT, started_at REAL, ended_at REAL);
         CREATE TABLE IF NOT EXISTS task_goals (
             session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, payload_json TEXT, updated_at REAL);
+        CREATE TABLE IF NOT EXISTS defensive_assessments (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
+            created_at REAL NOT NULL, payload_json TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS defensive_assessments_session ON defensive_assessments(session_id, created_at);
         CREATE TABLE IF NOT EXISTS defensive_http_reviews (
             id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
             evidence_id TEXT NOT NULL, created_at REAL NOT NULL, payload_json TEXT NOT NULL,

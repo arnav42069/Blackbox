@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Annotated, Literal
 import json
 import shutil
 from contextlib import asynccontextmanager
@@ -62,6 +63,17 @@ class DefensiveHTTPReviewInput(BaseModel):
     evidence_id: str = Field(pattern=r'^[a-f0-9]{32}$')
 
 
+class DefensiveAssessmentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    objective: str = Field(min_length=1, max_length=1000)
+    endpoints: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(min_length=2, max_length=8)
+
+
+class DefensiveAssessmentAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    assessment_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
 def create_app(settings: Settings | None = None, transport=None):
     settings = settings or Settings()
     settings.prepare()
@@ -78,6 +90,8 @@ def create_app(settings: Settings | None = None, transport=None):
     commands.recover()
     from .core.defensive_http_review import DefensiveHTTPReviews
     http_reviews = DefensiveHTTPReviews(settings, db, ollama)
+    from .core.defensive_assessment import DefensiveAssessments
+    assessments = DefensiveAssessments(db, ollama, http_reviews, settings)
     from .dependencies import detect
     dependencies = detect()
 
@@ -264,6 +278,27 @@ def create_app(settings: Settings | None = None, transport=None):
     async def generate_defensive_http_review(sid: str, body: DefensiveHTTPReviewInput):
         idle(sid)
         return await http_reviews.generate(sid, session(sid)["model"], body.evidence_id)
+
+    @app.get("/api/sessions/{sid}/defensive-assessment")
+    async def get_defensive_assessment(sid: str):
+        session(sid)
+        return assessments.load(sid)
+
+    @app.post("/api/sessions/{sid}/defensive-assessment")
+    async def create_defensive_assessment(sid: str, body: DefensiveAssessmentInput):
+        idle(sid)
+        return assessments.create(sid, body.objective, body.endpoints)
+
+    @app.post("/api/sessions/{sid}/defensive-assessment/{action}")
+    async def control_defensive_assessment(
+        sid: str, action: Literal['approve', 'pause', 'resume', 'cancel', 'recommend', 'finalize'],
+        body: DefensiveAssessmentAction,
+    ):
+        saved = session(sid)
+        if action in {'recommend', 'finalize'}:
+            idle(sid)
+            return await assessments.analyze(sid, body.assessment_id, saved["model"], finalize=action == 'finalize')
+        return assessments.control(sid, body.assessment_id, action)
 
     @app.get("/api/ssh-profiles")
     async def ssh_profiles():
