@@ -39,6 +39,8 @@ async def test_assessment_draft_requires_exact_pending_url_and_manual_mode(clien
         assert (await client.post(route+f'/approvals/{evidence}', json={'approve': False})).status_code == 200
         await finish(app, sid)
         assert arrivals == []
+        history = await app.state.agent.history(sid)
+        assert all('defensive_assessment_id' not in item for item in history)
 
         assert (await client.post(assessment+'/pause', json=action)).status_code == 200
         assert (await client.post(route+'/retry')).status_code == 400

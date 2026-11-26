@@ -101,7 +101,7 @@ class Agent:
         for row in rows:
             if row['metadata'].get('conversation_kind') in {'progress', 'draft'}:
                 continue
-            row['metadata'] = {k:v for k,v in row['metadata'].items() if k not in {'conversation_kind', 'run_id', 'state', 'revision','target','tool_ids'}}
+            row['metadata'] = {k:v for k,v in row['metadata'].items() if k not in {'conversation_kind', 'run_id', 'state', 'revision','target','tool_ids','defensive_assessment_id'}}
             if row['role'] == 'user':
                 groups.append([])
             if not groups:
