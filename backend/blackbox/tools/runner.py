@@ -12,7 +12,7 @@ from ..storage.files import clean_text
 
 class SubprocessRunner:
     def __init__(self):
-        self.binaries = {name: shutil.which(name) for name in ('ip', 'ping', 'nmap', 'ffuf', 'ssh', 'curl', 'whatweb', 'openssl', 'uname', 'cat', 'free', 'lscpu', 'nvidia-smi', 'lspci')}
+        self.binaries = {name: shutil.which(name) for name in ('ss', 'ip', 'ping', 'nmap', 'ffuf', 'ssh', 'curl', 'whatweb', 'openssl', 'uname', 'cat', 'free', 'lscpu', 'nvidia-smi', 'lspci')}
 
     async def run(self, binary, args, *, timeout=30, cap=65536, on_output=None, on_command=None, config_home=None, cwd=None):
         executable = self.binaries.get(binary)

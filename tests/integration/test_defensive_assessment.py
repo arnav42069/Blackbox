@@ -333,3 +333,54 @@ async def test_inflight_head_started_outside_collection_cannot_enter_new_window(
         )
     assert receipt_ids(fresh) == [first, None], 'a HEAD dispatched outside collection entered the new window'
     assert not fresh['ready']
+
+
+async def test_renewal_requires_equivalent_scope_and_retains_evidence(client, app, endpoints):
+    sid, oid = await prepare(client, endpoints)
+    await change(client, sid, oid, 'approve')
+    receipt = await capture(client, app, sid, endpoints.urls[0])
+    await change(client, sid, oid, 'pause')
+    await attest(client, sid, endpoints, '127.0.0.0/24')
+    await change(client, sid, oid, 'renew', expected=400)
+    historical = (await snapshot(client, sid))['assessment']
+    assert not historical['current']
+    assert historical['services'][0]['evidence_ids'] == [receipt]
+    await attest(client, sid, endpoints)
+    renewed = await change(client, sid, oid, 'renew')
+    assert renewed['phase'] == 'paused' and receipt_ids(renewed) == [receipt, None]
+    await change(client, sid, oid, 'resume')
+    assert endpoints.requests == [('HEAD', '/status')]
+
+
+async def test_listener_inventory_requires_current_approved_loopback_scope(client, app, endpoints):
+    sid, oid = await prepare(client, endpoints)
+    await change(client, sid, oid, 'listeners', expected=400)
+    await change(client, sid, oid, 'approve')
+    receipt = await change(client, sid, oid, 'listeners')
+    assert receipt['ok'] and receipt['ports'] == [endpoints.port]
+    assert not endpoints.requests
+    await change(client, sid, oid, 'pause')
+    await change(client, sid, oid, 'listeners', expected=400)
+    await attest(client, sid, endpoints, '127.0.0.0/24')
+    await change(client, sid, oid, 'listeners', expected=400)
+    assert not endpoints.requests
+
+
+async def test_discovery_first_plan_requires_receipt_and_explicit_endpoint_selection(client, endpoints):
+    sid = await new(client)
+    await attest(client, sid, endpoints)
+    plan = await propose(client, sid, [])
+    oid = plan.json()['id']
+    await change(client, sid, oid, 'approve', expected=400)
+    await change(client, sid, oid, 'finalize', expected=400)
+    submit = assessment_path(sid) + '/approve-listeners'
+    body = {'assessment_id': oid, 'endpoints': endpoints.urls}
+    assert (await client.post(submit, json=body)).status_code == 400
+    assert (await change(client, sid, oid, 'listeners'))['ports'] == [endpoints.port]
+    await attest(client, sid, endpoints)
+    await change(client, sid, oid, 'renew')
+    assert (await client.post(submit, json=body)).status_code == 400
+    await change(client, sid, oid, 'listeners')
+    assert (await client.post(submit, json=body)).is_success
+    assert (await client.post(submit, json=body)).status_code == 400
+    assert not endpoints.requests

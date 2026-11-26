@@ -66,12 +66,16 @@ class DefensiveHTTPReviewInput(BaseModel):
 class DefensiveAssessmentInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     objective: str = Field(min_length=1, max_length=1000)
-    endpoints: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(min_length=2, max_length=8)
+    endpoints: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(max_length=8)
 
 
 class DefensiveAssessmentAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     assessment_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
+class ListenerEndpoints(DefensiveAssessmentAction):
+    endpoints: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(min_length=1, max_length=8)
 
 
 def create_app(settings: Settings | None = None, transport=None):
@@ -289,16 +293,32 @@ def create_app(settings: Settings | None = None, transport=None):
         idle(sid)
         return assessments.create(sid, body.objective, body.endpoints)
 
+    @app.post("/api/sessions/{sid}/defensive-assessment/approve-listeners")
+    async def approve_listener_endpoints(sid: str, body: ListenerEndpoints):
+        idle(sid)
+        return assessments.approve_listeners(sid, body.assessment_id, body.endpoints)
+
     @app.post("/api/sessions/{sid}/defensive-assessment/{action}")
     async def control_defensive_assessment(
-        sid: str, action: Literal['approve', 'pause', 'resume', 'cancel', 'recommend', 'finalize'],
+        sid: str, action: Literal['approve', 'pause', 'resume', 'cancel', 'recommend', 'finalize', 'renew', 'listeners'],
         body: DefensiveAssessmentAction,
     ):
         saved = session(sid)
+        if action == 'listeners':
+            idle(sid)
+            return await assessments.listeners(sid, body.assessment_id, agent.registry.runner)
+        if action == 'renew':
+            idle(sid)
+            return assessments.renew(sid, body.assessment_id)
         if action in {'recommend', 'finalize'}:
             idle(sid)
             return await assessments.analyze(sid, body.assessment_id, saved["model"], finalize=action == 'finalize')
-        return assessments.control(sid, body.assessment_id, action)
+        snapshot = assessments.control(sid, body.assessment_id, action)
+        if action == 'cancel' and any(item['attempt'] and item['attempt']['run_status'] == 'running'
+                                      for item in snapshot['progress']):
+            await agent.cancel(sid)
+            return assessments.load(sid)['assessment']
+        return snapshot
 
     @app.get("/api/ssh-profiles")
     async def ssh_profiles():
@@ -376,10 +396,11 @@ def create_app(settings: Settings | None = None, transport=None):
                 except ValueError as e:
                     raise HTTPException(400, str(e))
         idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
+        assessment_guard = None
         if assessment_id is not None:
             if normalized:
                 raise ValueError('An assessment HEAD request cannot include attachments.')
-            assessments.validate_draft(sid, assessment_id, text)
+            assessment_guard = assessments.validate_draft(sid, assessment_id, text)
         metadata = {'defensive_assessment_id': assessment_id} if assessment_id is not None else {}
         rid, stored = uid(), []
         try:
@@ -394,7 +415,7 @@ def create_app(settings: Settings | None = None, transport=None):
             for _, path in stored:
                 path.unlink(missing_ok=True)
             raise
-        agent.start(sid, rid)
+        agent.start(sid, rid, assessment_guard)
         return {"run_id": rid}
 
     @app.post("/api/sessions/{sid}/retry")
@@ -413,16 +434,17 @@ def create_app(settings: Settings | None = None, transport=None):
         idle(sid)
         assessment_id = last['metadata'].get('defensive_assessment_id')
         metadata = {}
+        assessment_guard = None
         if assessment_id is not None:
-            assessments.validate_draft(sid, assessment_id, last['content'])
+            assessment_guard = assessments.validate_draft(sid, assessment_id, last['content'])
             metadata['defensive_assessment_id'] = assessment_id
         rid = uid()
         with db.transaction():
             mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'], metadata=metadata)
             db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
-            db.event(sid, rid, 'user_message', {'message_id':mid, 'content':last['content'], 'attachment_ids':last['attachment_ids'], 'metadata':{}})
+            db.event(sid, rid, 'user_message', {'message_id':mid, 'content':last['content'], 'attachment_ids':last['attachment_ids'], 'metadata':metadata})
             db.execute("UPDATE sessions SET status='running' WHERE id=?", (sid,))
-        agent.start(sid, rid)
+        agent.start(sid, rid, assessment_guard)
         return {'run_id': rid}
 
     @app.get("/api/sessions/{sid}/attachments/{aid}")

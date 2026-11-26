@@ -39,6 +39,9 @@ async def preflight(ctx,target):
             'route_available':routed,'vpn_route_verified':vpn,'run_id':ctx.rid}
     if not routed or (ctx.require_vpn and not vpn):
         return ToolResult(ok=False,summary='Target preflight blocked: no verified VPN route to this TryHackMe target. Connect the authorized VPN or verify routing before continuing.' if routed else 'Target preflight blocked: no usable route to target.',evidence=[record])
+    if getattr(ctx, 'assessment_guard', None):
+        ctx.assessment_guard()
+        return ToolResult(ok=True, summary='Local route checked for the approved HEAD request.', evidence=[record])
     reach=await ping(ctx,Target(target=target))
     record['icmp_reachable']=True if reach.ok else None
     record['reachability_note']='ICMP reply observed' if reach.ok else 'ICMP unavailable or silent; reachability remains unverified. Bounded authorized TCP/HTTP checks may proceed.'

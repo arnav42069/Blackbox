@@ -68,8 +68,8 @@ class Agent:
         task = self.tasks.get(sid)
         return bool(task and not task.done())
 
-    def start(self, sid, rid):
-        self.tasks[sid] = asyncio.create_task(self.run(sid, rid))
+    def start(self, sid, rid, assessment_guard=None):
+        self.tasks[sid] = asyncio.create_task(self.run(sid, rid, assessment_guard))
 
     async def cancel(self, sid):
         task = self.tasks.get(sid)
@@ -134,14 +134,14 @@ class Agent:
                 message['images'] = [base64.b64encode(Path(row['path']).read_bytes()).decode() for row in image_rows if row]
         return messages
 
-    async def run(self, sid, rid):
+    async def run(self, sid, rid, assessment_guard=None):
         status, metrics, model_turns = 'failed', {}, 0
         goal_controller = None
         terminal_message = ''
         local_tools = None
         execution_required = set()
         verified_tools = []
-        ctx = ToolContext(self.settings, self.db, sid, rid, Scope(self.db.session(sid)['scope']), self.registry.runner, self)
+        ctx = ToolContext(self.settings, self.db, sid, rid, Scope(self.db.session(sid)['scope']), self.registry.runner, self, assessment_guard=assessment_guard)
         try:
             self.event(sid, rid, 'run_started')
             self.event(sid, rid, 'assistant_status', value='checking scope')

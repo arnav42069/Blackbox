@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import dataclass,field
 
 from pydantic import Field
@@ -54,6 +55,8 @@ class ToolContext:
     preflight_target: str | None = None
     failed_calls: dict = field(default_factory=dict)
 
+    assessment_guard: Callable[[], str] | None = None
+
     def output(self, stream, chunk):
         self.agent.event(self.sid, self.rid, 'tool_output', tool_id=self.tool_id, stream=stream, chunk=clean_text(chunk))
 
@@ -61,6 +64,8 @@ class ToolContext:
         self.agent.event(self.sid, self.rid, 'tool_command', tool_id=self.tool_id, argv=clean_value(argv))
 
     def request(self):
+        if self.assessment_guard:
+            self.assessment_guard()
         if self.requests >= self.scope.data.get('max_requests_per_run', 0):
             raise ScopeDenied('HTTP request budget exhausted')
         self.requests += 1
@@ -135,6 +140,10 @@ class Registry:
             key=json.dumps([name,normalized_args(name,validated_args)],sort_keys=True)
             if args!=raw:
                 self_event('tool_arguments_normalized',arguments=clean_value(validated_args),reason='Unambiguous schema-preserving normalization; all policy checks still apply')
+            if ctx.assessment_guard:
+                url = ctx.assessment_guard()
+                if name != "web.inspect" or arguments.method != "HEAD" or arguments.url != url:
+                    raise ScopeDenied("Assessment approval covers only the exact HTTP HEAD request.")
             self.policy.authorize(ctx, spec, arguments)
             await self.policy.validate_destination(ctx, spec, arguments)
             prior=ctx.failed_calls.get(key)
@@ -160,6 +169,8 @@ class Registry:
                 # Approval cannot override expired/revoked scope.
                 if spec.requires_target_scope:
                     ctx.scope.check()
+            if ctx.assessment_guard:
+                ctx.assessment_guard()
             self_event('tool_started', args=clean_value(validated_args), requested_args=safe_args)
             ctx.agent.event(ctx.sid, ctx.rid, 'assistant_status', value='running tool')
             timeout = spec.timeout_s

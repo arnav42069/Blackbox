@@ -9,6 +9,7 @@ function fixture(extraHeaders, status = 200) {
   const traffic = [];
   const handler = http.createServer((request, response) => {
     traffic.push({method:request.method, path:request.url, status});
+    if (status === null) return;
     response.writeHead(status, {'content-type':'text/html', 'content-length':'0', ...extraHeaders});
     response.end();
   });
@@ -25,8 +26,10 @@ async function verify(page, model) {
     await fixture({'content-security-policy':"default-src 'self'"}, 503),
     await fixture({'x-content-type-options':'nosniff'}),
   ];
-  const [first,reference,recovery,outside] = fixtures;
+  fixtures.push(await fixture({}));
+  const [first,reference,recovery,outside,listenerOnly] = fixtures;
   const included = fixtures.slice(0,3);
+  const authorized = [...included, listenerOnly];
   try {
     await page.getByRole('button',{name:'+ New session',exact:true}).click();
     const selected = page.getByLabel('Model',{exact:true});
@@ -35,7 +38,7 @@ async function verify(page, model) {
     await page.getByRole('button',{name:'Scope',exact:true}).click();
     const scope = page.getByRole('dialog',{name:'Authorize session scope'});
     await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
-    await scope.getByLabel('Allowed TCP ports').fill(included.map(item=>new URL(item.url).port).join(','));
+    await scope.getByLabel('Allowed TCP ports').fill(authorized.map(item=>new URL(item.url).port).join(','));
     await scope.getByLabel('HTTP request budget').fill('1');
     await scope.getByLabel('I am authorized').check();
     await scope.getByRole('button',{name:'Save authorization'}).click();
@@ -50,12 +53,21 @@ async function verify(page, model) {
     await urls.fill([first.url,outside.url].join('\n'));
     await panel.getByRole('button',{name:'Create assessment plan'}).click();
     await expect(panel.getByRole('alert')).toContainText('exact host and port');
-    await urls.fill(included.map(item=>item.url).join('\n'));
-    await panel.getByRole('button',{name:'Create assessment plan'}).click();
-    await panel.getByRole('button',{name:'Approve listed endpoints'}).click();
+    await panel.getByRole('button',{name:'Start with local listener discovery'}).click();
+    await panel.getByRole('button',{name:/Read local listeners on 127/}).click();
+    await expect(panel.getByText(/Loopback TCP listeners/)).toBeVisible();
+    const listenerReceipt = (await snapshot()).assessment.listener_receipt;
+    if (!listenerReceipt.ok || listenerReceipt.ports.join(',') !== authorized.map(item=>Number(new URL(item.url).port)).sort((a,b)=>a-b).join(',')
+        || fixtures.some(item=>item.traffic.length))
+      throw new Error('Approved listener discovery disagrees with kernel fixture bindings.');
+    const chosen = panel.getByLabel('Endpoint URLs on observed ports');
+    await chosen.fill(outside.url);
+    await panel.getByRole('button',{name:'Approve selected observations'}).click();
+    await expect(panel.getByRole('alert')).toContainText('confirmed by this listener receipt');
+    await chosen.fill(included.map(item=>item.url).join('\n'));
+    await panel.getByRole('button',{name:'Approve selected observations'}).click();
     await expect(panel.getByText(/collecting · 0 of 3 responses recorded/)).toBeVisible();
-    if (included.some(item=>item.traffic.length)) throw new Error('The assessment dispatched unapproved HTTP traffic.');
-
+    if (fixtures.some(item=>item.traffic.length)) throw new Error('HTTP traffic preceded individual approval.');
     const terminal = page.locator('.pane-title').filter({hasText:'TERMINAL / CHAT'});
     const input = page.getByLabel('Message',{exact:true});
     const run = page.getByRole('button',{name:'RUN',exact:true});
@@ -101,8 +113,34 @@ async function verify(page, model) {
     await panel.getByRole('button',{name:'Pause collection'}).click();
     await expect(panel.getByText(/paused · 1 of 3 responses recorded/)).toBeVisible();
     await expect(panel.getByRole('button',{name:'Prepare HEAD observation'})).toHaveCount(0);
-    await page.reload();
+    if (process.env.BLACKBOX_ASSESSMENT_RESTART) {
+      const dir = process.argv[2];
+      fs.writeFileSync(path.join(dir, 'restart'), '');
+      await expect.poll(() => fs.existsSync(path.join(dir, 'restarted')), {timeout: 60000}).toBe(true);
+      const log = fs.readFileSync(path.join(dir, 'server.log'), 'utf8');
+      const pair = log.match(/http:\/\/127\.0\.0\.1:\d+\/#pair=\S+/)?.[0];
+      if (!pair) throw new Error('Restarted instance did not emit its pairing link.');
+      await page.goto('about:blank');
+      await page.goto(pair);
+    } else {
+      await page.reload();
+    }
     await toggle.click();
+    await expect(panel.getByRole('region',{name:'Observed HTTP services'})).toContainText(new URL(first.url).origin);
+    if (process.env.BLACKBOX_ASSESSMENT_RESTART) {
+      await expect(panel.getByText(/historical scope/)).toBeVisible();
+      await expect(panel.getByRole('button',{name:'Prepare HEAD observation'})).toHaveCount(0);
+      await page.getByRole('button',{name:'Scope',exact:true}).click();
+      await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
+      await scope.getByLabel('Allowed TCP ports').fill(authorized.map(item=>new URL(item.url).port).join(','));
+      await scope.getByLabel('HTTP request budget').fill('1');
+      await scope.getByLabel('I am authorized').check();
+      await scope.getByRole('button',{name:'Save authorization'}).click();
+      await expect(scope).toBeHidden();
+      await panel.getByRole('button',{name:'Continue under re-attested scope'}).click();
+    }
+    if (JSON.stringify((await snapshot()).assessment.recommendation)!==JSON.stringify(suggested))
+      throw new Error('The saved model decision changed after recovery.');
     await expect(panel.getByText(/paused · 1 of 3 responses recorded/)).toBeVisible();
     await panel.getByRole('button',{name:'Resume collection'}).click();
     await expect(panel.getByText(/collecting · 1 of 3 responses recorded/)).toBeVisible();
@@ -113,6 +151,11 @@ async function verify(page, model) {
       if (item===recovery) {
         await observe(recovery,count);
         await expect(panel.getByRole('button',{name:'Save final assessment'})).toBeDisabled();
+        const partial = (await snapshot()).assessment;
+        const retry = partial.progress.find(item=>item.url===recovery.url);
+        if (retry.status !== 'failed' || retry.attempt.http_status !== 503 || retry.observation)
+          throw new Error('HTTP 503 did not retain the failed objective attempt.');
+        await expect(panel.getByRole('region',{name:'Observed HTTP services'})).toContainText(new URL(recovery.url).origin);
         recovery.setStatus(200);
       }
       count++;
@@ -122,6 +165,14 @@ async function verify(page, model) {
     await expect(panel.getByText('Final assessment report · '+objective)).toBeVisible({timeout:60000});
     const proof = await snapshot();
     const {report} = proof.assessment;
+    const services = report.services;
+    for (const item of included) {
+      const service = services.find(service=>service.origin===new URL(item.url).origin);
+      if (!service || service.evidence_ids.length!==item.traffic.length || !service.urls.includes(item.url))
+        throw new Error('Service inventory is missing an independently observed receipt.');
+    }
+    if (services.length !== included.length || proof.assessment.progress.some(item=>item.status!=='completed'))
+      throw new Error('Inventory or terminal objective state disagrees with the lab.');
     const expected = new Set([first.url+' csp', first.url+' framing', recovery.url+' framing', recovery.url+' nosniff']);
     const actual = new Set(report.findings.flatMap(group => group.sources.map(source=>source.url+' '+group.code)));
     const falsePositives = [...actual].filter(item=>!expected.has(item));
@@ -131,15 +182,46 @@ async function verify(page, model) {
     if (model==='qwen3.5:4b' && report.model_review.status!=='verified') throw new Error('The final Ollama prioritization was not verified.');
     const receipts = proof.events.filter(event=>event.type==='tool_command'&&event.argv?.[0].endsWith('/curl'));
     const measuredStatuses = included.map(item=>item.traffic.map(request=>request.status));
-    if (receipts.length!==4 || outside.traffic.length || JSON.stringify(measuredStatuses)!=='[[200],[200],[503,200]]'
+    if (receipts.length!==4 || listenerOnly.traffic.length || outside.traffic.length || JSON.stringify(measuredStatuses)!=='[[200],[200],[503,200]]'
       || included.some(item=>item.traffic.some(request=>request.method!=='HEAD'||request.path!=='/status')))
       throw new Error('The transport evidence does not match the four manually approved requests.');
 
     await page.reload();
     await toggle.click();
     await expect(panel.getByText('Final assessment report · '+objective)).toBeVisible();
+    // Exercise a real curl deadline, then cancel a separately approved retry in flight.
+    const timeoutURL = new URL('/timeout', first.url).href;
+    await panel.getByLabel('Assessment objective').fill('Verify timeout and cancellation evidence');
+    await urls.fill([timeoutURL,reference.url].join('\n'));
+    await panel.getByRole('button',{name:'Create assessment plan'}).click();
+    await panel.getByRole('button',{name:'Approve listed endpoints'}).click();
+    first.setStatus(null);
+    async function beginStalled() {
+      const before = first.traffic.length;
+      const row = panel.getByRole('listitem').filter({hasText:timeoutURL+' · Pending evidence'}).first();
+      await row.getByRole('button',{name:'Prepare HEAD observation'}).click();
+      await run.click();
+      await page.locator('.tool-card.approval').filter({hasText:timeoutURL})
+        .getByRole('button',{name:'Approve once'}).click();
+      await expect.poll(()=>first.traffic.length).toBe(before+1);
+    }
+    await beginStalled();
+    await expect.poll(async ()=>(await snapshot()).assessment.progress[0].attempt?.tool_status,
+      {timeout:30000}).toBe('failed');
+    const timeoutProof = await snapshot();
+    const timeoutAttempt = timeoutProof.assessment.progress[0].attempt;
+    const timedOut = timeoutProof.events.find(e=>e.type==='tool_finished' && e.tool_id===timeoutAttempt.tool_id);
+    if (timedOut?.exit_code !== 28 || !timedOut.stderr || timeoutProof.assessment.services.length)
+      throw new Error('Timed-out curl did not retain its failure receipt.');
+    await beginStalled();
+    await panel.getByRole('button',{name:'Cancel assessment'}).click();
+    await expect.poll(async ()=>(await snapshot()).assessment.progress[0].attempt?.tool_status).toBe('cancelled');
+    const cancelled = (await snapshot()).assessment;
+    if (cancelled.phase!=='cancelled' || cancelled.report || cancelled.services.length ||
+        cancelled.progress.some(item=>item.status!=='blocked')) throw new Error('Cancelled assessment claimed evidence.');
     console.log(JSON.stringify({model,report,suggested,requestedHead:receipts.length,falsePositives,falseNegatives,
-      unexpectedRequests:outside.traffic.length, outcomes:included.map(item=>({url:item.url,traffic:item.traffic})),
+      unexpectedRequests:outside.traffic.length, timeout:{exit_code:timedOut.exit_code, stderr:timedOut.stderr, receipt:timedOut.tool_id},
+      cancelled:cancelled.progress[0].attempt, outcomes:included.map(item=>({url:item.url,traffic:item.traffic.filter(request=>request.path==='/status')})),
       persistedAfterReload:true}));
   } finally {
     for (const item of fixtures) item.close();

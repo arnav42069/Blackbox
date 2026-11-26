@@ -20,7 +20,36 @@ interface Review {
   seconds: number;
 }
 
+interface Service {
+  origin: string;
+  evidence_ids: string[];
+  urls: string[];
+}
+
+function Inventory({ services }: { services: Service[] }) {
+  return <section aria-label="Observed HTTP services"><h4>Observed HTTP services</h4>
+    {services.length ? <ul>{services.map(service => <li key={service.origin}><code>{service.origin}</code>
+      <ul>{service.evidence_ids.map(id => <li key={id}>Evidence {id}</li>)}</ul>
+    </li>)}</ul> : <p>Awaiting an approved HTTP response.</p>}
+  </section>;
+}
+
+interface ListenerReceipt {
+  id: string;
+  ok: boolean;
+  ports: number[];
+  summary: string;
+}
+
+function Listeners({ receipt }: { receipt: ListenerReceipt }) {
+  return <p>Loopback TCP listeners · {receipt.ok ? receipt.ports.join(', ') || 'None observed' : receipt.summary}
+    {' · Evidence '}{receipt.id}</p>;
+}
+
 interface Report {
+  criteria?: string;
+  listener_receipt?: ListenerReceipt;
+  services?: Service[];
   id: string;
   objective: string;
   model: string;
@@ -38,7 +67,10 @@ interface Assessment {
   phase: string;
   ready: boolean;
   busy: boolean;
-  progress: { index: number; url: string; observation: Observation | null }[];
+  listener_ports: number[];
+  listener_receipt?: ListenerReceipt;
+  services: Service[];
+  progress: { status: string; attempt: { summary: string | null; run_status: string } | null; index: number; url: string; observation: Observation | null }[];
   findings: Finding[];
   recommendation: null | { endpoint: number | null; review: Review; evidence_ids: (string | null)[] };
   report: Report | null;
@@ -64,12 +96,15 @@ function SavedReport({ report }: { report: Report }) {
     return index < 0 ? report.priority.length : index;
   };
   return <details open><summary>Final assessment report · {report.objective}</summary>
+    {report.criteria && <p>{report.criteria}</p>}
     <p>Model review {report.model_review.status} · {report.model} · {report.model_review.seconds} s</p>
     {report.findings.length ? <Findings items={[...report.findings].sort((a, b) => rank(a) - rank(b))} /> :
       <p>No gaps were measured by the supported header checks.</p>}
     <ul>{report.observations.map(item => <li key={item.evidence_id}>
       {item.url} · HTTP {item.http_status} · Evidence {item.evidence_id}
     </li>)}</ul>
+    {report.listener_receipt && <Listeners receipt={report.listener_receipt} />}
+    {report.services && <Inventory services={report.services} />}
     <p>{report.limitations}</p>
   </details>;
 }
@@ -119,7 +154,7 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
 
   return <section class="workspace-objective" aria-label="Defensive assessment">
     <header class="row"><h2>Defensive assessment</h2><button onClick={close}>Close assessment</button></header>
-    <p>Attest each exact host and port in Scope. Collect one manually approved HEAD response per known endpoint.</p>
+    <p>Attest the host and ports in Scope. Start with local listener discovery or enter known HTTP endpoints.</p>
     {!manual && <p>Choose Manual execution mode in Settings before preparing observations.</p>}
     {error && <p role="alert" class="error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -130,20 +165,40 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
       <label class="field">Assessment objective<input value={objective} maxLength={1000} onInput={event => setObjective(event.currentTarget.value)} /></label>
       <label class="field">Known endpoint URLs, one per line<textarea value={urls} onInput={event => setUrls(event.currentTarget.value)} /></label>
       <button type="submit" disabled={locked || !objective.trim() || !urls.trim()}>Create assessment plan</button>
+      <button type="button" disabled={locked || !objective.trim()} onClick={() => {
+        setUrls('');
+        void submit('', { objective, endpoints: [] });
+      }}>Start with local listener discovery</button>
     </form>}
     {assessment && <>
       <p><strong>{assessment.objective}</strong></p>
       <p role="status">{assessment.current ? phase : 'historical scope'} · {recordedCount} of {assessment.progress.length} responses recorded</p>
+      {!assessment.report && assessment.listener_receipt && <Listeners receipt={assessment.listener_receipt} />}
+      {!assessment.report && <Inventory services={assessment.services} />}
       <ul>{assessment.progress.map(item => <li key={item.index}>
         <code>{item.url}</code> · {item.observation ? `HTTP ${item.observation.http_status} · Evidence ${item.observation.evidence_id}` : assessment.report ? 'See saved report' : 'Pending evidence'}
+        {['failed', 'blocked'].includes(item.status) && <span> · {item.status} · {item.attempt?.summary || item.attempt?.run_status || phase}</span>}
         {assessment.current && phase === 'collecting' && !item.observation && <button disabled={locked || !manual} onClick={() => {
           if (prepare(assessment.id, item.url)) setNotice('HEAD request drafted. Submit it in Manual mode and review the tool approval.');
           else setError('Finish or clear the current chat draft before preparing a HEAD request.');
         }}>Prepare HEAD observation</button>}
       </li>)}</ul>
+      {!assessment.current && ['planned','collecting','paused'].includes(assessment.phase) && <button disabled={locked}
+        onClick={() => control('renew')}>Continue under re-attested scope</button>}
       {assessment.current && <div class="row">
-        {phase === 'planned' && <button disabled={locked} onClick={() => control('approve')}>Approve listed endpoints</button>}
+        {phase === 'planned' && assessment.progress.length === 0 && <>
+          <button disabled={locked} onClick={() => control('listeners')}>Read local listeners on 127.0.0.1 · {assessment.listener_ports.join(', ')}</button>
+          {assessment.listener_receipt?.ok && <>
+            <label class="field">Endpoint URLs on observed ports<textarea value={urls} onInput={event => setUrls(event.currentTarget.value)} /></label>
+            <button disabled={locked || !urls.trim()} onClick={() => void submit('/approve-listeners', {
+              assessment_id: assessment.id, endpoints: urls.split('\n').map(url => url.trim()).filter(Boolean)
+            })}>Approve selected observations</button>
+          </>}
+        </>}
+        {phase === 'planned' && assessment.progress.length > 0 && <button disabled={locked} onClick={() => control('approve')}>Approve listed endpoints</button>}
         {phase === 'collecting' && <>
+          {assessment.listener_ports.length > 0 && <button disabled={locked} onClick={() => control('listeners')}>
+            Read local listeners on 127.0.0.1 · {assessment.listener_ports.join(', ')}</button>}
           <button disabled={locked} onClick={() => control('pause')}>Pause collection</button>
           <button disabled={locked || pending.length === 0 || pending.length === assessment.progress.length} onClick={() => control('recommend')}>Review evidence and suggest next</button>
           <button disabled={locked || !assessment.ready} onClick={() => control('finalize')}>Save final assessment</button>

@@ -135,11 +135,23 @@ class DefensiveHTTPReviews:
             return None
         return scope, key, attestation
 
-    def _eligible(self, sid):
-        current = self._scope(sid)
+    def _eligible(self, sid, *, inventory_since=None, endpoints=(), receipt_scope=None):
+        current = receipt_scope or self._scope(sid)
         if not current:
             return []
         scope, key, attestation = current
+        since = time.time() - self.settings.prefs.scan_freshness_seconds
+        selection = 'ORDER BY t.ended_at DESC LIMIT 100'
+        params = []
+        if inventory_since is not None:
+            since = inventory_since
+            selection = """AND json_extract(s.args_json,'$.url') IN
+                           (SELECT value FROM json_each(?)) AND NOT EXISTS (
+                SELECT 1 FROM event_journal newer
+                WHERE newer.session_id=r.session_id AND newer.type='scope_saved'
+                  AND newer.id>? AND newer.created_at<=s.observed_at
+            ) ORDER BY t.ended_at DESC"""
+            params.extend([json.dumps(endpoints), attestation['id']])
         rows = self.db.rows("""
             SELECT t.id,t.output_json,t.ended_at,s.observed_at, (
                 SELECT started.created_at FROM event_journal started
@@ -162,9 +174,7 @@ class DefensiveHTTPReviews:
                     AND json_extract(requested.payload_json,'$.tool_id')=t.id
                     AND json_extract(started.payload_json,'$.tool_id')=t.id
               )
-            ORDER BY t.ended_at DESC LIMIT 100
-        """, (sid, key, max(attestation['created_at'], time.time() - self.settings.prefs.scan_freshness_seconds),
-              attestation['id']))
+        """ + selection, (sid, key, max(attestation['created_at'], since), attestation['id'], *params))
         eligible = []
         for row in rows:
             try:
@@ -175,7 +185,7 @@ class DefensiveHTTPReviews:
                 target, port = parse_url(args['url'])
                 evidence, = data['evidence']
                 status = evidence['status']
-                if (evidence['url'] != args['url'] or type(status) is not int or not 200 <= status < 300
+                if (evidence['url'] != args['url'] or type(status) is not int or not 200 <= status < (600 if inventory_since is not None else 300)
                         or evidence['target'] != target.hostname or evidence['port'] != port
                         or not _exact_target(scope['allowed_targets'], target.hostname)
                         or port not in ports(scope['allowed_ports'])):
