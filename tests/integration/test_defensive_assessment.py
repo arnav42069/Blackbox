@@ -260,6 +260,7 @@ async def test_recommendation_rejects_invented_endpoints_and_gap_ids(client, app
     assert json.loads(payload['messages'][1]['content']) == {
         'recorded_endpoints': [{'index': 1, 'http_status': 200, 'gap_codes': ['csp', 'framing']}],
         'pending_endpoint_numbers': [2],
+        'distinct_gap_count': 2,
     }
     assert endpoints.requests == [('HEAD', '/status')]
 

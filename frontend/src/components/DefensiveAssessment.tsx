@@ -74,8 +74,8 @@ function SavedReport({ report }: { report: Report }) {
   </details>;
 }
 
-export function DefensiveAssessment({ sid, events, prepare, close }: {
-  sid: string; events: Event[]; prepare: (url: string) => boolean; close: () => void;
+export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
+  sid: string; events: Event[]; manual: boolean; prepare: (id: string, url: string) => boolean; close: () => void;
 }) {
   const [view, setView] = useState<{ assessment: Assessment | null; previous_reports: Report[] } | null>(null);
   const [objective, setObjective] = useState('');
@@ -111,6 +111,7 @@ export function DefensiveAssessment({ sid, events, prepare, close }: {
   const phase = assessment?.phase;
   const locked = working || assessment?.busy;
   const pending = assessment?.progress.filter(item => !item.observation) ?? [];
+  const recordedCount = assessment?.report?.observations.length ?? ((assessment?.progress.length ?? 0) - pending.length);
   const recommendation = assessment?.recommendation;
   const signature = assessment?.progress.map(item => item.observation?.evidence_id ?? null);
   const relevantRecommendation = recommendation && JSON.stringify(recommendation.evidence_ids) === JSON.stringify(signature);
@@ -119,6 +120,7 @@ export function DefensiveAssessment({ sid, events, prepare, close }: {
   return <section class="workspace-objective" aria-label="Defensive assessment">
     <header class="row"><h2>Defensive assessment</h2><button onClick={close}>Close assessment</button></header>
     <p>Attest each exact host and port in Scope. Collect one manually approved HEAD response per known endpoint.</p>
+    {!manual && <p>Choose Manual execution mode in Settings before preparing observations.</p>}
     {error && <p role="alert" class="error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {view && (!assessment?.current || phase === 'cancelled' || phase === 'finalized') && <form onSubmit={event => {
@@ -131,11 +133,11 @@ export function DefensiveAssessment({ sid, events, prepare, close }: {
     </form>}
     {assessment && <>
       <p><strong>{assessment.objective}</strong></p>
-      <p role="status">{assessment.current ? phase : 'historical scope'} · {assessment.progress.length - pending.length} of {assessment.progress.length} responses recorded</p>
+      <p role="status">{assessment.current ? phase : 'historical scope'} · {recordedCount} of {assessment.progress.length} responses recorded</p>
       <ul>{assessment.progress.map(item => <li key={item.index}>
-        <code>{item.url}</code> · {item.observation ? `HTTP ${item.observation.http_status} · Evidence ${item.observation.evidence_id}` : 'Pending evidence'}
-        {assessment.current && phase === 'collecting' && !item.observation && <button disabled={locked} onClick={() => {
-          if (prepare(item.url)) setNotice('HEAD request drafted. Submit it in Manual mode and review the tool approval.');
+        <code>{item.url}</code> · {item.observation ? `HTTP ${item.observation.http_status} · Evidence ${item.observation.evidence_id}` : assessment.report ? 'See saved report' : 'Pending evidence'}
+        {assessment.current && phase === 'collecting' && !item.observation && <button disabled={locked || !manual} onClick={() => {
+          if (prepare(assessment.id, item.url)) setNotice('HEAD request drafted. Submit it in Manual mode and review the tool approval.');
           else setError('Finish or clear the current chat draft before preparing a HEAD request.');
         }}>Prepare HEAD observation</button>}
       </li>)}</ul>

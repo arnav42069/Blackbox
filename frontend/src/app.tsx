@@ -155,7 +155,14 @@ export function App() {
   },[authenticated,current?.id]);
   useEffect(()=>{if(follow.current)transcript.current?.scrollTo({top:transcript.current.scrollHeight});},[current?.messages,events.at(-1)?.event_id]);
 
-  function changeText(value:string){setText(value);if(current)draft.current[current.id]=value;}
+  const assessmentDraft = useRef<Record<string, string>>({});
+  function changeText(value:string) {
+    setText(value);
+    if (current) {
+      draft.current[current.id] = value;
+      if (!value.trim()) delete assessmentDraft.current[current.id];
+    }
+  }
   function addFiles(files:File[]) {
     setImages(old=>{
       const result=[...old];
@@ -178,11 +185,13 @@ export function App() {
     setError('');setSending(true);
     const form=new FormData();
     form.append('text',message);
+    if (fromComposer && assessmentDraft.current[sid]) form.append('assessment_id', assessmentDraft.current[sid]);
     attachments.forEach(image=>form.append('images',image.file));
     try {
       await api(`/sessions/${sid}/messages`,{method:'POST',body:form});
       if(fromComposer){
         delete draft.current[sid];
+        delete assessmentDraft.current[sid];
         if(currentID.current===sid){
           setText('');
           setImages(old=>{old.forEach(image=>URL.revokeObjectURL(image.url));return [];});
@@ -237,8 +246,10 @@ export function App() {
           close={() => setHttpReviewOpen(false)} />}
         {current && assessmentOpen && <DefensiveAssessment key={current.id} sid={current.id}
           events={events.filter(event => ['run_finished', 'scope_saved', 'defensive_assessment_updated'].includes(event.type))}
-          prepare={url => {
-            if (busy || text.trim() || images.length) return false;
+          manual={prefs?.mode === 'manual'}
+          prepare={(id, url) => {
+            if (prefs?.mode !== 'manual' || busy || text.trim() || images.length) return false;
+            assessmentDraft.current[current.id] = id;
             changeText(`Read the HTTP headers at ${url} with one HEAD request.`);
             return true;
           }}

@@ -141,7 +141,12 @@ class DefensiveHTTPReviews:
             return []
         scope, key, attestation = current
         rows = self.db.rows("""
-            SELECT t.id,t.output_json,t.ended_at,s.observed_at
+            SELECT t.id,t.output_json,t.ended_at,s.observed_at, (
+                SELECT started.created_at FROM event_journal started
+                WHERE started.session_id=r.session_id AND started.run_id=r.id AND started.type='tool_started'
+                  AND json_extract(started.payload_json,'$.tool_id')=t.id
+                ORDER BY started.id LIMIT 1
+            ) AS dispatched_at
             FROM tool_events t
             JOIN runs r ON r.id=t.run_id
             JOIN scan_results s ON s.evidence_id=t.id AND s.session_id=r.session_id
@@ -180,6 +185,7 @@ class DefensiveHTTPReviews:
                 continue
             eligible.append({'evidence_id': row['id'], 'url': args['url'], 'method': 'HEAD',
                              'http_status': status, 'observed_at': row['observed_at'],
+                             'dispatched_at': row['dispatched_at'],
                              'content_type': headers.get('content-type', []),
                              'controls': controls(headers, target.scheme), 'scope_event': attestation['id']})
         return eligible

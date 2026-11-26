@@ -87,7 +87,8 @@ async function verify(page, model) {
         const base='/api/sessions/'+id;
         const value=await (await fetch(base+'/defensive-assessment',{headers})).json();
         const session=await (await fetch(base,{headers})).json();
-        return {assessment:value.assessment, events:session.events.filter(event=>event.name==='web.inspect')};
+        const toolIDs = new Set(session.events.filter(event=>event.name==='web.inspect').map(event=>event.tool_id));
+        return {assessment:value.assessment, events:session.events.filter(event=>event.tool_id && toolIDs.has(event.tool_id))};
       });
     }
 
@@ -129,7 +130,8 @@ async function verify(page, model) {
       throw new Error('The final report disagrees with fixture ground truth.');
     if (model==='qwen3.5:4b' && report.model_review.status!=='verified') throw new Error('The final Ollama prioritization was not verified.');
     const receipts = proof.events.filter(event=>event.type==='tool_command'&&event.argv?.[0].endsWith('/curl'));
-    if (receipts.length!==4 || outside.traffic.length
+    const measuredStatuses = included.map(item=>item.traffic.map(request=>request.status));
+    if (receipts.length!==4 || outside.traffic.length || JSON.stringify(measuredStatuses)!=='[[200],[200],[503,200]]'
       || included.some(item=>item.traffic.some(request=>request.method!=='HEAD'||request.path!=='/status')))
       throw new Error('The transport evidence does not match the four manually approved requests.');
 

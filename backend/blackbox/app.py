@@ -354,6 +354,7 @@ def create_app(settings: Settings | None = None, transport=None):
         async with request.form(max_files=4, max_fields=4, max_part_size=9 * 1024 * 1024) as form:
             text = clean_text(str(form.get("text", ""))).strip()
             uploads = form.getlist("images")
+            assessment_id = form.get("assessment_id")
             if len(uploads) > 4:
                 raise HTTPException(400, "Maximum four images per message")
             if (not text and not uploads) or len(text) > 16000:
@@ -375,14 +376,19 @@ def create_app(settings: Settings | None = None, transport=None):
                 except ValueError as e:
                     raise HTTPException(400, str(e))
         idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
+        if assessment_id is not None:
+            if normalized:
+                raise ValueError('An assessment HEAD request cannot include attachments.')
+            assessments.validate_draft(sid, assessment_id, text)
+        metadata = {'defensive_assessment_id': assessment_id} if assessment_id is not None else {}
         rid, stored = uid(), []
         try:
             with db.transaction():
                 for image in normalized:
                     stored.append(images.store(settings, db, sid, image))
-                mid = db.message(sid, "user", text, attachments=[a[0] for a in stored])
+                mid = db.message(sid, "user", text, attachments=[a[0] for a in stored], metadata=metadata)
                 db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
-                db.event(sid, rid, 'user_message', {'message_id':mid, 'content':text, 'attachment_ids':[a[0] for a in stored], 'metadata':{}})
+                db.event(sid, rid, 'user_message', {'message_id':mid, 'content':text, 'attachment_ids':[a[0] for a in stored], 'metadata':metadata})
                 db.execute("UPDATE sessions SET title=CASE WHEN title='New session' THEN ? ELSE title END,status='running' WHERE id=?", ((text or 'Image analysis')[:64], sid))
         except BaseException:
             for _, path in stored:
@@ -405,9 +411,14 @@ def create_app(settings: Settings | None = None, transport=None):
             except OllamaError as e:
                 raise HTTPException(400, str(e))
         idle(sid)
+        assessment_id = last['metadata'].get('defensive_assessment_id')
+        metadata = {}
+        if assessment_id is not None:
+            assessments.validate_draft(sid, assessment_id, last['content'])
+            metadata['defensive_assessment_id'] = assessment_id
         rid = uid()
         with db.transaction():
-            mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'])
+            mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'], metadata=metadata)
             db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
             db.event(sid, rid, 'user_message', {'message_id':mid, 'content':last['content'], 'attachment_ids':last['attachment_ids'], 'metadata':{}})
             db.execute("UPDATE sessions SET status='running' WHERE id=?", (sid,))

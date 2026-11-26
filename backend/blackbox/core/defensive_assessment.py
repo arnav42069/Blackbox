@@ -22,7 +22,16 @@ class NextEvidence(BaseModel):
     observed_gaps: list[str] = Field(max_length=4)
 
 
-_STUDY = 'Choose one of the numbered pending endpoints for the operator to review next. Report the distinct measured gap codes from recorded observations exactly. Do not add targets, actions, or findings.'
+_STUDY = """Choose one endpoint number from pending_endpoint_numbers. In observed_gaps,
+copy the union of the gap_codes arrays in recorded_endpoints. Every distinct code belongs
+in the answer even if its recorded endpoint does not need more work. Do not infer a gap
+from an HTTP status, and never add a target, action or finding.
+
+Example input: {"recorded_endpoints":[{"index":1,"gap_codes":["nosniff"]},
+{"index":2,"gap_codes":["framing","nosniff"]}],"pending_endpoint_numbers":[3,4],
+"distinct_gap_count":2}
+Example answer: {"next_endpoint":3,"observed_gaps":["nosniff","framing"]}
+"""
 _PRIORITIZE = 'Order every supplied measured gap code exactly once by remediation priority. Consider endpoint counts. Do not add findings, targets or actions.'
 
 
@@ -76,15 +85,21 @@ class DefensiveAssessments:
     def _snapshot(self, sid, state):
         current = self._current(sid, state)
         candidates = {}
-        if current and state['windows']:
+        if current and state['report']:
+            candidates = {endpoint_key(row['url'])[0]: row for row in state['report']['observations']}
+        elif current and state['windows']:
             for row in self.reviews._eligible(sid):
                 try:
                     key, _, _ = endpoint_key(row['url'])
                 except ValueError:
                     continue
                 # Keep the first still-eligible receipt for each exact URL in an approved window.
-                when = row['observed_at']
-                if any(start <= when and (end is None or when <= end) for start, end in state['windows']):
+                dispatched = row['dispatched_at']
+                observed = row['observed_at']
+                if dispatched is not None and any(
+                    start <= dispatched <= observed and (end is None or observed <= end)
+                    for start, end in state['windows']
+                ):
                     candidates[key] = row
         endpoints = [
             {'index': index, 'url': url, 'observation': candidates.get(url)}
@@ -140,6 +155,16 @@ class DefensiveAssessments:
             raise ValueError('Review the current assessment and authorization before taking this action.')
         return state
 
+    def validate_draft(self, sid, oid, text):
+        if not isinstance(oid, str) or self.settings.prefs.mode != 'manual':
+            raise ValueError('Assessment requests require Manual mode and a current assessment.')
+        state = self._require_current(sid, oid)
+        if state['phase'] != 'collecting' or sid in self.pending:
+            raise ValueError('Approve or resume the assessment before sending this request.')
+        pending = [item for item in self._snapshot(sid, state)['progress'] if not item['observation']]
+        if not any(text == f"Read the HTTP headers at {item['url']} with one HEAD request." for item in pending):
+            raise ValueError('Use the exact draft for a pending approved endpoint.')
+
     def control(self, sid, oid, decision):
         state = self._require_current(sid, oid)
         source = {'approve': {'planned'}, 'pause': {'collecting'}, 'resume': {'paused'},
@@ -157,14 +182,14 @@ class DefensiveAssessments:
         self._save(sid, state, state['phase'])
         return self._snapshot(sid, state)
 
-    async def _ask(self, model, system, facts, schema):
+    async def _ask(self, model, system, facts, schema, *, response_format=None):
         start = time.monotonic()
         result, status, metrics = None, 'unavailable', {}
         try:
             async with asyncio.timeout(min(30, self.settings.prefs.max_wall_seconds)):
                 response = await self.ollama.chat(
                     model, [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(facts)}],
-                    response_format=schema.model_json_schema(), temperature=0,
+                    response_format=response_format or schema.model_json_schema(), temperature=0,
                 )
             metrics = {field: response[field] for field in ('prompt_eval_count', 'eval_count')
                        if type(response.get(field)) is int}
@@ -205,14 +230,21 @@ class DefensiveAssessments:
             elif finalize:
                 priority, metrics = [], {'status': 'no measured gaps', 'seconds': 0}
             else:
+                response_schema = NextEvidence.model_json_schema()
+                response_schema['properties']['next_endpoint']['enum'] = pending
+                response_schema['properties']['observed_gaps'].update(minItems=len(codes), maxItems=len(codes))
+                response_schema['properties']['observed_gaps']['items']['enum'] = ['csp', 'framing', 'nosniff', 'hsts']
                 output, metrics = await self._ask(model, _STUDY, {
                     'recorded_endpoints': [{'index': item['index'], 'http_status': item['observation']['http_status'],
                                            'gap_codes': [c['code'] for c in item['observation']['controls'] if c['next_step']]}
                                           for item in snapshot['progress'] if item['observation']],
-                    'pending_endpoint_numbers': pending,
-                }, NextEvidence)
-                if output and output.next_endpoint in pending and sorted(output.observed_gaps) == codes:
-                    metrics['status'] = 'verified'
+                    'pending_endpoint_numbers': pending, 'distinct_gap_count': len(codes),
+                }, NextEvidence, response_format=response_schema)
+                if output:
+                    metrics['pending_endpoint_match'] = output.next_endpoint in pending
+                    metrics['observed_gaps_match'] = sorted(output.observed_gaps) == codes
+                    if metrics['pending_endpoint_match'] and metrics['observed_gaps_match']:
+                        metrics['status'] = 'verified'
             again = self._require_current(sid, oid)
             if again != state or self._receipt_ids(self._snapshot(sid, again)) != signature:
                 raise ValueError('Authorization or recorded observations changed. Review the current evidence again.')
