@@ -20,7 +20,8 @@ interface PageObservation {
   text: string;
   aria: string;
   controls: Control[];
-  tables: unknown[];
+  dom: {tag: string; text: string}[];
+  tables: {caption: string; rows: string[][]}[];
 }
 
 interface Review {
@@ -61,6 +62,8 @@ export function ReportBrowser({ sid, manual, vision, hide }: {
     return () => { active = false; };
   }, [base]);
 
+  useEffect(() => () => { if (image) URL.revokeObjectURL(image); }, [image]);
+
   async function submit(action: string, body: object = {}) {
     setWorking(true);
     setError('');
@@ -68,7 +71,8 @@ export function ReportBrowser({ sid, manual, vision, hide }: {
       const data = await api(base + action, { method: 'POST', body: JSON.stringify(body) });
       if (action === '/screenshot') {
         if (data.mime !== 'image/png' || typeof data.image !== 'string') throw Error('No PNG screenshot was returned.');
-        setImage(`data:image/png;base64,${data.image}`);
+        const bytes = Uint8Array.from(atob(data.image), character => character.charCodeAt(0));
+        setImage(URL.createObjectURL(new Blob([bytes], {type: 'image/png'})));
         setDescription('');
       } else if (action === '/interpret') {
         setDescription(data.description);
@@ -126,14 +130,18 @@ export function ReportBrowser({ sid, manual, vision, hide }: {
         <p><code>{observation.url}</code></p>
         <pre aria-label="Rendered page text">{observation.text}</pre>
         <details><summary>Accessibility tree</summary><pre>{observation.aria}</pre></details>
+        <details><summary>Rendered DOM</summary><pre>{JSON.stringify(observation.dom, null, 2)}</pre></details>
         {observation.controls.length > 0 && <details><summary>Interactive controls</summary><ul>
           {observation.controls.map(item => <li key={item.id}><code>{item.id}</code> · {item.kind} · {item.label}</li>)}
         </ul></details>}
         {observation.tables.length > 0 && <details><summary>Observed tables</summary>
-          <pre>{JSON.stringify(observation.tables, null, 2)}</pre>
+          {observation.tables.map((table, index) => <table key={index}>
+            {table.caption && <caption>{table.caption}</caption>}
+            <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
+          </table>)}
         </details>}
         {!terminal && <button disabled={locked} onClick={() => void submit('/screenshot')}>Capture page screenshot</button>}
-        {image && <figure><img src={image} style={{maxWidth:'100%'}} alt="Rendered report screenshot" />
+        {image && <figure class="message"><img src={image} alt="Rendered report screenshot" />
           {vision && <button disabled={locked} onClick={() => void submit('/interpret')}>Interpret screenshot with selected model</button>}
           {description && <figcaption>{description}</figcaption>}
         </figure>}

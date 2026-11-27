@@ -88,7 +88,10 @@ async function verify() {
     await action('Capture page screenshot').click();
     const image = panel.getByAltText('Rendered report screenshot');
     await expect(image).toBeVisible();
-    assert(await image.evaluate(node => node.src.startsWith('data:image/png;base64,iVBOR') && node.naturalWidth>0));
+    assert(await image.evaluate(async node => {
+      await node.decode();
+      return node.src.startsWith('blob:') && node.naturalWidth > 0 && node.naturalHeight > 0;
+    }));
     await action('Propose next action').click();
     await expect(proposals).toContainText('browser.click',{timeout:65000});
     await expect(proposals).toContainText('Show detection report');
@@ -97,7 +100,7 @@ async function verify() {
     await expect(observed).toContainText('Review complete');
     await expect(panel.getByRole('status')).toContainText('Review completed');
     await panel.getByText('Observed tables',{exact:true}).click();
-    await expect(panel.locator('details').filter({has:panel.getByText('Observed tables',{exact:true})})).toContainText('Alert 17');
+    await expect(panel.getByRole('table')).toContainText('Alert 17');
     const proof = await page.evaluate(async () => {
       const headers = {Authorization:'Bearer '+sessionStorage.getItem('blackbox_token'),'X-BlackBox-Origin':location.origin};
       const sessions = await (await fetch('/api/sessions',{headers})).json();
