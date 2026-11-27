@@ -5,6 +5,7 @@ import { Activity } from './components/Activity';
 import { WorkspaceObjective } from './components/WorkspaceObjective';
 import { CommandDiagnostics } from './components/CommandDiagnostics';
 import { DefensiveHTTPReview } from './components/DefensiveHTTPReview';
+import { ReportBrowser } from './components/ReportBrowser';
 import { DefensiveAssessment } from './components/DefensiveAssessment';
 import { Messages } from './components/Messages';
 import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dialogs';
@@ -32,6 +33,7 @@ export function App() {
   const [diagnosticsOpen,setDiagnosticsOpen]=useState(false);
   const [httpReviewOpen,setHttpReviewOpen]=useState(false);
   const [assessmentOpen,setAssessmentOpen]=useState(false);
+  const [reportBrowserOpen,setReportBrowserOpen]=useState(false);
   const [sessionsOpen,setSessionsOpen]=useState(false);
   const [pairCode,setPairCode]=useState('');
   const transcript=useRef<HTMLDivElement>(null);
@@ -244,6 +246,8 @@ export function App() {
         {current && httpReviewOpen && <DefensiveHTTPReview key={current.id} sid={current.id}
           eventID={events.findLast(event => ['run_finished', 'scope_saved', 'defensive_http_review_saved'].includes(event.type))?.event_id}
           close={() => setHttpReviewOpen(false)} />}
+        {current && reportBrowserOpen && <ReportBrowser key={current.id} sid={current.id} manual={prefs?.mode === 'manual'}
+          vision={capability?.vision === true} hide={() => setReportBrowserOpen(false)} />}
         {current && assessmentOpen && <DefensiveAssessment key={current.id} sid={current.id}
           events={events.filter(event => ['run_finished', 'scope_saved', 'defensive_assessment_updated'].includes(event.type))}
           manual={prefs?.mode === 'manual'}
@@ -269,7 +273,7 @@ export function App() {
             <div class="attachments">{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}</div>
             <label class="sr-only" for="composer">Message</label><textarea id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&!busy){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
             <div class="actions"><input ref={fileInput} class="sr-only" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/><button type="button" disabled={busy} onClick={()=>fileInput.current?.click()}>+ Image</button><small>{images.length}/4 · {busy?'RUNNING':'READY'}</small>{busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}</div>
-          </form><div class="composer-footer"><span>Enter run · Shift+Enter newline · Ctrl+V image</span><span>Untrusted content stays data.</span></div><div class="session-actions"><button disabled={!current} onClick={()=>setWorkspaceOpen(!workspaceOpen)}>Workspace objective</button><button disabled={!current} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Command diagnostics</button><button disabled={!current} onClick={()=>setHttpReviewOpen(!httpReviewOpen)}>HTTP evidence review</button><button disabled={!current} onClick={()=>setAssessmentOpen(!assessmentOpen)}>Defensive assessment</button><button disabled={busy||!current} onClick={retry}>Retry last message</button><button disabled={!current} onClick={exportSession}>Export</button><button disabled={sending||!current} onClick={removeSession}>Delete session</button></div>
+          </form><div class="composer-footer"><span>Enter run · Shift+Enter newline · Ctrl+V image</span><span>Untrusted content stays data.</span></div><div class="session-actions"><button disabled={!current} onClick={()=>setWorkspaceOpen(!workspaceOpen)}>Workspace objective</button><button disabled={!current} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Command diagnostics</button><button disabled={!current} onClick={()=>setHttpReviewOpen(!httpReviewOpen)}>HTTP evidence review</button><button disabled={!current} onClick={()=>setReportBrowserOpen(!reportBrowserOpen)}>Report browser</button><button disabled={!current} onClick={()=>setAssessmentOpen(!assessmentOpen)}>Defensive assessment</button><button disabled={busy||!current} onClick={retry}>Retry last message</button><button disabled={!current} onClick={exportSession}>Export</button><button disabled={sending||!current} onClick={removeSession}>Delete session</button></div>
         </div>
       </section><aside class={`activity ${activityOpen?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-toggle" onClick={()=>setActivityOpen(false)}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError}/></aside>
     </div>
