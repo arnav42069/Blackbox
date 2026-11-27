@@ -101,6 +101,8 @@ def lifecycle(args, settings, selector):
             if args.command=='restart':
                 import uvicorn
                 from .app import create_app  # Validate installed runtime imports before stopping.
+                from .release_assets import validate_assets
+                validate_assets(settings.prompt_path, settings.frontend_dir)
                 if args.port is not None and args.port!=config['port']:
                     wait_port(args.port, timeout=0)
             if unit:
@@ -153,6 +155,8 @@ def serve(settings,args):
     from .storage.files import atomic_write
     from .storage.db import uid
     from .app import create_app
+    from .release_assets import validate_assets
+    validate_assets(settings.prompt_path, settings.frontend_dir)
     ready_value=os.environ.pop('BLACKBOX_READY_FD',None)
     ready_fd=int(ready_value) if ready_value is not None else None
     data=private_directory(settings.data_dir)

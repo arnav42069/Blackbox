@@ -12,16 +12,17 @@ python -c 'import sys; assert sys.version_info >= (3,12), "Python 3.12+ required
 if [[ ! -x .venv/bin/python ]]; then
   python -m venv .venv
 fi
+npm --prefix frontend ci
+npm --prefix frontend run build
 if command -v uv >/dev/null; then
   uv pip install --python "$project_dir/.venv/bin/python" -r requirements.lock
-  uv pip install --python "$project_dir/.venv/bin/python" --no-deps -e .
+  uv pip install --python "$project_dir/.venv/bin/python" --no-deps --reinstall .
 else
   .venv/bin/python -m ensurepip --upgrade
   .venv/bin/python -m pip install -r requirements.lock
-  .venv/bin/python -m pip install --no-deps -e .
+  .venv/bin/python -m pip install --no-deps --force-reinstall .
 fi
-npm --prefix frontend ci
-npm --prefix frontend run build
+(cd / && "$project_dir/.venv/bin/python" -I -m blackbox.release_assets)
 mkdir -p "$HOME/.local/bin"
 .venv/bin/python - "$project_dir" <<'PY'
 import pathlib,shlex,sys

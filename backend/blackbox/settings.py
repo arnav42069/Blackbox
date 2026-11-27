@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ROOT = Path(__file__).resolve().parents[2]
+from .release_assets import FRONTEND, PROMPT
 
 
 class Preferences(BaseModel):
@@ -51,8 +51,8 @@ class Settings(BaseModel):
     data_dir: Path = Field(default_factory=lambda: Path(os.environ.get("BLACKBOX_DATA_DIR", Path.home() / ".local/share/blackbox")))
     config_dir: Path = Field(default_factory=lambda: Path(os.environ.get("BLACKBOX_CONFIG_DIR", Path.home() / ".config/blackbox")))
     ollama_url: str = Field(default_factory=lambda: os.environ.get("BLACKBOX_OLLAMA_URL", "http://127.0.0.1:11434"))
-    frontend_dir: Path = ROOT / "frontend/dist"
-    prompt_path: Path = ROOT / "prompts/agent_system.txt"
+    frontend_dir: Path = FRONTEND
+    prompt_path: Path = PROMPT
     prefs: Preferences = Field(default_factory=Preferences)
 
     @field_validator("ollama_url")

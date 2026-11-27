@@ -22,3 +22,6 @@ where = ["backend"]
 asyncio_mode = "auto"
 testpaths = ["tests/unit", "tests/integration", "tests/qa"]
 pythonpath = ["backend", "."]
+
+[tool.setuptools.package-data]
+blackbox = ["prompts/*.txt"]
