@@ -73,6 +73,12 @@ def requested_get(instruction):
     return match['url'].rstrip('.,;)') if match else None
 
 
+LOCAL_PREFLIGHT_AND_LIST = re.compile(
+    r'\s*(?:please\s+)?(?:run|perform)\s+(?:host\.)?preflight\s+and\s+'
+    r'list\s+(?:the\s+)?(?:local\s+)?workspace[.!]?\s*', re.I,
+)
+
+
 def required_execution(instruction, intent):
     """Identify actionable requests without treating informational questions as actions."""
     operation = re.match(

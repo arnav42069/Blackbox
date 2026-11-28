@@ -20,7 +20,7 @@ from .responses import evidence_summary, milestone, host_summary, grounded_timin
 from .vision import observe
 from .context import complete_tool_messages, bound_context
 from .completion import (
-    CompletionReview, LOCAL_IMAGE_AND_HOST, REVIEW_TOOL, REVIEW_INSTRUCTION,
+    CompletionReview, LOCAL_IMAGE_AND_HOST, LOCAL_PREFLIGHT_AND_LIST, REVIEW_TOOL, REVIEW_INSTRUCTION,
     action_instruction, local_completion_problem, requested_get, required_execution, unfinished_promise,
     workspace_report, workspace_requirement,
 )
@@ -158,6 +158,9 @@ class Agent:
                 get_url = requested_get(objective_instruction)
                 require_title = bool(get_url and re.search(r'\b(?:page|document) title\b', instruction, re.I))
                 image_host = LOCAL_IMAGE_AND_HOST.fullmatch(instruction)
+                preflight_and_list = bool(LOCAL_PREFLIGHT_AND_LIST.fullmatch(objective_instruction))
+                if preflight_and_list:
+                    local_tools = {'host.preflight', 'workspace.list'}
                 if workspace_reads:
                     workspace_reads = [normalize_path(self.settings.data_dir / 'workspace', path)
                                        for path in workspace_reads]
@@ -166,6 +169,8 @@ class Agent:
                     local_tools = {'host.preflight', 'host.diagnostics'}
                 ctx.intent = 'general' if local_tools else classify(instruction)
                 execution_required = required_execution(objective_instruction, ctx.intent)
+                if preflight_and_list:
+                    execution_required = local_tools
                 if workspace_reads:
                     execution_required = {'workspace.read'}
                 if marker and len(workspace_reads) != 1:
@@ -251,6 +256,12 @@ class Agent:
                                                        image_host, image_observation, verified_hosts)
                     if problem:
                         return problem
+                    if preflight_and_list:
+                        succeeded = {item['tool'] for item in verified_tools
+                                     if item['ok'] and not item['cached_scan_id'] and not item['truncated']}
+                        missing = execution_required - succeeded
+                        if missing:
+                            return 'Missing successful local observations: ' + ', '.join(sorted(missing))
                     observed = sum(
                         item['ok'] and not item['cached_scan_id'] and not item['truncated']
                         and item['tool'] in execution_required

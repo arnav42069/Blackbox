@@ -39,6 +39,17 @@ async def test_review_detects_missing_step_even_without_future_tense(client,app,
     assert [r['tool_name'] for r in app.state.db.rows('SELECT tool_name FROM tool_events ORDER BY started_at')]==['host.preflight','workspace.list']
 
 
+async def test_compound_local_review_cannot_complete_with_only_workspace_listing(client, app, mock_ollama):
+    sid = await new(client)
+    app.state.settings.prefs.max_turns = 3
+    mock_ollama.replies = [call('workspace.list'), {'content': 'Both steps are complete.'}]
+    mock_ollama.review_replies = [review('complete')]
+    await client.post(f'/api/sessions/{sid}/messages', data={'text': 'Run preflight and list the workspace.'})
+    assert (await finish(app, sid))['status'] == 'partial'
+    assert any(e.get('decision') == 'continue' and 'host.preflight' in e.get('reason', '')
+               for e in app.state.db.events(sid))
+
+
 async def test_continuation_cannot_expand_scope(client,app,mock_ollama):
     sid=await new(client)
     mock_ollama.replies=[call('host.preflight'),{'content':"I'll inspect the target next."},call('web.inspect',url='http://8.8.8.8/')]
