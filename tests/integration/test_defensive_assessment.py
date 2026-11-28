@@ -1,11 +1,13 @@
 """API tests for a defensive report over explicitly approved loopback HEAD receipts."""
 import asyncio
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
 
+from blackbox.core import scope
 from test_api import finish, new
 
 
@@ -52,11 +54,12 @@ def assessment_path(sid):
     return f'/api/sessions/{sid}/defensive-assessment'
 
 
-async def attest(client, sid, endpoints, target='127.0.0.1'):
+async def attest(client, sid, endpoints, target='127.0.0.1', *, expires_at='session_end'):
     response = await client.put(f'/api/sessions/{sid}/scope', json={
         'authorization_attested': True,
         'allowed_targets': [target],
         'allowed_ports': str(endpoints.port),
+        'expires_at': expires_at,
         'max_requests_per_run': 1,
     })
     assert response.status_code == 200, response.text
@@ -81,9 +84,9 @@ async def change(client, sid, assessment_id, action, *, expected=200):
     return response.json()
 
 
-async def prepare(client, endpoints):
+async def prepare(client, endpoints, *, expires_at='session_end'):
     sid = await new(client)
-    await attest(client, sid, endpoints)
+    await attest(client, sid, endpoints, expires_at=expires_at)
     response = await propose(client, sid, endpoints.urls)
     assert response.status_code == 200, response.text
     return sid, response.json()['id']
@@ -265,8 +268,12 @@ async def test_recommendation_rejects_invented_endpoints_and_gap_ids(client, app
     assert endpoints.requests == [('HEAD', '/status')]
 
 
-async def test_finalized_report_keeps_only_measured_findings_and_survives_new_scope(client, app, endpoints, mock_ollama):
-    sid, assessment_id = await prepare(client, endpoints)
+@pytest.mark.parametrize('scope_transition', ['expired', 'changed'])
+async def test_finalized_report_keeps_only_measured_findings_and_survives_new_scope(
+        client, app, endpoints, mock_ollama, monkeypatch, scope_transition):
+    expiry = time.time() + 60
+    expires_at = expiry if scope_transition == 'expired' else 'session_end'
+    sid, assessment_id = await prepare(client, endpoints, expires_at=expires_at)
     await change(client, sid, assessment_id, 'approve')
     first = await capture(client, app, sid, endpoints.urls[0])
     await change(client, sid, assessment_id, 'finalize', expected=400)
@@ -288,11 +295,22 @@ async def test_finalized_report_keeps_only_measured_findings_and_survives_new_sc
     assert await change(client, sid, assessment_id, 'finalize') == report
     assert len(mock_ollama.requests) == 1
     assert (await snapshot(client, sid))['assessment']['report'] == report
-    await attest(client, sid, endpoints)
-    stale = (await snapshot(client, sid))['assessment']
-    assert not stale['current'] and stale['report'] == report
-    assert receipt_ids(stale) == [None, None]
+    if scope_transition == 'expired':
+        monkeypatch.setattr(scope, 'time', SimpleNamespace(time=lambda: expiry + 1))
+    else:
+        await attest(client, sid, endpoints, '127.0.0.2')
+
+    historical = (await snapshot(client, sid))['assessment']
     await change(client, sid, assessment_id, 'finalize', expected=400)
+    assert endpoints.requests == [('HEAD', '/status'), ('HEAD', '/reference')]
+    assert historical['phase'] == 'finalized' and historical['report'] == report
+    assert historical['current'] is False and historical['ready'] is False
+    assert [(row['url'], row['status']) for row in historical['progress']] == [
+        (url, 'completed') for url in endpoints.urls
+    ]
+    assert receipt_ids(historical) == [first, second]
+
+    await attest(client, sid, endpoints)
     replacement = await propose(client, sid, endpoints.urls)
     assert replacement.status_code == 200, replacement.text
     assert (await snapshot(client, sid))['previous_reports'] == [report]

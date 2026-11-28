@@ -157,8 +157,9 @@ class DefensiveAssessments:
         records = []
         candidates = {}
         if state['report']:
-            if current:
-                candidates = {endpoint_key(row['url'])[0]: row for row in state['report']['observations']}
+            # Finalized evidence describes a completed historical review. Current scope
+            # still gates every operation, including requests using a saved endpoint.
+            candidates = {endpoint_key(row['url'])[0]: row for row in state['report']['observations']}
             services = state['report'].get('services') or observed_services(state['report']['observations'])
         else:
             for event_id in state.get('scope_events', [state['scope_event']]):

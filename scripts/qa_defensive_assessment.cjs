@@ -189,6 +189,18 @@ async function verify(page, model) {
     await page.reload();
     await toggle.click();
     await expect(panel.getByText('Final assessment report · '+objective)).toBeVisible();
+    // Re-attestation closes the old authorization, but final evidence remains readable.
+    await page.getByRole('button',{name:'Scope',exact:true}).click();
+    await scope.getByLabel('I am authorized').check();
+    await scope.getByRole('button',{name:'Save authorization'}).click();
+    await expect(scope).toBeHidden();
+    await expect(panel.getByText(/historical scope · 3 of 3 responses recorded/)).toBeVisible();
+    const historical = (await snapshot()).assessment;
+    if (historical.current || historical.ready ||
+        historical.progress.some((item,i)=>item.status!=='completed' ||
+          item.observation?.evidence_id!==report.observations[i].evidence_id) ||
+        included.some((item,i)=>item.traffic.length!==measuredStatuses[i].length))
+      throw new Error('Scope renewal changed historical evidence or sent a request.');
     // Exercise a real curl deadline, then cancel a separately approved retry in flight.
     const timeoutURL = new URL('/timeout', first.url).href;
     await panel.getByLabel('Assessment objective').fill('Verify timeout and cancellation evidence');
@@ -222,7 +234,7 @@ async function verify(page, model) {
     console.log(JSON.stringify({model,report,suggested,requestedHead:receipts.length,falsePositives,falseNegatives,
       unexpectedRequests:outside.traffic.length, timeout:{exit_code:timedOut.exit_code, stderr:timedOut.stderr, receipt:timedOut.tool_id},
       cancelled:cancelled.progress[0].attempt, outcomes:included.map(item=>({url:item.url,traffic:item.traffic.filter(request=>request.path==='/status')})),
-      persistedAfterReload:true}));
+      persistedAfterReload:true, retainedAfterScopeRenewal:true}));
   } finally {
     for (const item of fixtures) item.close();
   }
