@@ -20,7 +20,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main(browser_script="qa_command_diagnostics.cjs"):
+def main(browser_script="qa_command_diagnostics.cjs", *, installed=False):
     if not (ROOT / 'frontend/dist/index.html').is_file():
         raise SystemExit('Build the frontend before running the command diagnostics acceptance.')
     with socket.socket() as reservation:
@@ -33,9 +33,14 @@ def main(browser_script="qa_command_diagnostics.cjs"):
             sys.executable, '-m', 'blackbox', '--no-browser', '--port', str(port),
             '--model', 'qwen3.5:4b', '--data-dir', str(instance / 'data'), '--config-dir', str(instance / 'config'),
         ]
-        environment = {**os.environ, 'PYTHONPATH': str(ROOT / 'backend')}
+        environment = os.environ.copy()
+        if installed:
+            environment.pop('PYTHONPATH', None)
+            command.insert(1, '-I')
+        else:
+            environment['PYTHONPATH'] = str(ROOT / 'backend')
         with log.open('wb') as output:
-            server = subprocess.Popen(command, cwd=ROOT, env=environment, stdout=output,
+            server = subprocess.Popen(command, cwd=instance if installed else ROOT, env=environment, stdout=output,
                                       stderr=subprocess.STDOUT, start_new_session=True)
         try:
             deadline = time.monotonic() + 10

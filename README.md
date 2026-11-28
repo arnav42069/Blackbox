@@ -207,3 +207,20 @@ Reports and locally collected evidence are written under `qa-reports/` (ignored 
 Built for authorized research, practice environments and repeatable testing.
 
 </div>
+
+### Report browser
+
+On Arch Linux with Chromium and Bubblewrap installed, switch the session to Manual
+mode and attest the exact loopback port of a local training report. Open **Report
+browser**, enter the report URLs, describe the task, and enter the visible text
+that would verify completion. Use **Propose next action** and review each action
+before approval. The selected Ollama model plans from rendered text, DOM,
+accessibility snapshots and tables. The operator can capture a screenshot during
+review and use a model with verified vision to describe it.
+
+This workflow renders self-contained HTML reports from `127.0.0.1`. Inline report
+controls can change the local display. Each new document is a separately approved
+GET. Chromium has an isolated profile and no network access. Applications that
+require authentication, server-side forms, external assets or background API
+requests are outside this workflow. After restart, recorded evidence remains
+available and a new review requires fresh scope and approval.

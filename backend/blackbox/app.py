@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .api.auth import Auth, SecurityMiddleware, error_response
 from .core.agent import Agent
+from .core.report_browser import BrowserApproval, ReportBrowser, ReviewInput
 from .core.ollama_client import OllamaClient, OllamaError
 from .settings import Preferences, Settings
 from .storage.db import Database, now, uid
@@ -96,12 +97,14 @@ def create_app(settings: Settings | None = None, transport=None):
     http_reviews = DefensiveHTTPReviews(settings, db, ollama)
     from .core.defensive_assessment import DefensiveAssessments
     assessments = DefensiveAssessments(db, ollama, http_reviews, settings)
+    report_browser = ReportBrowser(db, settings, ollama, http_reviews._scope)
     from .dependencies import detect
     dependencies = detect()
 
     @asynccontextmanager
     async def lifespan(app):
         yield
+        await report_browser.shutdown()
         await commands.shutdown()
         await objectives.shutdown()
         await agent.shutdown()
@@ -142,7 +145,7 @@ def create_app(settings: Settings | None = None, transport=None):
 
     def idle(sid):
         session(sid)
-        if agent.active(sid) or objectives.busy(sid) or commands.busy(sid):
+        if agent.active(sid) or objectives.busy(sid) or commands.busy(sid) or sid in report_browser.busy:
             raise HTTPException(409, "Run already active; stop it before changing this session")
 
     @app.get("/api/health")
@@ -164,7 +167,7 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.patch("/api/config")
     async def update_config(body: Preferences):
         if (any(agent.active(sid) for sid in agent.tasks) or objectives.active or objectives.planning
-                or commands.active or commands.planning):
+                or commands.active or commands.planning or report_browser.busy):
             raise HTTPException(409, "Stop active runs before changing settings")
         settings.save_preferences(body)
         prune(settings, db)
@@ -272,6 +275,33 @@ def create_app(settings: Settings | None = None, transport=None):
         session(sid)
         commands.stop(sid)
         return {"accepted": True}
+
+    @app.get("/api/sessions/{sid}/report-browser")
+    async def get_report_browser(sid: str):
+        session(sid)
+        return {"review": report_browser.load(sid)}
+
+    @app.post("/api/sessions/{sid}/report-browser")
+    async def create_report_browser(sid: str, body: ReviewInput):
+        idle(sid)
+        async with report_browser.operation(sid):
+            return report_browser.create(sid, body)
+
+    @app.post("/api/sessions/{sid}/report-browser/approve")
+    async def approve_report_browser(sid: str, body: BrowserApproval):
+        idle(sid)
+        async with report_browser.operation(sid):
+            return await report_browser.approve(sid, body.proposal_id)
+
+    @app.post("/api/sessions/{sid}/report-browser/{action}")
+    async def control_report_browser(sid: str, action: Literal["propose", "close", "screenshot", "interpret"]):
+        idle(sid)
+        async with report_browser.operation(sid):
+            if action == "propose":
+                return await report_browser.propose(sid)
+            if action == "close":
+                return await report_browser.close(sid)
+            return await report_browser.capture(sid, interpret=action == "interpret")
 
     @app.get("/api/sessions/{sid}/defensive-http-review")
     async def get_defensive_http_review(sid: str):
@@ -496,9 +526,10 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.delete("/api/sessions/{sid}")
     async def delete_session(sid: str):
         session(sid)
-        if objectives.busy(sid) or commands.busy(sid):
+        if objectives.busy(sid) or commands.busy(sid) or sid in report_browser.busy:
             raise HTTPException(409, 'Stop the active diagnostics or workspace objective before deleting this session.')
         await agent.cancel(sid)
+        await report_browser.dispose(sid)
         for attachment in db.rows("SELECT path FROM attachments WHERE session_id=?", (sid,)):
             Path(attachment["path"]).unlink(missing_ok=True)
         shutil.rmtree(settings.data_dir / "artifacts" / sid, ignore_errors=True)

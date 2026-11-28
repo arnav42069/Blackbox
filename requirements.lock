@@ -76,3 +76,9 @@ typing-inspection==0.4.5
     # via pydantic
 uvicorn==0.38.0
     # via blackbox-local (pyproject.toml)
+greenlet==3.5.6
+    # via playwright
+playwright==1.56.0
+    # via blackbox-local
+pyee==13.0.1
+    # via playwright

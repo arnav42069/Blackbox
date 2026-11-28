@@ -109,7 +109,16 @@ async function verify() {
       return {model,review:view.review};
     });
     assert.equal(proof.review.status,'completed');
-    assert(proof.review.history.some(e => e.tool==='browser.click' && e.evidence_id));
+    const click = proof.review.history.find(e => e.tool==='browser.click');
+    assert(click?.evidence_id && click.proposal.inference.eval_count > 0);
+    const replayStatus = await page.evaluate(async ({id}) => {
+      const headers = {Authorization:'Bearer '+sessionStorage.getItem('blackbox_token'),
+        'X-BlackBox-Origin':location.origin,'Content-Type':'application/json'};
+      const sessions = await (await fetch('/api/sessions',{headers})).json();
+      return (await fetch('/api/sessions/'+sessions[0].id+'/report-browser/approve',
+        {method:'POST', headers, body:JSON.stringify({proposal_id:id})})).status;
+    }, click.proposal);
+    assert.equal(replayStatus,400);
     assert.deepEqual(outside.traffic,[]);
     assert.deepEqual(report.traffic,[{method:'GET',path:'/detections'}]);
     await page.reload();
@@ -117,7 +126,7 @@ async function verify() {
     await expect(observed).toContainText('Review complete');
     console.log(JSON.stringify({model:proof.model,reviewId:proof.review.id,status:proof.review.status,history:proof.review.history,
       observation:proof.review.observation,requests:report.traffic,outsideRequests:outside.traffic.length,
-      screenshotVerified:true,persistedAfterReload:true}));
+      screenshotVerified:true,persistedAfterReload:true,replayRejected:replayStatus===400}));
   } finally {
     await browser.close();
     await Promise.all([report.close(),outside.close()]);
