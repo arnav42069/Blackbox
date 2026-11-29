@@ -115,8 +115,38 @@ async function verify(page, model) {
     await observe(first,1);
     await panel.getByRole('button',{name:'Review evidence and suggest next'}).click();
     await expect(panel.getByText(/Model evidence review/)).toBeVisible({timeout:60000});
-    const suggested = (await snapshot()).assessment.recommendation;
-    if (model === 'qwen3.5:4b' && suggested.review.status!=='verified') throw new Error('The primary Ollama evidence review failed verification.');
+    let suggested = (await snapshot()).assessment.recommendation;
+    if (model === 'qwen3.5:4b' && suggested.review.status!=='verified') throw new Error('The primary Ollama evidence review failed verification: '+JSON.stringify(suggested.review));
+
+    let providerOutage = null;
+    if (process.env.BLACKBOX_ASSESSMENT_PROVIDER_OUTAGE) {
+      const dir = process.argv[2];
+      const receipts = suggested.evidence_ids;
+      const requests = fixtures.map(item => item.traffic.length);
+      const assessmentID = (await snapshot()).assessment.id;
+      async function signalProvider(command, receipt) {
+        fs.writeFileSync(path.join(dir, command), '');
+        await expect.poll(() => fs.existsSync(path.join(dir, receipt)), {timeout: 60000}).toBe(true);
+      }
+      await signalProvider('stop-provider', 'provider-stopped');
+      await panel.getByRole('button',{name:'Review evidence and suggest next'}).click();
+      await expect(panel.getByText(/Model evidence review unavailable/)).toBeVisible();
+      const offline = (await snapshot()).assessment;
+      if (offline.id !== assessmentID || offline.phase !== 'collecting' || offline.recommendation.endpoint !== null
+          || JSON.stringify(offline.recommendation.evidence_ids) !== JSON.stringify(receipts)
+          || JSON.stringify(fixtures.map(item => item.traffic.length)) !== JSON.stringify(requests))
+        throw new Error('Provider outage changed stored evidence, advanced the assessment or sent HTTP traffic.');
+      await signalProvider('recover-provider', 'provider-recovered');
+      await panel.getByRole('button',{name:'Review evidence and suggest next'}).click();
+      await expect(panel.getByText(/Model evidence review verified/)).toBeVisible({timeout:60000});
+      const recovered = (await snapshot()).assessment;
+      if (recovered.id !== assessmentID || JSON.stringify(recovered.recommendation.evidence_ids) !== JSON.stringify(receipts)
+          || JSON.stringify(fixtures.map(item => item.traffic.length)) !== JSON.stringify(requests))
+        throw new Error('Provider recovery changed stored evidence or replayed an HTTP request.');
+      suggested = recovered.recommendation;
+      providerOutage = {assessmentID, offlineReview:offline.recommendation.review,
+        recoveredReview:suggested.review, evidenceIDs:receipts, replayedRequests:0};
+    }
 
     await panel.getByRole('button',{name:'Pause collection'}).click();
     await expect(panel.getByText(/paused · 1 of 3 responses recorded/)).toBeVisible();
@@ -187,7 +217,7 @@ async function verify(page, model) {
     const falseNegatives = [...expected].filter(item=>!actual.has(item));
     if (falsePositives.length || falseNegatives.length || report.observations.length!==3)
       throw new Error('The final report disagrees with fixture ground truth.');
-    if (model==='qwen3.5:4b' && report.model_review.status!=='verified') throw new Error('The final Ollama prioritization was not verified.');
+    if (model==='qwen3.5:4b' && report.model_review.status!=='verified') throw new Error('The final Ollama prioritization was not verified: '+JSON.stringify(report.model_review));
     const receipts = proof.events.filter(event=>event.type==='tool_command'&&event.argv?.[0].endsWith('/curl'));
     const model_trace = receipts.map(receipt => {
       const run = proof.journal.filter(event => event.run_id === receipt.run_id);
@@ -252,7 +282,7 @@ async function verify(page, model) {
     console.log(JSON.stringify({model,report,suggested,model_trace,requestedHead:receipts.length,falsePositives,falseNegatives,
       unexpectedRequests:outside.traffic.length, timeout:{exit_code:timedOut.exit_code, stderr:timedOut.stderr, receipt:timedOut.tool_id},
       cancelled:cancelled.progress[0].attempt, outcomes:included.map(item=>({url:item.url,traffic:item.traffic.filter(request=>request.path==='/status')})),
-      persistedAfterReload:true, retainedAfterScopeRenewal:true, loopbackRouteVerified:true, loopbackRejectedAsVPN:true}));
+      providerOutage, persistedAfterReload:true, retainedAfterScopeRenewal:true, loopbackRouteVerified:true, loopbackRejectedAsVPN:true}));
   } finally {
     for (const item of fixtures) item.close();
   }

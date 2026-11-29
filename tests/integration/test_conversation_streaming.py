@@ -46,6 +46,49 @@ async def test_normal_conversation_no_tools(client, app, mock_ollama):
     assert not app.state.db.rows('SELECT * FROM tool_events')
 
 
+async def test_provider_memory_failure_preserves_partial_answer_and_session(client, app, mock_ollama):
+    sid = await new(client)
+    mock_ollama.tools = False
+    await install_stream(app, mock_ollama, [
+        {'message': {'content': 'Saved partial reply'}, 'done': False},
+        {'error': 'cudaMalloc failed: out of memory'},
+    ])
+    await client.post(f'/api/sessions/{sid}/messages', data={'text': 'Hello'})
+    assert (await finish(app, sid))['status'] != 'completed'
+    snapshot = (await client.get(f'/api/sessions/{sid}')).json()
+    assert any('Saved partial reply' in message['content'] for message in snapshot['messages'])
+    assert 'Ollama ran out of memory' in json.dumps(app.state.db.events(sid))
+
+    await install_stream(app, mock_ollama, [
+        {'message': {'content': 'Recovered reply'}, 'done': True},
+    ])
+    await client.post(f'/api/sessions/{sid}/messages', data={'text': 'Hello again'})
+    assert (await finish(app, sid))['status'] == 'completed'
+    snapshot = (await client.get(f'/api/sessions/{sid}')).json()
+    assert any('Saved partial reply' in message['content'] for message in snapshot['messages'])
+    assert final_message(app, sid)['content'] == 'Recovered reply'
+
+
+@pytest.mark.parametrize(('status', 'reason', 'diagnostic'), [
+    (500, 'model requires more system memory than is available', 'ran out of memory'),
+    (500, 'llama runner process has terminated: signal: aborted', 'model runner stopped'),
+    (503, 'server is busy', 'temporarily unavailable or busy'),
+])
+async def test_provider_failure_is_actionable_without_resubmitting(app, status, reason, diagnostic):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(status, json={'error': reason})
+
+    await app.state.ollama.http.aclose()
+    app.state.ollama.http = httpx.AsyncClient(base_url='http://fixture', transport=httpx.MockTransport(handler))
+    for chat in (app.state.ollama.chat, app.state.ollama.chat_stream):
+        with pytest.raises(OllamaError, match=diagnostic):
+            await chat('fixture:model', [{'role': 'user', 'content': 'Hello'}])
+    assert len(requests) == 2
+
+
 async def test_stream_is_persisted_before_completion_and_reload(client, app, mock_ollama):
     sid = await new(client)
     gate = asyncio.Event()

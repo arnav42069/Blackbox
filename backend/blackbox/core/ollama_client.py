@@ -20,9 +20,23 @@ class OllamaError(Exception):
 
 class _ProviderHTTPError(OllamaError):
     def __init__(self, status_code, reason):
-        super().__init__(f'Ollama HTTP {status_code}: {reason}')
+        super().__init__(f'Ollama HTTP {status_code}: {_provider_error_message(reason, status_code)}')
         self.status_code = status_code
         self.reason = reason
+
+
+def _provider_error_message(reason, status_code=None):
+    text = reason.lower()
+    if any(detail in text for detail in ('out of memory', 'not enough memory',
+                                         'more system memory', 'failed to allocate', 'cudamalloc')):
+        return ('Ollama ran out of memory. Wait for the active model to finish, free memory '
+                f'or lower the context size before retrying. Provider: {reason}')
+    if any(detail in text for detail in ('runner process has terminated', 'runner process has exited',
+                                         'runner exited', 'process exited', 'signal: aborted')):
+        return f'Ollama model runner stopped. Wait for the configured endpoint to recover before retrying. Provider: {reason}'
+    if status_code in {502, 503, 504}:
+        return f'Ollama endpoint is temporarily unavailable or busy. Retry when it is ready. Provider: {reason}'
+    return reason
 
 
 def _provider_http_error(response, *, limit=400):
@@ -74,7 +88,7 @@ class OllamaClient:
         except httpx.ConnectError as e:
             raise OllamaError(f'Ollama unavailable: connection failed for {path}: {str(e)[:240]}') from e
         except (httpx.HTTPError, ValueError) as e:
-            raise OllamaError(f"Ollama unavailable or rejected request. Run `ollama serve`; check installed model with `ollama list`. {str(e)[:240]}") from e
+            raise OllamaError(f"Ollama unavailable or rejected request. Check the configured endpoint and model catalog. {str(e)[:240]}") from e
 
     async def models(self, refresh=False, *, check_identity=False):
         cached = self.cache
@@ -203,8 +217,11 @@ class OllamaClient:
                         if not line.strip():
                             continue
                         chunk = json.loads(line)
-                        if not isinstance(chunk, dict) or chunk.get('error'):
-                            raise OllamaError('Ollama returned an error or malformed stream')
+                        if not isinstance(chunk, dict):
+                            raise OllamaError('Malformed Ollama streaming response; partial output retained')
+                        if error := chunk.get('error'):
+                            reason = clean_text(error)[:400] if isinstance(error, str) else 'Unknown provider error'
+                            raise OllamaError(f'{_provider_error_message(reason)}. Partial output retained.')
                         message = chunk.get('message', {})
                         if not isinstance(message, dict) or (message.get('content') is not None and not isinstance(message.get('content'), str)):
                             raise OllamaError('Malformed Ollama assistant message')
@@ -275,7 +292,7 @@ class OllamaClient:
                     transport_retried = True
                     await asyncio.sleep(0)
                     continue
-                raise OllamaError('Ollama connection failed or timed out; partial output retained. Check `ollama serve` and retry.') from exc
+                raise OllamaError('Ollama connection failed or timed out; partial output retained. Check the configured endpoint before retrying.') from exc
             except (ValueError, TypeError) as exc:
                 raise OllamaError('Malformed Ollama streaming response; partial output retained') from exc
         raise OllamaError('Selected model rejected supported request options; select or probe another model')
