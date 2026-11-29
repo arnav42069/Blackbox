@@ -20,7 +20,7 @@ export async function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set('X-BlackBox-Origin', origin);
   const requestToken = token;
-  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`);
+  if (requestToken && path !== '/pair') headers.set('Authorization', `Bearer ${requestToken}`);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
   const res = await fetch(`/api${path}`, {...init,headers});
   if (res.status === 401 && path !== '/pair' && requestToken) {

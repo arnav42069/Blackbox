@@ -244,26 +244,28 @@ async def test_recommendation_rejects_invented_endpoints_and_gap_ids(client, app
     sid, assessment_id = await prepare(client, endpoints)
     await change(client, sid, assessment_id, 'approve')
     cases = [
-        ({'next_endpoint': 999, 'observed_gaps': ['framing', 'csp']}, 'rejected', None),
-        ({'next_endpoint': 2, 'observed_gaps': ['framing', 'invented']}, 'rejected', None),
-        ({'next_endpoint': 2, 'observed_gaps': ['framing', 'csp']}, 'verified', 2),
+        ({'next_endpoint': 999}, 'rejected', None, 2),
+        ({'next_endpoint': 2, 'observed_gaps': ['invented']}, 'rejected', None, 2),
+        ({'next_endpoint': 2}, 'verified', 2, 1),
     ]
     await change(client, sid, assessment_id, 'recommend', expected=400)
     first = await capture(client, app, sid, endpoints.urls[0])
-    for reply, status, target in cases:
-        mock_ollama.replies.append({'content': json.dumps(reply)})
+    for reply, status, target, attempts in cases:
+        mock_ollama.replies.extend([{'content': json.dumps(reply)}] * attempts)
         advice = await change(client, sid, assessment_id, 'recommend')
         assert advice['review']['status'] == status and advice['endpoint'] == target
         assert advice['evidence_ids'] == [first, None]
+        assert advice['review']['measured_gap_codes'] == ['csp', 'framing']
         assert (await snapshot(client, sid))['assessment']['recommendation'] == advice
-    assert len(mock_ollama.requests) == len(cases)
+    assert len(mock_ollama.requests) == 5
     payload = mock_ollama.requests[-1]
     assert payload['model'] == 'fixture:4b' and not payload.get('tools')
     assert payload['format']['additionalProperties'] is False
     assert json.loads(payload['messages'][1]['content']) == {
-        'recorded_endpoints': [{'index': 1, 'http_status': 200, 'gap_codes': ['csp', 'framing']}],
-        'pending_endpoint_numbers': [2],
-        'distinct_gap_count': 2,
+        'recorded_endpoints': [{'index': 1, 'endpoint': endpoints.urls[0], 'receipt': first,
+                                'http_status': 200, 'gap_codes': ['csp', 'framing']}],
+        'pending_endpoints': [{'index': 2, 'endpoint': endpoints.urls[1], 'state': 'pending',
+                               'local_listener_observed': False}],
     }
     assert endpoints.requests == [('HEAD', '/status')]
 
@@ -279,7 +281,7 @@ async def test_finalized_report_keeps_only_measured_findings_and_survives_new_sc
     await change(client, sid, assessment_id, 'finalize', expected=400)
     assert mock_ollama.requests == []
     second = await capture(client, app, sid, endpoints.urls[1])
-    mock_ollama.replies.append({'content': json.dumps({'priority': ['invented', 'nosniff', 'framing']})})
+    mock_ollama.replies.extend([{'content': json.dumps({'priority': ['invented', 'nosniff', 'framing']})}] * 2)
     report = await change(client, sid, assessment_id, 'finalize')
     assert report['id'] == assessment_id and report['model_review']['status'] == 'rejected'
     assert report['priority'] == ['csp', 'framing', 'nosniff']
@@ -293,7 +295,7 @@ async def test_finalized_report_keeps_only_measured_findings_and_survives_new_sc
         'nosniff': [(endpoints.urls[1], second)],
     }
     assert await change(client, sid, assessment_id, 'finalize') == report
-    assert len(mock_ollama.requests) == 1
+    assert len(mock_ollama.requests) == 2
     assert (await snapshot(client, sid))['assessment']['report'] == report
     if scope_transition == 'expired':
         monkeypatch.setattr(scope, 'time', SimpleNamespace(time=lambda: expiry + 1))
@@ -314,7 +316,7 @@ async def test_finalized_report_keeps_only_measured_findings_and_survives_new_sc
     replacement = await propose(client, sid, endpoints.urls)
     assert replacement.status_code == 200, replacement.text
     assert (await snapshot(client, sid))['previous_reports'] == [report]
-    assert len(mock_ollama.requests) == 1
+    assert len(mock_ollama.requests) == 2
     assert endpoints.requests == [('HEAD', '/status'), ('HEAD', '/reference')]
 
 
@@ -404,13 +406,14 @@ async def test_discovery_first_plan_requires_receipt_and_explicit_endpoint_selec
     assert not endpoints.requests
 
 
-async def test_malformed_recommendation_is_retried_once_without_dispatch(client, app, endpoints, mock_ollama):
+@pytest.mark.parametrize('first_reply', ['{ incomplete', '{"next_endpoint":999}'])
+async def test_invalid_recommendation_is_retried_once_without_dispatch(client, app, endpoints, mock_ollama, first_reply):
     sid, oid = await prepare(client, endpoints)
     await change(client, sid, oid, 'approve')
     receipt = await capture(client, app, sid, endpoints.urls[0])
     mock_ollama.replies.extend([
-        {'content': '{ incomplete'},
-        {'content': json.dumps({'next_endpoint': 2, 'observed_gaps': ['csp', 'framing']})},
+        {'content': first_reply},
+        {'content': json.dumps({'next_endpoint': 2})},
     ])
     advice = await change(client, sid, oid, 'recommend')
     assert advice['review']['status'] == 'verified'

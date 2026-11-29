@@ -264,6 +264,38 @@ test('an outdated token at startup returns the browser to pairing', async ({ pag
   await expect(page.getByRole('alert')).toContainText('Pairing expired');
 });
 
+test('a restart link completes pairing before restoring the saved session', async ({ page }) => {
+  const bearer = await page.evaluate(() => sessionStorage.getItem('blackbox_token'));
+  const selected = await page.locator('.session-row.active').textContent();
+  let paired = false;
+  let premature = 0;
+  let resumePair: () => void = () => {};
+  const pairingGate = new Promise<void>(resolve => { resumePair = resolve; });
+  await page.route('**/api/config', async route => {
+    if (!paired) {
+      premature++;
+      return route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } });
+    }
+    return route.continue();
+  });
+  await page.route('**/api/pair', async route => {
+    await pairingGate;
+    paired = true;
+    expect(route.request().headers()).not.toHaveProperty('authorization');
+    await route.fulfill({ json: { token: bearer } });
+  });
+  try {
+    await page.goto('/api/health');
+    await page.goto('/#pair=fixture-restart-code');
+    await expect(page.getByText('Open the one-use pairing link', { exact: false })).toBeVisible();
+  } finally {
+    resumePair();
+  }
+  await expect(page.getByRole('button', { name: 'Defensive assessment', exact: true })).toBeEnabled();
+  await expect(page.locator('.session-row.active')).toHaveText(selected ?? '');
+  expect(premature).toBe(0);
+});
+
 test('a model answer without the required action stays incomplete after reload', async ({ page }) => {
   await page.getByLabel('Message', { exact: true }).fill('List the files in the workspace');
   await page.getByRole('button', { name: 'RUN', exact: true }).click();

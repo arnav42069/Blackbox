@@ -5,9 +5,10 @@ import asyncio
 import json
 import time
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from .defensive_http_review import Priorities, _exact_target
+from .evidence_policy import compact_facts, response_supports_current_review, validate_reply
 from .ollama_client import OllamaError
 from .scans import normalized_args
 from .scope import Scope, ScopeDenied, ports
@@ -21,19 +22,11 @@ from ..tools.web import parse_url
 class NextEvidence(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     next_endpoint: int
-    observed_gaps: list[str] = Field(max_length=4)
 
 
-_STUDY = """Choose one endpoint number from pending_endpoint_numbers. In observed_gaps,
-copy the union of the gap_codes arrays in recorded_endpoints. Every distinct code belongs
-in the answer even if its recorded endpoint does not need more work. Do not infer a gap
-from an HTTP status, and never add a target, action or finding.
-
-Example input: {"recorded_endpoints":[{"index":1,"gap_codes":["nosniff"]},
-{"index":2,"gap_codes":["framing","nosniff"]}],"pending_endpoint_numbers":[3,4],
-"distinct_gap_count":2}
-Example answer: {"next_endpoint":3,"observed_gaps":["nosniff","framing"]}
-"""
+_STUDY = ('Suggest exactly one endpoint from pending_endpoints for the operator to consider next. '
+          'Use the numeric index from that list as next_endpoint. Recorded responses and their measured '
+          'gaps are background. The choice is advisory and never authorizes or dispatches a request.')
 _PRIORITIZE = 'Order every supplied measured gap code exactly once by remediation priority. Consider endpoint counts. Do not add findings, targets or actions.'
 
 
@@ -201,7 +194,7 @@ class DefensiveAssessments:
                         records.append(row)
                         url = endpoint_key(row['url'])[0]
                         if current and observed >= time.time() - self.settings.prefs.scan_freshness_seconds:
-                            if row['http_status'] < 300:
+                            if response_supports_current_review(row['http_status'], observed, cutoff=0):
                                 candidates[url] = row
                             else:
                                 candidates.pop(url, None)
@@ -339,11 +332,11 @@ class DefensiveAssessments:
         self._save(sid, state, state['phase'])
         return self._snapshot(sid, state)
 
-    async def _ask(self, model, system, facts, schema, *, response_format=None):
+    async def _ask(self, model, system, facts, schema, *, response_format=None, accept=None):
         started = time.monotonic()
         result, status, attempts = None, 'unavailable', []
         messages = [{'role': 'system', 'content': system},
-                    {'role': 'user', 'content': json.dumps(facts, separators=(',', ':'))}]
+                    {'role': 'user', 'content': compact_facts(facts)}]
         try:
             async with asyncio.timeout(min(30, self.settings.prefs.max_wall_seconds)):
                 for attempt in range(2):
@@ -354,15 +347,19 @@ class DefensiveAssessments:
                                      if isinstance(response, dict) and type(response.get(field)) is int})
                     status = 'rejected'
                     try:
-                        result = schema.model_validate_json(response['message']['content'])
+                        result = validate_reply(response, schema)
                     except (AttributeError, TypeError, KeyError, ValueError):
-                        if attempt == 0:
-                            messages.append({'role': 'user', 'content':
-                                'The previous reply did not match the JSON schema. Return one JSON object with only the required fields, using the evidence already provided.'})
+                        correction = 'The previous reply did not match the JSON schema.'
                     else:
-                        break
+                        if accept is None or accept(result):
+                            break
+                        result = None
+                        correction = 'The previous reply did not use the supplied references exactly.'
+                    if attempt == 0:
+                        messages.append({'role': 'user', 'content': correction +
+                                         ' Use only the allowed references and return one object in the supplied format.'})
         except (OllamaError, TimeoutError):
-            pass
+            status = 'unavailable'
         counts = {field: sum(item.get(field, 0) for item in attempts)
                   for field in ('prompt_eval_count', 'eval_count') if any(field in item for item in attempts)}
         return result, {'status': status, 'seconds': round(time.monotonic() - started, 3),
@@ -395,36 +392,40 @@ class DefensiveAssessments:
                 schema['properties']['priority']['items']['enum'] = codes
                 output, metrics = await self._ask(model, _PRIORITIZE, [
                     {'code': item['code'], 'affected_responses': len(item['sources'])} for item in groups
-                ], Priorities, response_format=schema)
+                ], Priorities, response_format=schema,
+                    accept=lambda review: sorted(review.priority) == codes)
                 priority = codes
-                if output and len(output.priority) == len(codes) and set(output.priority) == set(codes):
+                if output:
                     priority, metrics['status'] = output.priority, 'verified'
             elif finalize:
                 priority, metrics = [], {'status': 'no measured gaps', 'seconds': 0}
             else:
                 response_schema = NextEvidence.model_json_schema()
                 response_schema['properties']['next_endpoint']['enum'] = pending
-                response_schema['properties']['observed_gaps'].update(minItems=len(codes), maxItems=len(codes))
-                if codes:
-                    response_schema['properties']['observed_gaps']['items']['enum'] = codes
+                listener = state.get('listener_receipt') or {}
+                listener_ports = set(listener['ports']) if listener.get('ok') else set()
+                endpoints = []
+                for item in snapshot['progress']:
+                    if item['index'] in pending:
+                        url, host, port = endpoint_key(item['url'])
+                        endpoints.append({'index': item['index'], 'endpoint': url, 'state': item['status'],
+                                          'local_listener_observed': host == '127.0.0.1' and port in listener_ports})
                 output, metrics = await self._ask(model, _STUDY, {
-                    'recorded_endpoints': [{'index': item['index'], 'http_status': item['observation']['http_status'],
-                                           'gap_codes': [c['code'] for c in item['observation']['controls'] if c['next_step']]}
+                    'recorded_endpoints': [{'index': item['index'], 'endpoint': item['url'],
+                                           'receipt': item['observation']['evidence_id'],
+                                           'http_status': item['observation']['http_status'],
+                                           'gap_codes': [c['code'] for c in item['observation']['controls']
+                                                         if c['status'] in {'missing', 'needs review'}]}
                                           for item in snapshot['progress'] if item['observation']],
-                    'pending_endpoint_numbers': pending, 'distinct_gap_count': len(codes),
-                    **({'pending_endpoints_with_observed_local_listener': [
-                        item['index'] for item in snapshot['progress'] if item['index'] in pending
-                        and endpoint_key(item['url'])[1] == '127.0.0.1'
-                        and endpoint_key(item['url'])[2] in state['listener_receipt']['ports']
-                    ]} if state.get('listener_receipt', {}).get('ok') else {}),
-                }, NextEvidence, response_format=response_schema)
+                    'pending_endpoints': endpoints,
+                }, NextEvidence, response_format=response_schema, accept=lambda choice: choice.next_endpoint in pending)
+                metrics['measured_gap_codes'] = codes
+                if metrics['attempts']:
+                    metrics['pending_endpoint_match'] = output is not None
                 if output:
-                    metrics['pending_endpoint_match'] = output.next_endpoint in pending
-                    metrics['observed_gaps_match'] = sorted(output.observed_gaps) == codes
-                    if metrics['pending_endpoint_match'] and metrics['observed_gaps_match']:
-                        metrics['status'] = 'verified'
+                    metrics['status'] = 'verified'
             again = self._require_current(sid, oid)
-            if again != state or self._receipt_ids(self._snapshot(sid, again)) != signature:
+            if again != state or self._snapshot(sid, again)['progress'] != snapshot['progress']:
                 raise ValueError('Authorization or recorded observations changed. Review the current evidence again.')
             if finalize:
                 state['phase'] = 'finalized'

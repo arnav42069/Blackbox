@@ -12,7 +12,8 @@ import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dial
 
 type DraftImage={file:File,url:string};
 export function App() {
-  const [authenticated,setAuthenticated]=useState(paired());
+  const launchPairing = useRef(new URLSearchParams(location.hash.slice(1)).get('pair'));
+  const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
   const [error,setError]=useState('');
   const [streamError,setStreamError]=useState('');
   const [models,setModels]=useState<any[]>([]);
@@ -71,8 +72,7 @@ export function App() {
   }, []);
 
   useEffect(()=>{
-    const fragment=new URLSearchParams(location.hash.slice(1));
-    const code=fragment.get('pair');
+    const code=launchPairing.current;
     if(code){history.replaceState(null,'',location.pathname);pair(code).then(()=>setAuthenticated(true)).catch(e=>{setError(String(e));setAuthenticated(false);});}
   },[]);
   useEffect(()=>{imageRef.current=images;},[images]);

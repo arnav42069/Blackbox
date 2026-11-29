@@ -124,6 +124,8 @@ def main():
     with ollama_benchmark_slot(), tempfile.TemporaryDirectory(prefix='blackbox-assessment-restart-') as tmp, ExitStack() as stack:
         ready(OLLAMA_ORIGIN + '/api/tags')
         instance = Path(tmp)
+        (instance / 'config').mkdir(mode=0o700)
+        (instance / 'config/config.yaml').write_text('num_ctx: 8192\nkeep_alive: 5m\n')
         port = local_port()
         origin = f'http://127.0.0.1:{port}'
         model_origin, offline = stack.enter_context(outage_proxy()) if args.provider_outage else (OLLAMA_ORIGIN, None)
