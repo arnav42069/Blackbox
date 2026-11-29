@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from .build_info import release_info
 from .api.auth import Auth, SecurityMiddleware, error_response
 from .core.agent import Agent
 from .core.report_browser import BrowserApproval, ReportBrowser, ReviewInput
@@ -80,6 +81,7 @@ class ListenerEndpoints(DefensiveAssessmentAction):
 
 
 def create_app(settings: Settings | None = None, transport=None):
+    release = release_info()
     settings = settings or Settings()
     settings.prepare()
     db = Database(settings.data_dir / "blackbox.db")
@@ -151,7 +153,7 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.get("/api/health")
     async def health():
         record=getattr(app.state,'instance_record',{})
-        return {"ok": True, "version": "0.1.0", "instance_id":record.get('id'), "pid":record.get('pid')}
+        return {"ok": True, **release, "instance_id":record.get('id'), "pid":record.get('pid')}
 
     @app.post("/api/pair")
     async def pair(body: Pair):
@@ -180,7 +182,7 @@ def create_app(settings: Settings | None = None, transport=None):
             state = {"connected": True, "models": len(models), "message": "Connected" if models else "No models installed. Run ollama pull qwen3.5:4b"}
         except OllamaError as e:
             state = {"connected": False, "message": str(e)}
-        return {"conversation_protocol": 1, "ollama": state, "dependencies": dependencies, "binaries": {name: bool(shutil.which(name)) for name in ("ping", "nmap", "curl", "whatweb", "ffuf", "ssh", "grim", "wl-paste")}, "ssh_agent": bool(__import__("os").environ.get("SSH_AUTH_SOCK")), "storage": "private", "port": settings.port}
+        return {"conversation_protocol": 1, "release": release, "ollama": state, "dependencies": dependencies, "binaries": {name: bool(shutil.which(name)) for name in ("ping", "nmap", "curl", "whatweb", "ffuf", "ssh", "grim", "wl-paste")}, "ssh_agent": bool(__import__("os").environ.get("SSH_AUTH_SOCK")), "storage": "private", "port": settings.port}
 
     @app.get("/api/models")
     async def models():

@@ -58,7 +58,7 @@ export function capabilityStatus(model: any, kind: 'vision' | 'tools' | 'structu
   return diagnostic ? `probe failed: ${diagnostic.message}` : 'unprobed';
 }
 
-export function SettingsDialog({prefs,models,selectedModel,close,saved,error,refresh}:any) {
+export function SettingsDialog({release,prefs,models,selectedModel,close,saved,error,refresh}:any) {
   useModalFocus(close);
   const [localError,setLocalError]=useState('');
   const [value,setValue]=useState({...prefs});
@@ -83,6 +83,8 @@ export function SettingsDialog({prefs,models,selectedModel,close,saved,error,ref
     }
   }
   return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" onSubmit={submit}><h2>Settings</h2>
+    {release && <p aria-label="Running release">BlackBox {release.version} · {release.commit ?
+      <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
     <label class="field">Default model<select value={value.model} onChange={e=>change('model',e.currentTarget.value)}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <button type="button" disabled={probing} onClick={runProbe}>Probe capabilities</button>{probe&&<p role="status">{probe}</p>}
     <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>

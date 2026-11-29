@@ -26,6 +26,7 @@ export function App() {
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
   const [dependencyMessages,setDependencyMessages]=useState<string[]>([]);
+  const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
   const [protocolWarning,setProtocolWarning]=useState('');
   const [dialog,setDialog]=useState('');
   const [activityOpen,setActivityOpen]=useState(false);
@@ -78,6 +79,7 @@ export function App() {
   useEffect(()=>()=>{imageRef.current.forEach(i=>URL.revokeObjectURL(i.url));},[]);
   async function refreshModels(){
     const p=await api('/preflight');
+    setRelease(p.release ?? null);
     setDependencyMessages(p.dependencies?.messages || []);
     setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
     let installed: {name:string}[] | undefined;
@@ -278,6 +280,6 @@ export function App() {
       </section><aside class={`activity ${activityOpen?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-toggle" onClick={()=>setActivityOpen(false)}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError}/></aside>
     </div>
     {dialog==='scope'&&current&&<ScopeDialog sid={current.id} scope={current.scope} close={()=>setDialog('')} saved={setCurrent} error={setError}/>}
-    {dialog==='settings'&&prefs&&<SettingsDialog prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} saved={setPrefs} error={setError} refresh={refreshModels}/>}
+    {dialog==='settings'&&prefs&&<SettingsDialog release={release} prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} saved={setPrefs} error={setError} refresh={refreshModels}/>}
   </main>;
 }

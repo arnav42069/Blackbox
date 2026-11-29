@@ -338,6 +338,11 @@ class Agent:
                     try:
                         message = response['message']
                         calls = clean_value(parse_calls(message))
+                        if calls:
+                            self.event(sid, rid, 'model_tool_proposed', calls=[
+                                {'name': call['function']['name'], 'args': call['function']['arguments']}
+                                for call in calls
+                            ])
                         content = visible_content(message.get('content', ''))
                         if verified_tools:
                             content = grounded_timing(content, verified_tools)

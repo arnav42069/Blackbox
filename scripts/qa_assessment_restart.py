@@ -4,6 +4,7 @@ Build frontend/dist first. Set OLLAMA_MODELS to the readable model directory
 containing qwen3.5:4b and run with the project Python environment.
 """
 from contextlib import ExitStack, contextmanager
+import json
 import os
 from pathlib import Path
 import signal
@@ -57,6 +58,8 @@ def ready(url, child):
 
 
 def main():
+    resources = []
+    last_sample = 0.0
     with tempfile.TemporaryDirectory(prefix='blackbox-assessment-restart-') as tmp, ExitStack() as stack:
         instance = Path(tmp)
         port = local_port()
@@ -92,7 +95,19 @@ def main():
                         (instance / 'restarted').touch()
                     if time.monotonic() > deadline:
                         raise TimeoutError('Restart validation exceeded five minutes')
+                    if time.monotonic() - last_sample >= 2:
+                        last_sample = time.monotonic()
+                        try:
+                            with httpx.Client(trust_env=False,timeout=1) as client:
+                                models = client.get(model_origin + '/api/ps').json().get('models', [])
+                            for loaded in models:
+                                resources.append({'sample_at':last_sample, 'name':loaded['name'],
+                                                  'size_bytes':loaded.get('size'),'vram_bytes':loaded.get('size_vram'),
+                                                  'context_length':loaded.get('context_length')})
+                        except (httpx.HTTPError, ValueError):
+                            pass
                     time.sleep(.1)
+                print(json.dumps({'ollama_resources':resources}),flush=True)
                 return browser.returncode
             finally:
                 if browser.poll() is None:

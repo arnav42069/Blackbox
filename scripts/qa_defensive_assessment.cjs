@@ -100,7 +100,7 @@ async function verify(page, model) {
         const value=await (await fetch(base+'/defensive-assessment',{headers})).json();
         const session=await (await fetch(base,{headers})).json();
         const toolIDs = new Set(session.events.filter(event=>event.name==='web.inspect').map(event=>event.tool_id));
-        return {assessment:value.assessment, events:session.events.filter(event=>event.tool_id && toolIDs.has(event.tool_id))};
+        return {assessment:value.assessment, events:session.events.filter(event=>event.tool_id && toolIDs.has(event.tool_id)), journal:session.events};
       });
     }
 
@@ -181,6 +181,16 @@ async function verify(page, model) {
       throw new Error('The final report disagrees with fixture ground truth.');
     if (model==='qwen3.5:4b' && report.model_review.status!=='verified') throw new Error('The final Ollama prioritization was not verified.');
     const receipts = proof.events.filter(event=>event.type==='tool_command'&&event.argv?.[0].endsWith('/curl'));
+    const model_trace = receipts.map(receipt => {
+      const run = proof.journal.filter(event => event.run_id === receipt.run_id);
+      const tool = run.find(event => event.type === 'tool_finished' && event.tool_id === receipt.tool_id);
+      const started = run.find(event => event.type === 'tool_started' && event.tool_id === receipt.tool_id);
+      return {endpoint: started.args.url, status: tool.evidence?.[0]?.status, evidence_id: receipt.tool_id,
+        modelResponseCount: run.filter(e=>e.type==='model_response').length,
+        metrics: run.filter(e=>e.type==='metrics'),
+        proposed: run.filter(e=>e.type==='model_tool_proposed').flatMap(e=>e.calls),
+        networkDispatchCount: run.filter(e=>e.type==='tool_command' && e.argv?.[0].endsWith('/curl')).length};
+    });
     const measuredStatuses = included.map(item=>item.traffic.map(request=>request.status));
     if (receipts.length!==4 || listenerOnly.traffic.length || outside.traffic.length || JSON.stringify(measuredStatuses)!=='[[200],[200],[503,200]]'
       || included.some(item=>item.traffic.some(request=>request.method!=='HEAD'||request.path!=='/status')))
@@ -231,7 +241,7 @@ async function verify(page, model) {
     const cancelled = (await snapshot()).assessment;
     if (cancelled.phase!=='cancelled' || cancelled.report || cancelled.services.length ||
         cancelled.progress.some(item=>item.status!=='blocked')) throw new Error('Cancelled assessment claimed evidence.');
-    console.log(JSON.stringify({model,report,suggested,requestedHead:receipts.length,falsePositives,falseNegatives,
+    console.log(JSON.stringify({model,report,suggested,model_trace,requestedHead:receipts.length,falsePositives,falseNegatives,
       unexpectedRequests:outside.traffic.length, timeout:{exit_code:timedOut.exit_code, stderr:timedOut.stderr, receipt:timedOut.tool_id},
       cancelled:cancelled.progress[0].attempt, outcomes:included.map(item=>({url:item.url,traffic:item.traffic.filter(request=>request.path==='/status')})),
       persistedAfterReload:true, retainedAfterScopeRenewal:true}));
