@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from .defensive_http_review import Priorities, _exact_target
 from .ollama_client import OllamaError
 from .scans import normalized_args
-from .scope import ScopeDenied, ports
+from .scope import Scope, ScopeDenied, ports
+from .assessment_route import assessment_route
 from .service_inventory import observed_services
 from ..storage.db import now, uid
 from ..storage.files import clean_text
@@ -87,7 +88,7 @@ class DefensiveAssessments:
         rows = self.db.rows("""
             SELECT r.id, r.status, json_extract(e.payload_json,'$.content') AS draft,
                    t.id AS tool_id, t.status AS tool_status,
-                   json_extract(t.output_json,'$.summary') AS summary,
+                   json_extract(t.output_json,'$.summary') AS summary, t.exit_code,
                    json_extract(t.output_json,'$.evidence[0].status') AS http_status
             FROM event_journal e JOIN runs r ON r.id=e.run_id
             LEFT JOIN tool_events t ON t.run_id=r.id AND t.tool_name='web.inspect'
@@ -101,8 +102,26 @@ class DefensiveAssessments:
             url = drafts.get(row['draft'])
             if url:
                 latest[url] = dict(run_id=row['id'], run_status=row['status'], tool_id=row['tool_id'],
-                                   tool_status=row['tool_status'], summary=row['summary'], http_status=row['http_status'])
+                                   tool_status=row['tool_status'], summary=row['summary'], http_status=row['http_status'],
+                                   exit_code=row['exit_code'])
         return latest
+
+    async def route(self, sid, oid, index, runner, *, require_vpn):
+        session = self.db.session(sid)
+        Scope(session['scope']).check()
+        state = self._require_current(sid, oid)
+        if index > len(state['endpoints']):
+            raise ValueError('Choose a listed assessment endpoint.')
+        if sid in self.pending:
+            raise ValueError('Another assessment operation is in progress.')
+        self.pending.add(sid)
+        try:
+            scope = self.reviews._scope(sid)[0]
+            result = await assessment_route(state['endpoints'][index - 1], scope, runner, require_vpn=require_vpn)
+            self._require_current(sid, oid)
+            return result
+        finally:
+            self.pending.discard(sid)
 
     def _listener_ports(self, sid, state):
         scope = self.reviews._scope(sid)
@@ -321,21 +340,33 @@ class DefensiveAssessments:
         return self._snapshot(sid, state)
 
     async def _ask(self, model, system, facts, schema, *, response_format=None):
-        start = time.monotonic()
-        result, status, metrics = None, 'unavailable', {}
+        started = time.monotonic()
+        result, status, attempts = None, 'unavailable', []
+        messages = [{'role': 'system', 'content': system},
+                    {'role': 'user', 'content': json.dumps(facts, separators=(',', ':'))}]
         try:
             async with asyncio.timeout(min(30, self.settings.prefs.max_wall_seconds)):
-                response = await self.ollama.chat(
-                    model, [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(facts)}],
-                    response_format=response_format or schema.model_json_schema(), temperature=0,
-                )
-            metrics = {field: response[field] for field in ('prompt_eval_count', 'eval_count')
-                       if type(response.get(field)) is int}
-            status = 'rejected'
-            result = schema.model_validate_json(response['message']['content'])
-        except (AttributeError, TypeError, KeyError, ValueError, OllamaError, TimeoutError):
+                for attempt in range(2):
+                    response = await self.ollama.chat(
+                        model, messages, response_format=response_format or schema.model_json_schema(), temperature=0,
+                    )
+                    attempts.append({field: response[field] for field in ('prompt_eval_count', 'eval_count')
+                                     if isinstance(response, dict) and type(response.get(field)) is int})
+                    status = 'rejected'
+                    try:
+                        result = schema.model_validate_json(response['message']['content'])
+                    except (AttributeError, TypeError, KeyError, ValueError):
+                        if attempt == 0:
+                            messages.append({'role': 'user', 'content':
+                                'The previous reply did not match the JSON schema. Return one JSON object with only the required fields, using the evidence already provided.'})
+                    else:
+                        break
+        except (OllamaError, TimeoutError):
             pass
-        return result, {'status': status, 'seconds': round(time.monotonic() - start, 3), **metrics}
+        counts = {field: sum(item.get(field, 0) for item in attempts)
+                  for field in ('prompt_eval_count', 'eval_count') if any(field in item for item in attempts)}
+        return result, {'status': status, 'seconds': round(time.monotonic() - started, 3),
+                        'attempts': len(attempts), **counts}
 
     @staticmethod
     def _receipt_ids(snapshot):
@@ -371,7 +402,8 @@ class DefensiveAssessments:
                 response_schema = NextEvidence.model_json_schema()
                 response_schema['properties']['next_endpoint']['enum'] = pending
                 response_schema['properties']['observed_gaps'].update(minItems=len(codes), maxItems=len(codes))
-                response_schema['properties']['observed_gaps']['items']['enum'] = ['csp', 'framing', 'nosniff', 'hsts']
+                if codes:
+                    response_schema['properties']['observed_gaps']['items']['enum'] = codes
                 output, metrics = await self._ask(model, _STUDY, {
                     'recorded_endpoints': [{'index': item['index'], 'http_status': item['observation']['http_status'],
                                            'gap_codes': [c['code'] for c in item['observation']['controls'] if c['next_step']]}

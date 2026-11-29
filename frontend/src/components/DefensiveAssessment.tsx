@@ -70,7 +70,7 @@ interface Assessment {
   listener_ports: number[];
   listener_receipt?: ListenerReceipt;
   services: Service[];
-  progress: { status: string; attempt: { summary: string | null; run_status: string } | null; index: number; url: string; observation: Observation | null }[];
+  progress: { status: string; attempt: { summary: string | null; run_status: string; exit_code?: number | null } | null; index: number; url: string; observation: Observation | null }[];
   findings: Finding[];
   recommendation: null | { endpoint: number | null; review: Review; evidence_ids: (string | null)[] };
   report: Report | null;
@@ -118,6 +118,8 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [requireVPN, setRequireVPN] = useState(false);
+  const [routing, setRouting] = useState<{assessment: string; index: number; message: string}|null>(null);
   const route = `/sessions/${sid}/defensive-assessment`;
   const eventID = events.at(-1)?.event_id;
 
@@ -152,6 +154,31 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
   const relevantRecommendation = recommendation && JSON.stringify(recommendation.evidence_ids) === JSON.stringify(signature);
   const control = (action: string) => { if (assessment) void submit('/' + action, { assessment_id: assessment.id }); };
 
+  async function checkRoute(index: number) {
+    if (!assessment) return;
+    setWorking(true);
+    setError('');
+    setRouting(null);
+    try {
+      const result = await api(route + '/route', { method: 'POST', body: JSON.stringify({
+        assessment_id: assessment.id, index, require_vpn: requireVPN,
+      }) });
+      const descriptions: Record<string, string> = {
+        route_available: result.vpn_route ? 'VPN route selected' : 'Kernel route available',
+        vpn_required: 'No VPN route selected for this destination',
+        no_route: 'No usable kernel route',
+        unavailable: 'Kernel route diagnostics unavailable',
+      };
+      const message = descriptions[result.status] || 'Kernel route result unavailable';
+      setRouting({ assessment: assessment.id, index,
+        message: `${message}${result.interface ? ` on ${result.interface}` : ''}. Endpoint reachability is unverified.` });
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setWorking(false);
+    }
+  }
+
   return <section class="workspace-objective" aria-label="Defensive assessment">
     <header class="row"><h2>Defensive assessment</h2><button onClick={close}>Close assessment</button></header>
     <p>Attest the host and ports in Scope. Start with local listener discovery or enter known HTTP endpoints.</p>
@@ -175,8 +202,20 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
       <p role="status">{assessment.current ? phase : 'historical scope'} · {recordedCount} of {assessment.progress.length} responses recorded</p>
       {!assessment.report && assessment.listener_receipt && <Listeners receipt={assessment.listener_receipt} />}
       {!assessment.report && <Inventory services={assessment.services} />}
+      {assessment.current && !assessment.report && assessment.progress.length > 0 && <label>
+        <input type="checkbox" checked={requireVPN} onChange={event => {
+          setRequireVPN(event.currentTarget.checked);
+          setRouting(null);
+        }} /> Check for a VPN route
+      </label>}
       <ul>{assessment.progress.map(item => <li key={item.index}>
         <code>{item.url}</code> · {item.observation ? `HTTP ${item.observation.http_status} · Evidence ${item.observation.evidence_id}` : assessment.report ? 'See saved report' : 'Pending evidence'}
+        {assessment.current && !assessment.report && ['planned', 'collecting', 'paused'].includes(phase || '') &&
+          <button disabled={locked} onClick={() => void checkRoute(item.index)}>Check route</button>}
+        {assessment.current && routing?.assessment === assessment.id && routing.index === item.index &&
+          <p role="status">{routing.message}</p>}
+        {item.attempt?.exit_code === 7 && <p>Connection failed. Confirm the service, port and route before retrying.</p>}
+        {item.attempt?.exit_code === 28 && <p>The request timed out. Check the route and service before retrying.</p>}
         {['failed', 'blocked'].includes(item.status) && <span> · {item.status} · {item.attempt?.summary || item.attempt?.run_status || phase}</span>}
         {assessment.current && phase === 'collecting' && !item.observation && <button disabled={locked || !manual} onClick={() => {
           if (prepare(assessment.id, item.url)) setNotice('HEAD request drafted. Submit it in Manual mode and review the tool approval.');

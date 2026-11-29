@@ -402,3 +402,18 @@ async def test_discovery_first_plan_requires_receipt_and_explicit_endpoint_selec
     assert (await client.post(submit, json=body)).is_success
     assert (await client.post(submit, json=body)).status_code == 400
     assert not endpoints.requests
+
+
+async def test_malformed_recommendation_is_retried_once_without_dispatch(client, app, endpoints, mock_ollama):
+    sid, oid = await prepare(client, endpoints)
+    await change(client, sid, oid, 'approve')
+    receipt = await capture(client, app, sid, endpoints.urls[0])
+    mock_ollama.replies.extend([
+        {'content': '{ incomplete'},
+        {'content': json.dumps({'next_endpoint': 2, 'observed_gaps': ['csp', 'framing']})},
+    ])
+    advice = await change(client, sid, oid, 'recommend')
+    assert advice['review']['status'] == 'verified'
+    assert advice['review']['attempts'] == 2
+    assert advice['evidence_ids'] == [receipt, None]
+    assert endpoints.requests == [('HEAD', '/status')]

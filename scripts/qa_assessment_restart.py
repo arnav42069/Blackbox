@@ -3,6 +3,7 @@
 Build frontend/dist first. Set OLLAMA_MODELS to the readable model directory
 containing qwen3.5:4b and run with the project Python environment.
 """
+from argparse import ArgumentParser
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -58,6 +59,9 @@ def ready(url, child):
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--installed', action='store_true', help='Use BlackBox installed in this Python environment')
+    args = parser.parse_args()
     resources = []
     last_sample = 0.0
     with tempfile.TemporaryDirectory(prefix='blackbox-assessment-restart-') as tmp, ExitStack() as stack:
@@ -72,6 +76,10 @@ def main():
         app_cmd = [sys.executable, '-m', 'blackbox', '--no-browser', '--port', str(port),
                    '--model', 'qwen3.5:4b', '--data-dir', str(instance / 'data'),
                    '--config-dir', str(instance / 'config')]
+
+        if args.installed:
+            env.pop('PYTHONPATH', None)
+            app_cmd = [str(Path(sys.executable).parent / 'blackbox'), *app_cmd[3:]]
 
         def start_services():
             group = stack.enter_context(ExitStack())

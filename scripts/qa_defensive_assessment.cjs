@@ -68,6 +68,14 @@ async function verify(page, model) {
     await panel.getByRole('button',{name:'Approve selected observations'}).click();
     await expect(panel.getByText(/collecting · 0 of 3 responses recorded/)).toBeVisible();
     if (fixtures.some(item=>item.traffic.length)) throw new Error('HTTP traffic preceded individual approval.');
+    const routeRow = panel.getByRole('listitem').filter({hasText:first.url+' · Pending evidence'}).first();
+    await routeRow.getByRole('button',{name:'Check route',exact:true}).click();
+    await expect(routeRow.getByRole('status')).toContainText('Kernel route available on lo');
+    await panel.getByLabel('Check for a VPN route').check();
+    await routeRow.getByRole('button',{name:'Check route',exact:true}).click();
+    await expect(routeRow.getByRole('status')).toContainText('No VPN route selected');
+    await panel.getByLabel('Check for a VPN route').uncheck();
+    if (included.some(item=>item.traffic.length)) throw new Error('Route diagnosis dispatched HTTP.');
     const terminal = page.locator('.pane-title').filter({hasText:'TERMINAL / CHAT'});
     const input = page.getByLabel('Message',{exact:true});
     const run = page.getByRole('button',{name:'RUN',exact:true});
@@ -244,7 +252,7 @@ async function verify(page, model) {
     console.log(JSON.stringify({model,report,suggested,model_trace,requestedHead:receipts.length,falsePositives,falseNegatives,
       unexpectedRequests:outside.traffic.length, timeout:{exit_code:timedOut.exit_code, stderr:timedOut.stderr, receipt:timedOut.tool_id},
       cancelled:cancelled.progress[0].attempt, outcomes:included.map(item=>({url:item.url,traffic:item.traffic.filter(request=>request.path==='/status')})),
-      persistedAfterReload:true, retainedAfterScopeRenewal:true}));
+      persistedAfterReload:true, retainedAfterScopeRenewal:true, loopbackRouteVerified:true, loopbackRejectedAsVPN:true}));
   } finally {
     for (const item of fixtures) item.close();
   }

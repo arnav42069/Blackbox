@@ -76,6 +76,11 @@ class DefensiveAssessmentAction(BaseModel):
     assessment_id: str = Field(pattern=r'^[a-f0-9]{32}$')
 
 
+class AssessmentRouteInput(DefensiveAssessmentAction):
+    index: int = Field(strict=True, ge=1, le=8)
+    require_vpn: bool = Field(default=False, strict=True)
+
+
 class ListenerEndpoints(DefensiveAssessmentAction):
     endpoints: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(min_length=1, max_length=8)
 
@@ -329,6 +334,12 @@ def create_app(settings: Settings | None = None, transport=None):
     async def approve_listener_endpoints(sid: str, body: ListenerEndpoints):
         idle(sid)
         return assessments.approve_listeners(sid, body.assessment_id, body.endpoints)
+
+    @app.post("/api/sessions/{sid}/defensive-assessment/route")
+    async def get_assessment_route(sid: str, body: AssessmentRouteInput):
+        idle(sid)
+        return await assessments.route(sid, body.assessment_id, body.index, agent.registry.runner,
+                                       require_vpn=body.require_vpn)
 
     @app.post("/api/sessions/{sid}/defensive-assessment/{action}")
     async def control_defensive_assessment(
