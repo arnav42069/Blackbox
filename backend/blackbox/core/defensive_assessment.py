@@ -390,9 +390,12 @@ class DefensiveAssessments:
         self.pending.add(sid)
         try:
             if finalize and codes:
+                schema = Priorities.model_json_schema()
+                schema['properties']['priority'].update(minItems=len(codes), maxItems=len(codes))
+                schema['properties']['priority']['items']['enum'] = codes
                 output, metrics = await self._ask(model, _PRIORITIZE, [
                     {'code': item['code'], 'affected_responses': len(item['sources'])} for item in groups
-                ], Priorities)
+                ], Priorities, response_format=schema)
                 priority = codes
                 if output and len(output.priority) == len(codes) and set(output.priority) == set(codes):
                     priority, metrics['status'] = output.priority, 'verified'

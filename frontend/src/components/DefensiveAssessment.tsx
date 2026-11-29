@@ -164,7 +164,7 @@ export function DefensiveAssessment({ sid, events, manual, prepare, close }: {
         assessment_id: assessment.id, index, require_vpn: requireVPN,
       }) });
       const descriptions: Record<string, string> = {
-        route_available: result.vpn_route ? 'VPN route selected' : 'Kernel route available',
+        route_available: result.vpn_route ? 'Route uses a VPN-like interface' : 'Kernel route available',
         vpn_required: 'No VPN route selected for this destination',
         no_route: 'No usable kernel route',
         unavailable: 'Kernel route diagnostics unavailable',
