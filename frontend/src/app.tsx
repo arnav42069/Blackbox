@@ -293,7 +293,7 @@ export function App() {
         </div>
       </section>
       <PanelDivider side="activity" workspace={panels} />
-      <aside id="workspace-activity" class={`activity ${panels.drawerOpen('activity')?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-close" onClick={()=>panels.closeDrawer('activity')}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError}/></aside>
+      <aside id="workspace-activity" class={`activity ${panels.drawerOpen('activity')?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-close" onClick={()=>panels.closeDrawer('activity')}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError} hostAssessment={current?.host_assessment}/></aside>
     </div>
     {dialog==='scope'&&current&&<ScopeDialog sid={current.id} scope={current.scope} close={()=>setDialog('')} saved={setCurrent} error={setError}/>}
     {dialog==='settings'&&prefs&&<SettingsDialog release={release} prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} saved={setPrefs} error={setError} refresh={refreshModels}/>}
