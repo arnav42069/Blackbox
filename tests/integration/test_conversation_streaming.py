@@ -46,6 +46,52 @@ async def test_normal_conversation_no_tools(client, app, mock_ollama):
     assert not app.state.db.rows('SELECT * FROM tool_events')
 
 
+async def test_diagnostic_json_text_cannot_dispatch_or_complete(client, app, mock_ollama):
+    sid = await new(client)
+    app.state.db.execute('DELETE FROM model_capabilities')
+    mock_ollama.replies = [
+        {'content': 'Diagnostics completed.\n```json\n{"tool_id":"host.diagnostics","output":{"ram":"16 GB"}}\n```'},
+        call('host.diagnostics', sections=['not_a_registered_section']),
+    ]
+    await client.post(f'/api/sessions/{sid}/messages', data={'text': 'Execute local diagnostics.'})
+    assert (await finish(app, sid))['status'] == 'failed'
+    assert 'No diagnostics ran' in final_message(app, sid)['content']
+    assert '16 GB' not in str(app.state.db.messages(sid))
+    assert not app.state.db.rows('SELECT * FROM tool_events')
+    assert [[tool['function']['name'] for tool in req['tools']] for req in mock_ollama.requests] == [
+        ['host.diagnostics'], ['host.diagnostics'],
+    ]
+
+
+@pytest.mark.parametrize('approve', [True, False])
+async def test_host_diagnostic_requires_approval_and_reinjects_only_measured_facts(client, app, mock_ollama, approve):
+    sid = await new(client)
+    mock_ollama.replies = [
+        call('host.diagnostics', sections=['system']),
+        {'content': '{"highlight":"Operating system: Fictional"}'},
+    ]
+    await client.post(f'/api/sessions/{sid}/messages', data={'text': 'Execute local diagnostics for the kernel.'})
+    async with asyncio.timeout(5):
+        while not app.state.agent.approvals:
+            await asyncio.sleep(.01)
+    tid, = app.state.agent.approvals
+    assert not any(event['type'] == 'tool_started' for event in app.state.db.events(sid))
+    response = await client.post(f'/api/sessions/{sid}/approvals/{tid}', json={'approve':approve})
+    assert response.status_code == 200
+    assert (await finish(app,sid))['status'] == ('completed' if approve else 'denied')
+    final = final_message(app, sid)['content']
+    assert tid in final and 'Fictional' not in final
+    if approve:
+        summary = mock_ollama.requests[-1]
+        facts = json.loads(summary['messages'][-1]['content'])
+        assert summary['messages'][-1]['role'] == 'tool'
+        assert facts['evidence_id'] == tid and facts['facts']['source'] == 'local_host_commands'
+        assert facts['facts']['kernel'] in final
+    else:
+        assert len(mock_ollama.requests) == 1
+        assert 'User declined' in final
+
+
 async def test_provider_memory_failure_preserves_partial_answer_and_session(client, app, mock_ollama):
     sid = await new(client)
     mock_ollama.tools = False

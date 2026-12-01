@@ -41,9 +41,16 @@ export function mergeJournal(previous:any[], incoming:any[]) {
 
 export function executionState(status: string, events: any[]) {
   const names:Record<string,string>={completed:'Completed',failed:'Failed',cancelled:'Cancelled',denied:'Blocked',needs_access:'Blocked',partial:'Partial',unsupported:'Unsupported',checkpointed:'Checkpoint saved',interrupted:'Interrupted'};
-  if(status!=='running')return names[status] || 'Ready';
   const start=events.findLastIndex(e=>e.type==='run_started');
-  const latest=events.slice(Math.max(0,start)).findLast(e=>e.type==='assistant_status' || e.type==='tool_started');
+  const run=start<0 ? [] : events.slice(start).filter(e=>e.run_id===events[start].run_id);
+  if(status==='completed' && run.some(e=>e.type==='run_finished')){
+    return run.some(e=>e.type==='tool_started') ? 'Completed · execution' : 'Completed · response';
+  }
+  if(status!=='running')return names[status] || 'Ready';
+  const latest=events.slice(Math.max(0,start)).findLast(e=>['assistant_status','approval_required','tool_started','tool_finished','model_tool_proposed'].includes(e.type));
+  if(latest?.type==='approval_required')return 'Awaiting approval';
+  if(latest?.type==='model_tool_proposed' || latest?.value==='proposing action')return 'Proposing action';
+  if(latest?.type==='tool_finished' || latest?.value==='summarizing measured results')return 'Reviewing results';
   if(latest?.type==='tool_started' || ['running tools','running tool'].includes(latest?.value))return 'Running tools';
   if(latest?.value==='generating response')return 'Generating response';
   return 'Thinking';

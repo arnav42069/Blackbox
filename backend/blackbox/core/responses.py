@@ -73,17 +73,21 @@ def milestone(name,result):
     return result.summary
 
 
-def host_summary(observation):
-    facts=observation['facts']
+def host_fields(facts):
     distribution=facts.get('distribution') or {}
     cpu=facts.get('cpu') or {}
     memory=facts.get('memory') or {}
     gpus=facts.get('gpus')
-    rows=[('Operating system',distribution.get('PRETTY_NAME') or facts.get('os')),
+    fields=[('Operating system',distribution.get('PRETTY_NAME') or facts.get('os')),
           ('Kernel',facts.get('kernel')),('Architecture',facts.get('architecture')),
           ('CPU',cpu.get('model')),('Logical CPUs',cpu.get('logical_cpus')),
           ('Total memory (bytes)',memory.get('total_bytes')),
+          ('Available memory (bytes)',memory.get('available_bytes')),
           ('GPU',', '.join(gpu.get('name','Unknown') for gpu in gpus) if gpus else None)]
+    return fields + [(f'{binary} version', version) for binary, version in facts.get('versions', {}).items()]
+
+
+def host_summary(observation):
     text='| Measured field | Observation |\n| --- | --- |\n'
-    text+='\n'.join(f'| {cell(label)} | {cell(value) if value is not None else "Not measured"} |' for label,value in rows)
+    text+='\n'.join(f'| {cell(label)} | {cell(value) if value is not None else "Not measured"} |' for label,value in host_fields(observation['facts']))
     return text+f"\n\nEvidence: `{observation['tool_id']}`; observed at {observation['timestamp']}."

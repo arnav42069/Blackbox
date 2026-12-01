@@ -56,6 +56,7 @@ class ToolContext:
     failed_calls: dict = field(default_factory=dict)
 
     assessment_guard: Callable[[], str] | None = None
+    require_manual_approval: bool = False
 
     def output(self, stream, chunk):
         self.agent.event(self.sid, self.rid, 'tool_output', tool_id=self.tool_id, stream=stream, chunk=clean_text(chunk))
@@ -157,7 +158,7 @@ class Registry:
                 result=ToolResult(ok=False,summary=f'Tool unavailable: {spec.binary}',error=ToolError(kind='unavailable',code='TOOL_UNAVAILABLE',message=f'{spec.binary} is not installed',suggestions=['Use an available registered adapter or ask the operator to install the missing dependency. SSH is not an HTTP-tool fallback.']))
                 return result,tid
             self_event('policy_validated', arguments=clean_value(validated_args), reason='Registered schema, intent, action class, scope and configured limits validated independently of model decisions')
-            if ctx.settings.prefs.mode == 'manual':
+            if ctx.settings.prefs.mode == 'manual' or ctx.require_manual_approval:
                 future = asyncio.get_running_loop().create_future()
                 ctx.agent.approvals[tid] = (ctx.sid, future)
                 self_event('approval_required', args=clean_value(validated_args), requested_args=safe_args)

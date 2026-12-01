@@ -27,10 +27,16 @@ test('tool activity and assistant output remain distinct',()=>{
 });
 test('states describe thinking, tools, response and terminal outcomes',()=>{
   assert.equal(executionState('running',[]),'Thinking');
+  assert.equal(executionState('running',[{type:'model_tool_proposed'}]),'Proposing action');
+  assert.equal(executionState('running',[{type:'approval_required'}]),'Awaiting approval');
   assert.equal(executionState('running',[{type:'tool_started'}]),'Running tools');
+  assert.equal(executionState('running',[{type:'tool_finished'}]),'Reviewing results');
   assert.equal(executionState('running',[{type:'assistant_status',value:'running tool'}]),'Running tools');
   assert.equal(executionState('running',[{type:'assistant_status',value:'generating response'}]),'Generating response');
   for(const [status,label] of [['completed','Completed'],['failed','Failed'],['cancelled','Cancelled']])assert.equal(executionState(status,[]),label);
+  const start={type:'run_started',run_id:'r'}, finish={type:'run_finished',run_id:'r'};
+  assert.equal(executionState('completed',[start,finish]),'Completed · response');
+  assert.equal(executionState('completed',[start,{type:'tool_started',run_id:'r'},finish]),'Completed · execution');
 });
 
 test('a delayed snapshot cannot undo a streamed terminal transition',()=>{

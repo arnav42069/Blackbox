@@ -78,6 +78,24 @@ LOCAL_PREFLIGHT_AND_LIST = re.compile(
     r'list\s+(?:the\s+)?(?:local\s+)?workspace[.!]?\s*', re.I,
 )
 
+_HOST_DIAGNOSTICS = re.compile(
+    r'^\s*(?:run|execute|perform|collect)\s+(?:(?:the|some)\s+)?'
+    r'(?:`?host\.diagnostics`?\b|(?:(?:local|host|hardware|system)\s+)*diagnostics\b)', re.I,
+)
+
+
+def host_diagnostic_sections(instruction):
+    if not _HOST_DIAGNOSTICS.match(instruction):
+        return None
+    sections = {
+        'system': r'\b(?:kernel|distribution|operating system)\b',
+        'memory': r'\b(?:memory|ram)\b',
+        'cpu': r'\b(?:cpu|processor)\b',
+        'gpu': r'\b(?:gpu|graphics card)\b',
+        'tools': r'\b(?:tool versions|installed tools)\b',
+    }
+    return [section for section, pattern in sections.items() if re.search(pattern, instruction, re.I)] or list(sections)
+
 
 def required_execution(instruction, intent):
     """Identify actionable requests without treating informational questions as actions."""

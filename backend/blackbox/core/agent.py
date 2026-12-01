@@ -9,6 +9,7 @@ from datetime import datetime, UTC
 from ..storage.db import now, uid
 from ..storage.files import clean_text, clean_value
 from ..tools.registry import Registry, ToolContext
+from ..tools.host import Diagnostics
 from ..tools.validation import normalize
 from ..tools.workspace import normalize_path
 from .scope import Scope, ScopeDenied
@@ -16,12 +17,12 @@ from .ollama_client import OllamaError
 from .goals import GoalController, goal_request, continuation
 from .planner import Planner, classify
 from .scans import ScanStore, context_records
-from .responses import evidence_summary, milestone, host_summary, grounded_timing
+from .responses import evidence_summary, milestone, host_fields, host_summary, grounded_timing
 from .vision import observe
 from .context import complete_tool_messages, bound_context
 from .completion import (
     CompletionReview, LOCAL_IMAGE_AND_HOST, LOCAL_PREFLIGHT_AND_LIST, REVIEW_TOOL, REVIEW_INSTRUCTION,
-    action_instruction, local_completion_problem, requested_get, required_execution, unfinished_promise,
+    action_instruction, host_diagnostic_sections, local_completion_problem, requested_get, required_execution, unfinished_promise,
     workspace_report, workspace_requirement,
 )
 
@@ -153,6 +154,14 @@ class Agent:
                 current = [m for m in self.db.messages(sid, 300) if m['role']=='user'][-1]
                 instruction = current['content']
                 objective_instruction = action_instruction(instruction)
+                diagnostic_sections = host_diagnostic_sections(objective_instruction)
+                if diagnostic_sections and assessment_guard is None:
+                    execution_required = {'host.diagnostics'}
+                    self.event(sid, rid, 'objective_criteria', tools=sorted(execution_required),
+                               sections=diagnostic_sections, minimum_executions=1)
+                    status, model_turns = await self.run_host_diagnostics(ctx, session['model'], cap, diagnostic_sections)
+                    self.event(sid, rid, 'metrics', tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=model_turns)
+                    return
                 workspace_reads, marker = workspace_requirement(objective_instruction)
                 workspace_observations = {}
                 get_url = requested_get(objective_instruction)
@@ -519,12 +528,87 @@ class Agent:
         metadata = {'tool_calls':[{'function':{'name':name, 'arguments':arguments}}]}
         self.db.message(ctx.sid, 'assistant', '', metadata=metadata)
         self.progress(ctx.sid, ctx.rid, rationale or f'Running {name} within the configured scope.')
-        self.event(ctx.sid, ctx.rid, 'assistant_status', value='running tools')
         result, tid = await self.registry.execute(ctx, name, arguments)
         self.progress(ctx.sid, ctx.rid, f'{name}: {milestone(name,result)}. Evidence: {tid}.',tool_ids=[tid])
         observation = {**result.model_dump(), 'tool_id':tid, 'timestamp':now(), 'untrusted_observation':True}
         self.db.message(ctx.sid, 'tool', json.dumps(observation), metadata={'tool_name':name})
         return result, tid
+
+    async def run_host_diagnostics(self, ctx, model, capability, sections):
+        sid, rid = ctx.sid, ctx.rid
+        name = 'host.diagnostics'
+        if not capability['tools_advertised']:
+            self.finish_answer(sid, rid, 'This model does not advertise native tool calls. No diagnostics ran.')
+            return 'unsupported', 0
+        # An unprobed model can propose this one fixed local adapter. The registry
+        # still validates its arguments and requires the operator to approve it.
+        tools = [self.registry.specs[name].schema()]
+        messages = [
+            {'role':'system','content':'Propose exactly one native host.diagnostics tool call. '
+             'Use the supplied sections. Do not simulate execution, return an example, or write a tool call as text.'},
+            {'role':'user','content':f'Request local diagnostics for these sections: {", ".join(sections)}.'},
+        ]
+        self.event(sid, rid, 'assistant_status', value='proposing action')
+        for turn in (1, 2):
+            response = await self.ollama.chat(model, messages, tools, temperature=0)
+            try:
+                call, = parse_calls(response['message'])
+                function = call['function']
+                if function['name'] != name:
+                    raise ValueError('Unexpected diagnostic tool')
+                args = Diagnostics.model_validate(function['arguments'])
+                if set(args.sections) != set(sections):
+                    raise ValueError('Diagnostic sections do not match the requested checks')
+            except (KeyError, TypeError, ValueError):
+                self.event(sid, rid, 'tool_proposal_rejected',
+                           reason='Expected one native registered diagnostic call with the requested sections.')
+                messages.append({'role':'user','content':'Retry as a native tool call. JSON in message text cannot run. '
+                                 'Call host.diagnostics with exactly these sections: '+json.dumps(sections)})
+                continue
+            break
+        else:
+            self.finish_answer(sid, rid, 'No diagnostics ran. The model did not return a valid native diagnostic call.')
+            return 'failed', 2
+
+        arguments = args.model_dump()
+        self.event(sid, rid, 'model_tool_proposed', calls=[{'name':name,'args':arguments}])
+        ctx.require_manual_approval = True
+        result, tid = await self.execute_tool(ctx, name, arguments, rationale='Local diagnostic action proposed for approval.')
+        if result.denied_reason or not result.ok or not result.evidence:
+            self.finish_answer(sid, rid, f'Local diagnostics {"were denied" if result.denied_reason else "failed"}: '
+                               f'{result.summary}. Evidence: `{tid}`.')
+            return ('denied' if result.denied_reason else 'failed'), turn
+
+        facts, *checks = result.evidence
+        complete = not result.truncated and bool(checks) and all(check.get('ok') for check in checks)
+        measured = host_summary({'facts':facts,'tool_id':tid,'timestamp':facts['captured_at']})
+        choices = [f'{label}: {value}' for label, value in host_fields(facts) if value is not None]
+        highlight = None
+        if choices:
+            self.event(sid, rid, 'assistant_status', value='summarizing measured results')
+            messages = [
+                {'role':'system','content':'Summarize the observed diagnostics by selecting the most useful measured fact '
+                 'from the supplied choices. Copy it exactly into highlight. Do not add claims.'},
+                {'role':'user','content':json.dumps({'sections':sections,'choices':choices})},
+                {'role':'assistant','content':'','tool_calls':[call]},
+                {'role':'tool','tool_name':name,'content':json.dumps({'evidence_id':tid,'facts':facts,'checks':checks})},
+            ]
+            schema = {'type':'object','properties':{'highlight':{'type':'string','enum':choices}},
+                      'required':['highlight'],'additionalProperties':False}
+            turn += 1
+            try:
+                reply = await self.ollama.chat(model, messages, response_format=schema, temperature=0)
+                message = reply['message']
+                parsed = json.loads(message['content'])
+                if not parse_calls(message) and set(parsed) == {'highlight'} and parsed['highlight'] in choices:
+                    highlight = parsed['highlight']
+            except (OllamaError, KeyError, TypeError, ValueError):
+                pass  # A summary failure cannot turn valid measurements into invented evidence.
+        prefix = f'Model highlight: {highlight}\n\n' if highlight else ''
+        self.event(sid, rid, 'completion_review', decision='complete' if complete else 'partial',
+                   reason=result.summary, evidence_ids=[tid])
+        self.finish_answer(sid, rid, prefix + result.summary + '\n\n' + measured)
+        return ('completed' if complete else 'partial'), turn
 
     async def execute_plan(self, ctx, plan, image_observation, *, require_title=False, assertion=None):
         sid, rid = ctx.sid, ctx.rid

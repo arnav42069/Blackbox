@@ -8,7 +8,7 @@ export function Activity({events, sid, onError}: {events:any[],sid:string,onErro
   const criteria = events.findLast(event => event.type === 'objective_criteria' && event.run_id === activeRun);
   for (const event of events) {
     if (!event.tool_id) continue;
-    const tool = tools.get(event.tool_id) || {id:event.tool_id,name:event.name,status:'running',chunks:'',commands:[],ts:event.ts};
+    const tool = tools.get(event.tool_id) || {id:event.tool_id,name:event.name,status:'proposed',chunks:'',commands:[],ts:event.ts};
     if (event.type==='approval_required') {tool.status='approval';tool.args=event.args;}
     if (event.type==='tool_started') {tool.status='running';tool.args=event.args;}
     if (event.type==='tool_arguments_received')tool.args=event.args;
