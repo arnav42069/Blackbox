@@ -31,6 +31,10 @@ class Fixture(MockOllama):
             latest=max(i for i,m in enumerate(messages) if m['role']=='user')
             recent=messages[latest:]
             prompt=recent[0]['content'].lower()
+            if (prompt == 'request local diagnostics for these sections: memory.'
+                    and [tool['function']['name'] for tool in body.get('tools', [])] == ['host.diagnostics']):
+                self.replies.append(call('host.diagnostics', sections=['memory']))
+                return super().__call__(request)
             if prompt == 'read workspace file recovery-notes.txt':
                 observations = [m for m in recent if m['role'] == 'tool']
                 steps = [call('workspace.read', path='../invalid.txt'), call('workspace.read', path='../invalid.txt'),

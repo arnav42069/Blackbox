@@ -136,11 +136,7 @@ test('layout changes preserve the in-flight session and pending approval', async
   await expect(page.locator('.session-row').first()).toHaveClass(/active/);
   await expect(page.getByRole('heading', { name: 'READY // WAITING FOR INPUT' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Execution mode').selectOption('manual');
-  await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await composer.fill('Run host preflight');
+  await composer.fill('Execute local diagnostics for memory.');
   await page.getByRole('button', { name: 'RUN', exact: true }).click();
   await expect(page.locator('.chat .pane-title')).toContainText('Awaiting approval');
   await expect(page.getByLabel('Live activity', { exact: true })).toBeHidden();
@@ -151,11 +147,7 @@ test('layout changes preserve the in-flight session and pending approval', async
   await approval.click();
   await expect(page.locator('.chat .pane-title')).toContainText('Completed');
   await expect(page.getByText(/1\/20 tool calls\/run/)).toBeVisible();
-  await expect(page.getByText('SUCCESS · host.preflight')).toBeVisible();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Execution mode').selectOption('auto_safe');
-  await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('SUCCESS · host.diagnostics')).toBeVisible();
 });
 
 test('authenticated layout loads into a new browser profile', async ({ page, browser }) => {
