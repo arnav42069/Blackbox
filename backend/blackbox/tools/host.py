@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 from typing import Literal
 
 from pydantic import Field
@@ -24,7 +25,7 @@ CHECKS = {
 
 
 class Diagnostics(Arguments):
-    sections: list[Literal['system', 'memory', 'cpu', 'gpu', 'tools']] = Field(default_factory=lambda: list(CHECKS), min_length=1, max_length=5)
+    sections: list[Literal['system', 'memory', 'cpu', 'gpu', 'tools', 'resources']] = Field(default_factory=lambda: list(CHECKS), min_length=1, max_length=6)
 
 
 def _cpu_fields(entries):
@@ -90,7 +91,7 @@ def snapshot(outputs):
 async def diagnostics(ctx, args):
     outputs, records, raw = {}, [], []
     for section in dict.fromkeys(args.sections):
-        for binary, flags in CHECKS[section]:
+        for binary, flags in CHECKS.get(section, ()):
             result = await ctx.runner.run(binary, list(flags), timeout=3, cap=8192, on_command=ctx.command)
             text = result.stdout or result.stderr
             # Some version programs write successful version output to stderr.
@@ -103,13 +104,26 @@ async def diagnostics(ctx, args):
             records.append(record)
             raw.append(f'$ {binary} {shlex.join(flags)}\n{text or result.summary}')
     facts = snapshot(outputs)
+    if 'resources' in args.sections:
+        for check, field, collect in (
+            ('loadavg', 'load_averages', os.getloadavg),
+            ('workspace_disk', 'workspace_disk_free_bytes', lambda: shutil.disk_usage(ctx.settings.data_dir / 'workspace').free),
+        ):
+            try:
+                value = collect()
+                facts[field] = value
+                outputs[check] = value
+                records.append({'check':check, 'ok':True})
+                raw.append(f'{check}: {value}')
+            except OSError as exc:
+                records.append({'check':check, 'ok':False, 'error':str(exc)})
     facts['binaries'] = {name: bool(ctx.runner.binaries.get(name)) for name in ('ping', 'nmap', 'ffuf', 'ssh', 'curl', 'whatweb')}
     facts['ssh_agent'] = bool(os.environ.get('SSH_AUTH_SOCK'))
     missing = [r['check'] for r in records if not r['ok']]
     # Preserve compact facts in model context; raw command output stays in the audit record.
     return ToolResult(ok=bool(outputs), stdout='\n\n'.join(raw), evidence=[facts, *records],
                       summary=f'Collected {len(records)-len(missing)}/{len(records)} real host diagnostics. Unknown fields were not measured.' + (f' Failed/unavailable: {", ".join(missing)}.' if missing else ''),
-                      truncated=any(r['truncated'] for r in records))
+                      truncated=any(r.get('truncated', False) for r in records))
 
 
 async def preflight(ctx, args):

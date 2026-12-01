@@ -16,15 +16,28 @@ from pydantic import BaseModel, ConfigDict, Field
 from .build_info import release_info
 from .api.auth import Auth, SecurityMiddleware, error_response
 from .core.agent import Agent
+from .core.host_assessment import load_host_assessment
 from .core.report_browser import BrowserApproval, ReportBrowser, ReviewInput
 from .core.ollama_client import OllamaClient, OllamaError
 from .settings import Preferences, Settings
 from .storage.db import Database, now, uid
 from .storage import images
 from .storage.retention import prune
-from .storage.files import clean_text
+from .storage.files import atomic_write, clean_text
 from .core.scope import AuthorizationScope, approve_scope
 from .tools.ssh import public_profiles
+
+
+class PanelLayout(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    width: int
+    collapsed: bool
+
+
+class WorkspaceLayout(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    sessions: PanelLayout
+    activity: PanelLayout
 
 
 class NewSession(BaseModel):
@@ -171,6 +184,22 @@ def create_app(settings: Settings | None = None, transport=None):
     async def config():
         return settings.prefs.model_dump()
 
+    layout_file = settings.config_dir / 'workspace-layout.json'
+
+    @app.get("/api/workspace-layout")
+    async def get_workspace_layout():
+        if not layout_file.is_file():
+            return None
+        return WorkspaceLayout.model_validate_json(layout_file.read_bytes())
+
+    @app.put("/api/workspace-layout")
+    async def set_workspace_layout(body: WorkspaceLayout):
+        if not (150 <= body.sessions.width <= 500 and 200 <= body.activity.width <= 550):
+            raise HTTPException(422, 'Sidebar width is out of range')
+        layout_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        atomic_write(layout_file, body.model_dump_json().encode())
+        return body
+
     @app.patch("/api/config")
     async def update_config(body: Preferences):
         if (any(agent.active(sid) for sid in agent.tasks) or objectives.active or objectives.planning
@@ -211,7 +240,8 @@ def create_app(settings: Settings | None = None, transport=None):
         saved=session(sid)
         goal = GoalController.load(db, sid)
         availability=await ollama.selection_status(saved['model'])
-        return {**saved, 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None, "messages": db.messages(sid), "events": db.events(sid)}
+        return {**saved, 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None,
+                'host_assessment':load_host_assessment(db, sid), "messages": db.messages(sid), "events": db.events(sid)}
 
     @app.patch("/api/sessions/{sid}")
     async def update_session(sid: str, body: NewSession):

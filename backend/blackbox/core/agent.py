@@ -20,6 +20,7 @@ from .scans import ScanStore, context_records
 from .responses import evidence_summary, milestone, host_fields, host_summary, grounded_timing
 from .vision import observe
 from .context import complete_tool_messages, bound_context
+from .host_assessment import HostAssessment, local_assessment_request
 from .completion import (
     CompletionReview, LOCAL_IMAGE_AND_HOST, LOCAL_PREFLIGHT_AND_LIST, REVIEW_TOOL, REVIEW_INSTRUCTION,
     action_instruction, host_diagnostic_sections, local_completion_problem, requested_get, required_execution, unfinished_promise,
@@ -154,6 +155,13 @@ class Agent:
                 current = [m for m in self.db.messages(sid, 300) if m['role']=='user'][-1]
                 instruction = current['content']
                 objective_instruction = action_instruction(instruction)
+                assessment_action = local_assessment_request(objective_instruction)
+                if assessment_action and assessment_guard is None:
+                    execution_required = {'host.diagnostics'}
+                    status, model_turns = await HostAssessment(self, ctx, session['model']).run(
+                        assessment_action, instruction, cap)
+                    self.event(sid, rid, 'metrics', tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=model_turns)
+                    return
                 diagnostic_sections = host_diagnostic_sections(objective_instruction)
                 if diagnostic_sections and assessment_guard is None:
                     execution_required = {'host.diagnostics'}

@@ -84,6 +84,10 @@ def host_fields(facts):
           ('Total memory (bytes)',memory.get('total_bytes')),
           ('Available memory (bytes)',memory.get('available_bytes')),
           ('GPU',', '.join(gpu.get('name','Unknown') for gpu in gpus) if gpus else None)]
+    if 'load_averages' in facts:
+        fields.append(('System load (1, 5, 15 min)', ', '.join(map(str, facts['load_averages']))))
+    if 'workspace_disk_free_bytes' in facts:
+        fields.append(('Workspace disk free (bytes)', facts['workspace_disk_free_bytes']))
     return fields + [(f'{binary} version', version) for binary, version in facts.get('versions', {}).items()]
 
 

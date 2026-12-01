@@ -1,11 +1,14 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 
-export function Activity({events, sid, onError}: {events:any[],sid:string,onError:(v:string)=>void}) {
+export function Activity({events, sid, onError, hostAssessment}: {events:any[],sid:string,onError:(v:string)=>void,hostAssessment?: any}) {
   const [expanded, setExpanded] = useState<Record<string,boolean>>({});
   const tools = new Map<string,any>();
   const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
   const criteria = events.findLast(event => event.type === 'objective_criteria' && event.run_id === activeRun);
+  const latestAssessment = events.findLast(event => event.type === 'host_assessment_state')?.assessment;
+  const assessment = latestAssessment?.status === 'active' && hostAssessment?.status === 'interrupted' &&
+    latestAssessment?.run_id === hostAssessment?.run_id ? hostAssessment : latestAssessment || hostAssessment;
   for (const event of events) {
     if (!event.tool_id) continue;
     const tool = tools.get(event.tool_id) || {id:event.tool_id,name:event.name,status:'proposed',chunks:'',commands:[],ts:event.ts};
@@ -24,6 +27,14 @@ export function Activity({events, sid, onError}: {events:any[],sid:string,onErro
   }
   return <div class="activity-log" aria-live="polite">
     {!events.length && <small>Idle // no tools executed</small>}
+    {assessment && <section class="log-entry" aria-label="Local assessment progress">
+      <strong>Local assessment · {assessment.status}</strong>
+      <ul>{assessment.tasks.map((task:any)=><li key={task.id}>
+        {task.label} · {task.status.replaceAll('_',' ')}
+        {task.observation && <> · Evidence {task.observation.receipt.slice(0,12)}</>}
+      </li>)}</ul>
+      {!['active','completed'].includes(assessment.status) && <p>Send “Resume local assessment” to continue unfinished checks.</p>}
+    </section>}
     {criteria && <div class="log-entry">objective criteria
       <p>{(criteria.workspace_paths?.length ? criteria.workspace_paths : criteria.tools)?.join(', ')}</p>
       {criteria.expected_text && <p>Required file text {criteria.expected_text}</p>}

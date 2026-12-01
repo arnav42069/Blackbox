@@ -57,6 +57,7 @@ class ToolContext:
 
     assessment_guard: Callable[[], str] | None = None
     require_manual_approval: bool = False
+    on_tool_state: Callable[[str, str], None] | None = None
 
     def output(self, stream, chunk):
         self.agent.event(self.sid, self.rid, 'tool_output', tool_id=self.tool_id, stream=stream, chunk=clean_text(chunk))
@@ -79,7 +80,7 @@ class Registry:
         self.target_lock = asyncio.Lock()
         self.specs = {}
         self.add('host.preflight', 'Measure actual distribution, kernel, RAM, CPU, GPU and installed tool versions with audited fixed host commands. Unknown means not measured.', network.Empty, host.preflight, timeout=45)
-        self.add('host.diagnostics', 'Run fixed read-only host checks for selected sections: system, memory, cpu, gpu, tools. No raw command arguments.', host.Diagnostics, host.diagnostics, timeout=45)
+        self.add('host.diagnostics', 'Run fixed read-only host checks for selected sections: system, memory, cpu, gpu, tools, resources. No raw command arguments.', host.Diagnostics, host.diagnostics, timeout=45)
         self.add('workspace.list', 'List safe files in the application workspace.', workspace.LocalPath, workspace.list_dir)
         self.add('workspace.read', 'Read bounded text in the workspace; no credentials.', workspace.Read, workspace.read)
         self.add('workspace.search', 'Search workspace text using a literal substring.', workspace.Search, workspace.search)
@@ -161,8 +162,10 @@ class Registry:
             if ctx.settings.prefs.mode == 'manual' or ctx.require_manual_approval:
                 future = asyncio.get_running_loop().create_future()
                 ctx.agent.approvals[tid] = (ctx.sid, future)
-                self_event('approval_required', args=clean_value(validated_args), requested_args=safe_args)
                 try:
+                    if ctx.on_tool_state:
+                        ctx.on_tool_state('awaiting_approval',tid)
+                    self_event('approval_required', args=clean_value(validated_args), requested_args=safe_args)
                     if not await future:
                         raise ScopeDenied('User declined this tool call')
                 finally:
@@ -172,6 +175,8 @@ class Registry:
                     ctx.scope.check()
             if ctx.assessment_guard:
                 ctx.assessment_guard()
+            if ctx.on_tool_state:
+                ctx.on_tool_state('running',tid)
             self_event('tool_started', args=clean_value(validated_args), requested_args=safe_args)
             ctx.agent.event(ctx.sid, ctx.rid, 'assistant_status', value='running tool')
             timeout = spec.timeout_s
