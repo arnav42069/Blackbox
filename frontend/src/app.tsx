@@ -9,11 +9,13 @@ import { ReportBrowser } from './components/ReportBrowser';
 import { DefensiveAssessment } from './components/DefensiveAssessment';
 import { Messages } from './components/Messages';
 import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dialogs';
+import { PanelDivider, useWorkspacePanels } from './workspace-panels';
 
 type DraftImage={file:File,url:string};
 export function App() {
   const launchPairing = useRef(new URLSearchParams(location.hash.slice(1)).get('pair'));
   const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
+  const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
   const [streamError,setStreamError]=useState('');
   const [models,setModels]=useState<any[]>([]);
@@ -30,13 +32,11 @@ export function App() {
   const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
   const [protocolWarning,setProtocolWarning]=useState('');
   const [dialog,setDialog]=useState('');
-  const [activityOpen,setActivityOpen]=useState(false);
   const [workspaceOpen,setWorkspaceOpen]=useState(false);
   const [diagnosticsOpen,setDiagnosticsOpen]=useState(false);
   const [httpReviewOpen,setHttpReviewOpen]=useState(false);
   const [assessmentOpen,setAssessmentOpen]=useState(false);
   const [reportBrowserOpen,setReportBrowserOpen]=useState(false);
-  const [sessionsOpen,setSessionsOpen]=useState(false);
   const [pairCode,setPairCode]=useState('');
   const transcript=useRef<HTMLDivElement>(null);
   const follow=useRef(true);
@@ -50,6 +50,8 @@ export function App() {
   const busy=current?.status==='running' || sending;
   const lastRun=[...events].reverse().find(e=>e.type==='run_started')?.run_id;
   const usedCalls=events.filter(e=>e.type==='tool_finished'&&e.run_id===lastRun).length;
+  const awaitingApproval=busy && events.findLast(e=>e.run_id===lastRun &&
+    ['approval_required','tool_started','tool_finished','tool_denied'].includes(e.type))?.type==='approval_required';
   const displayMessages=conversationMessages(current?.messages || [],events);
   const state=executionState(current?.status,events);
   const goalPhase=events.findLast(e=>e.type==='goal_state'&&e.goal_id===current?.task_goal?.id);
@@ -126,7 +128,7 @@ export function App() {
   }
   async function select(sid:string){
     const request=++selectionRequest.current;
-    try {const value=await api(`/sessions/${sid}`);if(request!==selectionRequest.current)return;currentID.current=sid;follow.current=true;setCurrent(reconciled(value));setEvents(value.events);setText(draft.current[sid] || '');setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});setSessionsOpen(false);}
+    try {const value=await api(`/sessions/${sid}`);if(request!==selectionRequest.current)return;currentID.current=sid;follow.current=true;setCurrent(reconciled(value));setEvents(value.events);setText(draft.current[sid] || '');setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});panels.closeDrawer('sessions');}
     catch(e){setError(String(e));}
   }
   async function create(){try {const s=await api('/sessions',{method:'POST',body:JSON.stringify({})});await refreshSessions();await select(s.id);}catch(e){setError(String(e));}}
@@ -146,7 +148,7 @@ export function App() {
         return;
       }
       setEvents(old=>old.some(item=>item.event_id===e.event_id)?old:[...old,e].slice(-2000));
-      if(e.type==='approval_required')setActivityOpen(true);
+      if(e.type==='approval_required')panels.revealApproval();
       if(e.type==='run_started'){transition.current={sid,event_id:e.event_id,status:'running'};setCurrent((old:any)=>old?.id===sid?{...old,status:'running'}:old);}
       if(['run_finished','run_failed','run_cancelled'].includes(e.type)) {
         transition.current={sid,event_id:e.event_id,status:e.type==='run_failed'?'failed':e.type==='run_cancelled'?'cancelled':e.reason};
@@ -237,8 +239,20 @@ export function App() {
   }
   if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Restart <code>blackbox</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>{setError('');setPairCode('');setAuthenticated(true);}).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
   return <main class={`workbench ${prefs?.visual_effects?'effects':''}`}>
-    <header class="topbar"><button class="drawer-toggle" onClick={()=>setSessionsOpen(!sessionsOpen)}>Sessions</button><span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span><label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select><span class="mono mode-label">{prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span><button class="drawer-toggle activity-toggle" onClick={()=>setActivityOpen(!activityOpen)}>Activity</button><button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button></header>
-    <div class="panes"><aside class={`sessions ${sessionsOpen?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]</div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
+    <header class="topbar">
+      <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
+        title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={()=>panels.toggle('sessions')}>Sessions</button>
+      <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
+      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
+      <span class="mono mode-label">{prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>
+      <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
+        title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
+        onClick={()=>panels.toggle('activity')}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
+      <button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button>
+    </header>
+    <div class="panes" ref={panels.panes}>
+      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
+      <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat"><div class="pane-title">[ TERMINAL / CHAT ] <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span></div><div class="scope-strip"><div class="row"><span>TARGET {current?.scope?.allowed_targets.join(', ') || 'NONE — authorization required for network tools'}</span><button disabled={!current||busy} onClick={()=>setDialog('scope')}>Scope</button></div><span>{current?.scope?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>{current&&<div>{modelStatus}</div>}</div>
         {current && workspaceOpen && <WorkspaceObjective key={current.id} sid={current.id}
           events={events.filter(event => event.type === 'workspace_objective_updated')}
@@ -277,7 +291,9 @@ export function App() {
             <div class="actions"><input ref={fileInput} class="sr-only" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/><button type="button" disabled={busy} onClick={()=>fileInput.current?.click()}>+ Image</button><small>{images.length}/4 · {busy?'RUNNING':'READY'}</small>{busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}</div>
           </form><div class="composer-footer"><span>Enter run · Shift+Enter newline · Ctrl+V image</span><span>Untrusted content stays data.</span></div><div class="session-actions"><button disabled={!current} onClick={()=>setWorkspaceOpen(!workspaceOpen)}>Workspace objective</button><button disabled={!current} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Command diagnostics</button><button disabled={!current} onClick={()=>setHttpReviewOpen(!httpReviewOpen)}>HTTP evidence review</button><button disabled={!current} onClick={()=>setReportBrowserOpen(!reportBrowserOpen)}>Report browser</button><button disabled={!current} onClick={()=>setAssessmentOpen(!assessmentOpen)}>Defensive assessment</button><button disabled={busy||!current} onClick={retry}>Retry last message</button><button disabled={!current} onClick={exportSession}>Export</button><button disabled={sending||!current} onClick={removeSession}>Delete session</button></div>
         </div>
-      </section><aside class={`activity ${activityOpen?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-toggle" onClick={()=>setActivityOpen(false)}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError}/></aside>
+      </section>
+      <PanelDivider side="activity" workspace={panels} />
+      <aside id="workspace-activity" class={`activity ${panels.drawerOpen('activity')?'open':''}`} aria-label="Live activity"><div class="pane-title">[ LIVE ACTIVITY ]<button class="drawer-close" onClick={()=>panels.closeDrawer('activity')}>Close</button></div><Activity events={events} sid={current?.id || ''} onError={setError}/></aside>
     </div>
     {dialog==='scope'&&current&&<ScopeDialog sid={current.id} scope={current.scope} close={()=>setDialog('')} saved={setCurrent} error={setError}/>}
     {dialog==='settings'&&prefs&&<SettingsDialog release={release} prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} saved={setPrefs} error={setError} refresh={refreshModels}/>}

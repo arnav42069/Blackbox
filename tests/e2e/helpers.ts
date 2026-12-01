@@ -16,6 +16,10 @@ export const test=base.extend({page:async({page,request},use,testInfo)=>{
     expect(response.ok()).toBeTruthy();bearer=(await response.json()).token;writeFileSync(saved,bearer,{mode:0o600});
     }
   }
+  // The fixture server is shared across tests. Session helpers require default docked panels.
+  const resetLayout=await request.put('/api/workspace-layout',{headers:{Origin:origin,Authorization:'Bearer '+bearer},
+    data:{sessions:{width:224,collapsed:false},activity:{width:340,collapsed:false}}});
+  expect([200,404]).toContain(resetLayout.status());
   const report=process.env.BLACKBOX_QA_REPORT;
   const evidence:{kind:string;[key:string]:unknown}[]=[];
   const pending:Promise<void>[]=[];

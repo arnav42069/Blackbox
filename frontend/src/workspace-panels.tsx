@@ -1,0 +1,247 @@
+import type { JSX } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { api } from './api';
+
+type Side = 'sessions' | 'activity';
+type Panel = { width: number; collapsed: boolean };
+type Layout = Record<Side, Panel>;
+type Widths = Record<Side, number>;
+
+const sides: Side[] = ['sessions', 'activity'];
+const limits = {
+  sessions: { min: 150, max: 500, dockAt: 720, label: 'Sessions' },
+  activity: { min: 200, max: 550, dockAt: 1100, label: 'Live Activity' },
+};
+const defaults: Layout = {
+  sessions: { width: 224, collapsed: false },
+  activity: { width: 340, collapsed: false },
+};
+const collapseAt = 96;
+const chatMinimum = 360;
+const dividerSize = 6;
+const storageKey = 'blackbox.workspace-layout.v1';
+
+function readLayout(value: unknown): Layout | null {
+  if (!value || typeof value !== 'object') return null;
+  const incoming = value as Partial<Layout>;
+  const { sessions, activity } = incoming;
+  if (!sessions || !activity) return null;
+  for (const side of sides) {
+    const panel = incoming[side]!;
+    if (!Number.isInteger(panel.width) || typeof panel.collapsed !== 'boolean'
+        || panel.width < limits[side].min || panel.width > limits[side].max) return null;
+  }
+  return { sessions, activity };
+}
+
+function readLocal() {
+  try { return readLayout(JSON.parse(localStorage.getItem(storageKey) || 'null')); }
+  catch { return null; }
+}
+
+function saveLocal(layout: Layout) {
+  try { localStorage.setItem(storageKey, JSON.stringify(layout)); }
+  catch { /* The authenticated preference endpoint can still save the layout. */ }
+}
+
+function docked(side: Side, viewport: number) {
+  return viewport >= limits[side].dockAt;
+}
+
+function otherSide(side: Side): Side {
+  return side === 'sessions' ? 'activity' : 'sessions';
+}
+
+function fit(layout: Layout, viewport: number): Widths {
+  const widths = { sessions: 0, activity: 0 };
+  const expanded = sides.filter(side => docked(side, viewport) && !layout[side].collapsed);
+  const available = viewport - chatMinimum - expanded.length * dividerSize;
+  const minimum = expanded.reduce((sum, side) => sum + limits[side].min, 0);
+  const extra = expanded.reduce((sum, side) => sum + layout[side].width - limits[side].min, 0);
+  const scale = extra ? Math.min(1, Math.max(0, (available - minimum) / extra)) : 0;
+  for (const side of expanded) {
+    widths[side] = limits[side].min + Math.floor((layout[side].width - limits[side].min) * scale);
+  }
+  return widths;
+}
+
+function paint(panes: HTMLElement, widths: Widths) {
+  for (const side of sides) {
+    panes.style.setProperty(`--${side}-width`, `${widths[side]}px`);
+    panes.style.setProperty(`--${side}-divider`, widths[side] ? `${dividerSize}px` : '0px');
+    panes.dataset[side] = widths[side] ? 'expanded' : 'collapsed';
+  }
+}
+
+export function useWorkspacePanels(authenticated: boolean) {
+  const [layout, setLayout] = useState(() => readLocal() ?? defaults);
+  const [viewport, setViewport] = useState(() => window.innerWidth);
+  const [drawer, setDrawer] = useState<Side | null>(null);
+  const layoutRef = useRef(layout);
+  const requests = useRef<Promise<unknown>>(Promise.resolve());
+  const revisions = useRef(0);
+  const panes = useRef<HTMLDivElement>(null);
+  const widths = fit(layout, viewport);
+
+  useEffect(() => {
+    const resize = () => setViewport(window.innerWidth);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  useLayoutEffect(() => {
+    if (panes.current?.dataset.resizing !== 'true' && panes.current) paint(panes.current, widths);
+  }, [layout, viewport, authenticated]);
+  useEffect(() => {
+    if (drawer && docked(drawer, viewport)) setDrawer(null);
+  }, [drawer, viewport]);
+  useEffect(() => {
+    if (!drawer) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+        setDrawer(null);
+      }
+    }
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [drawer]);
+
+  function saveRemote(value: Layout) {
+    requests.current = requests.current.then(() => api('/workspace-layout', {
+      method: 'PUT', body: JSON.stringify(value), keepalive: true,
+    })).catch(() => { /* Browser storage remains available on older servers. */ });
+  }
+  useEffect(() => {
+    if (!authenticated) return;
+    const revision = revisions.current;
+    let cancelled = false;
+    api('/workspace-layout').then(value => {
+      if (cancelled || revision !== revisions.current) return;
+      const saved = readLayout(value);
+      if (saved) {
+        layoutRef.current = saved;
+        setLayout(saved);
+        saveLocal(saved);
+      } else if (value === null) {
+        const local = readLocal();
+        if (local) saveRemote(local);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [authenticated]);
+
+  function update(side: Side, panel: Panel) {
+    const current = layoutRef.current[side];
+    if (current.width === panel.width && current.collapsed === panel.collapsed) return;
+    const next = { ...layoutRef.current, [side]: panel };
+    revisions.current++;
+    layoutRef.current = next;
+    setLayout(next);
+    saveLocal(next);
+    saveRemote(next);
+  }
+
+  function resize(side: Side, width: number) {
+    const current = layoutRef.current[side];
+    update(side, width < collapseAt ? { ...current, collapsed: true } : {
+      width: Math.min(limits[side].max, Math.max(limits[side].min, Math.round(width))),
+      collapsed: false,
+    });
+  }
+
+  function toggle(side: Side) {
+    if (!docked(side, viewport)) {
+      setDrawer(current => current === side ? null : side);
+      return;
+    }
+    const panel = layoutRef.current[side];
+    update(side, { ...panel, collapsed: !panel.collapsed });
+  }
+
+  return {
+    panes, viewport, widths, resize, toggle,
+    fittedWidths: () => fit(layoutRef.current, viewport),
+    expanded: (side: Side) => docked(side, viewport) ? !layout[side].collapsed : drawer === side,
+    drawerOpen: (side: Side) => drawer === side && !docked(side, viewport),
+    closeDrawer: (side: Side) => setDrawer(current => current === side ? null : current),
+    revealApproval: () => {
+      if (!docked('activity', window.innerWidth)) setDrawer('activity');
+    },
+  };
+}
+
+type Workspace = ReturnType<typeof useWorkspacePanels>;
+
+export function PanelDivider({ side, workspace }: { side: Side; workspace: Workspace }) {
+  const drag = useRef<{ pointer: number; start: number; startWidth: number; widths: Widths;
+    maximum: number; frame: number; pendingWidth: number; moved: boolean }>();
+  const width = workspace.widths[side];
+  const other = workspace.widths[otherSide(side)];
+  const direction = side === 'sessions' ? 1 : -1;
+  const maximum = Math.min(limits[side].max,
+    workspace.viewport - chatMinimum - other - (other ? 2 : 1) * dividerSize);
+
+  function start(event: JSX.TargetedPointerEvent<HTMLDivElement>) {
+    const panes = workspace.panes.current;
+    if (!panes || event.button !== 0 || panes.dataset.resizing === 'true') return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointer: event.pointerId, start: event.clientX, startWidth: width,
+      widths: workspace.widths, maximum, frame: 0, pendingWidth: width, moved: false };
+    panes.dataset.resizing = 'true';
+  }
+
+  function move(event: JSX.TargetedPointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    const panes = workspace.panes.current;
+    if (!state || !panes || state.pointer !== event.pointerId) return;
+    const delta = direction * (event.clientX - state.start);
+    if (!state.moved && Math.abs(delta) < 3) return;
+    state.moved = true;
+    state.pendingWidth = Math.min(state.maximum, state.startWidth + delta);
+    if (state.frame) return;
+    state.frame = requestAnimationFrame(() => {
+      state.frame = 0;
+      const width = state.pendingWidth < collapseAt ? 0 : state.pendingWidth;
+      paint(panes, { ...state.widths, [side]: width });
+    });
+  }
+
+  function end(event: JSX.TargetedPointerEvent<HTMLDivElement>, commit: boolean) {
+    const state = drag.current;
+    const panes = workspace.panes.current;
+    if (!state || !panes || state.pointer !== event.pointerId) return;
+    drag.current = undefined;
+    cancelAnimationFrame(state.frame);
+    delete panes.dataset.resizing;
+    if (commit && state.moved) workspace.resize(side, state.pendingWidth);
+    paint(panes, workspace.fittedWidths());
+  }
+
+  function keyboard(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
+    const key = event.key;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(key)) return;
+    event.preventDefault();
+    if (key === 'Enter' || key === ' ') workspace.toggle(side);
+    else if (key === 'Home') workspace.resize(side, 0);
+    else if (key === 'End') workspace.resize(side, maximum);
+    else {
+      const step = event.shiftKey ? 40 : 16;
+      const amount = (key === 'ArrowRight' ? step : -step) * direction;
+      if (!width && amount > 0) workspace.toggle(side);
+      else if (width > 0) {
+        const wanted = width + amount;
+        workspace.resize(side, amount < 0 && wanted < limits[side].min ? 0 : Math.min(maximum, wanted));
+      }
+    }
+  }
+
+  return <div class={`panel-divider panel-divider-${side}`}>
+    <div class="panel-grip" role="separator" aria-orientation="vertical" tabIndex={0}
+      aria-label={`Resize ${limits[side].label}`} aria-controls={`workspace-${side}`}
+      aria-valuemin={0} aria-valuenow={width} aria-valuemax={Math.max(0, maximum)}
+      aria-valuetext={width ? `${width} pixels` : 'Collapsed'}
+      title={`Resize ${limits[side].label}. Double-click to collapse or reopen.`}
+      onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event, true)}
+      onPointerCancel={event => end(event, false)} onLostPointerCapture={event => end(event, false)}
+      onDblClick={() => workspace.toggle(side)} onKeyDown={keyboard} />
+  </div>;
+}
