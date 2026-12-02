@@ -68,4 +68,11 @@ def main(browser_script="qa_command_diagnostics.cjs", *, installed=False):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--installed', action='store_true', help='Run the package installed in this Python environment.')
+    parser.add_argument('--receipt-recovery', action='store_true', help='Check a dependent recovery command and browser disconnection.')
+    args = parser.parse_args()
+    scenario = 'qa_diagnostic_receipts.cjs' if args.receipt_recovery else 'qa_command_diagnostics.cjs'
+    raise SystemExit(main(scenario, installed=args.installed))

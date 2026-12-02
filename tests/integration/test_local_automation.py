@@ -124,3 +124,19 @@ async def test_workspace_cancel_keeps_record_and_prevents_resume(client, app, mo
     assert final['state']['original'] == 'Read notes.txt'
     response = await client.post(route + '/run', json={'objective_id': plan['id'], 'revision': final['revision']})
     assert response.status_code == 400
+
+
+async def test_diagnostic_input_receipt_must_be_earlier_in_same_approved_run(client, app, mock_ollama):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/diagnostics'
+    dependent = call('diagnostics.run_command', command='echo_result')
+    # A previous successful run cannot supply input to a new proposal.
+    mock_ollama.replies = [call('diagnostics.run_command', command='pwd'), {'content': '{}'}]
+    plan = (await client.post(route + '/plan', json={'instruction': 'pwd'})).json()
+    assert (await client.post(route + '/run', json={'run_id': plan['id'], 'revision': plan['revision']})).status_code == 202
+    await app.state.command_sessions.active[sid]
+    mock_ollama.replies = [dependent, dependent]
+    invalid = await client.post(route + '/plan', json={'instruction': 'Echo a preceding receipt'})
+    assert invalid.status_code == 400
+    assert (await client.get(route)).json()['id'] == plan['id']
+    assert sum(e['type'] == 'diagnostic_started' for e in app.state.db.events(sid)) == 1

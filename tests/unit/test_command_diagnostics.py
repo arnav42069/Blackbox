@@ -19,6 +19,7 @@ from blackbox.tools.command_diagnostics import DiagnosticCommand, execute, tool_
     {'command': 'ls', 'path': '..'},
     {'command': 'whoami', 'argv': []},
     {'command': 'fail', 'text': 'other.txt'},
+    {'command': 'echo_result', 'text': 'invented output'},
     {'command': 'echo', 'text': 42},
     {'command': 'echo', 'text': 'a' * 257},
     {'command': 'echo', 'text': 'line\nbreak'},
@@ -48,7 +49,7 @@ def test_ollama_tool_schema_limits_the_model_to_diagnostic_arguments():
     assert parameters['additionalProperties'] is False
     assert set(parameters['properties']) == {'command', 'text'}
     assert parameters['required'] == ['command']
-    assert parameters['properties']['command']['enum'] == ['pwd', 'whoami', 'echo', 'ls', 'fail', 'timeout']
+    assert parameters['properties']['command']['enum'] == ['pwd', 'whoami', 'echo', 'ls', 'fail', 'timeout', 'echo_result']
 
 
 async def test_pwd_and_whoami_use_real_fixed_system_binaries(tmp_path, monkeypatch):
@@ -160,3 +161,15 @@ async def test_timeout_reaps_the_real_sleep_process_group(tmp_path, monkeypatch)
     group, = groups
     with pytest.raises(ProcessLookupError):
         os.killpg(group, 0)
+
+
+async def test_echo_result_requires_observed_input_and_treats_it_as_printf_data(tmp_path):
+    with pytest.raises(ValueError, match='preceding process receipt'):
+        await execute({'command': 'echo_result'}, tmp_path)
+    previous = await execute({'command': 'echo', 'text': '$(touch escaped)'}, tmp_path)
+    result = await execute({'command': 'echo_result'}, tmp_path, previous=previous)
+    assert result.ok and result.stdout == 'exit 0 | stdout: $(touch escaped)\n'
+    assert not list(tmp_path.iterdir())
+    previous = await execute({'command': 'fail'}, tmp_path)
+    result = await execute({'command': 'echo_result'}, tmp_path, previous=previous)
+    assert result.ok and result.stdout == f'exit {previous.exit_code} | stderr: {previous.stderr}'

@@ -22,6 +22,7 @@ _COMMANDS = {
     'pwd': ('pwd', ('-P',)),
     'whoami': ('whoami', ()),
     'echo': ('printf', (r'%s\n',)),
+    'echo_result': ('printf', (r'%s\n',)),
     'ls': ('ls', ('-1', '--', '.')),
     'fail': ('ls', ('-d', '--', f'./{_MISSING_ENTRY}')),
     'timeout': ('sleep', ('10',)),
@@ -31,7 +32,7 @@ _COMMANDS = {
 class DiagnosticCommand(Arguments):
     model_config = ConfigDict(revalidate_instances='always')
 
-    command: Literal['pwd', 'whoami', 'echo', 'ls', 'fail', 'timeout']
+    command: Literal['pwd', 'whoami', 'echo', 'ls', 'fail', 'timeout', 'echo_result']
     text: str | None = Field(
         default=None, max_length=256, pattern=r'^[^\r\n]*$',
         description='Optional printable single-line text for echo only.',
@@ -87,6 +88,7 @@ async def execute(
     command: DiagnosticCommand | dict,
     fixture_dir: str | os.PathLike[str],
     *,
+    previous: ToolResult | None = None,
     on_output=None,
     on_command=None,
 ) -> ToolResult:
@@ -101,6 +103,16 @@ async def execute(
     binary, args = _COMMANDS[request.command]
     if request.command == 'echo':
         args = (*args, request.text or '')
+    elif request.command == 'echo_result':
+        if previous is None or previous.exit_code is None or previous.truncated:
+            raise ValueError('Echoing a result requires a complete preceding process receipt.')
+        # The measured streams are printf data and never shell syntax, options or paths.
+        fields = [f'exit {previous.exit_code}']
+        for stream in ('stdout', 'stderr'):
+            value = getattr(previous, stream)
+            if value:
+                fields.append(f'{stream}: ' + value.rstrip('\n'))
+        args = (*args, ' | '.join(fields))
     elif request.command == 'fail' and os.path.lexists(cwd / _MISSING_ENTRY):
         raise ValueError('Diagnostic fixture contains the reserved missing entry')
 

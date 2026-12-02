@@ -13,6 +13,7 @@ interface Result {
   stdout: string;
   stderr: string;
   exit_code: number | null;
+  source_evidence_id?: string;
   elapsed_ms: number;
   summary: string;
   truncated: boolean;
@@ -71,7 +72,7 @@ export function CommandDiagnostics({ sid, events, close }: { sid: string; events
   const activeIndex = journal.findLast(event => event.type === 'diagnostic_started')?.index;
   return <section class="workspace-objective command-diagnostics" aria-label="Command diagnostics">
     <header class="row"><h2>Command diagnostics</h2><button onClick={close}>Close diagnostics</button></header>
-    <p>Request pwd, whoami, echo, or ls in a disposable local fixture. Missing-file and timeout tests are available.</p>
+    <p>Request pwd, whoami, echo, or ls in a disposable local fixture. Use fail for a missing-file test, timeout for a timeout test, and echo_result to print the preceding command’s measured exit code and output.</p>
     <form onSubmit={event => { event.preventDefault(); void send('/plan', { instruction }); }}>
       <label class="field">Diagnostic request<textarea value={instruction} maxLength={4000}
         onInput={event => setInstruction(event.currentTarget.value)} /></label>
@@ -98,6 +99,7 @@ export function CommandDiagnostics({ sid, events, close }: { sid: string; events
             <span> · {status.replaceAll('_', ' ')}</span>
             {(result || stdout || stderr) && <div aria-live="polite">
               {result && <p>Exit code {result.exit_code ?? 'unavailable'} · {result.elapsed_ms} ms · Evidence {result.id.slice(0, 12)}</p>}
+              {result?.source_evidence_id && <p>Input evidence {result.source_evidence_id.slice(0, 12)}</p>}
               {result?.truncated && <p>Output limit reached.</p>}
               <small>stdout</small><pre aria-label="stdout">{stdout || '∅'}</pre>
               <small>stderr</small><pre aria-label="stderr">{stderr || '∅'}</pre>
