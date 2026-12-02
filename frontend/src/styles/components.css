@@ -21,13 +21,17 @@
 .empty .mark {font:18px var(--mono); color:var(--bt-cursor); padding-bottom:16px;}
 .empty h1 {font:13px var(--mono); color:var(--bt-accent); letter-spacing:1px;}
 .empty p {max-width:440px; color:var(--text-secondary);}
-.composer {border:1px solid var(--border); border-radius:4px; background:var(--surface-0); padding:10px;}
-.composer:focus-within {border-color:var(--border-active); box-shadow:0 0 8px var(--shadow-accent);}
-.composer textarea {resize:none; width:100%; min-height:74px; max-height:200px; border:0; background:transparent; padding:5px; outline:none;}
-.composer .actions,.row {display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
-.composer .actions small {margin-right:auto; font:11px var(--mono);}
-.composer-footer {display:flex; justify-content:space-between; color:var(--text-disabled); font:10px var(--mono); padding-top:8px;}
-.attachments {display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;}
+.composer { border:1px solid var(--border); border-radius:6px; background:var(--surface-0); padding:3px; }
+.composer:focus-within { border-color:var(--border-active); box-shadow:0 0 8px var(--shadow-accent); }
+.composer-row { display:flex; align-items:flex-end; gap:2px; min-height:40px; }
+.composer textarea { display:block; flex:1; resize:none; min-width:0; height:40px; min-height:40px; max-height:min(180px,24dvh); line-height:22px; padding:9px 3px; border:0; background:transparent; outline:none; }
+.composer-row .icon-button { width:40px; height:40px; padding:0; display:grid; place-items:center; border:1px solid transparent; color:var(--text-secondary); background:transparent; }
+.tools-trigger span { font:24px/1 var(--mono); }
+.composer-row .primary,.composer-row .stop { align-self:flex-end; height:36px; margin:2px; padding:0 11px; font:600 12px var(--mono); }
+.tools-anchor { position:relative; }
+.row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.attachments { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 4px 8px; }
+.attachment-count { font:11px var(--mono); }
 .attachment {position:relative; padding:6px; border:1px solid var(--border); background:var(--surface-1); border-radius:3px; max-width:160px;}
 .attachment img {width:120px; height:75px; object-fit:contain;}
 .attachment small {display:block; font:10px var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
@@ -56,13 +60,13 @@ label.field {display:flex; flex-direction:column; gap:6px; margin:12px 0; color:
 .sr-only {position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 .topbar select {max-width:30vw; min-width:0; font:12px var(--mono);}
 .pair-screen {max-width:520px; padding:32px 16px; margin:8vh auto;}
-.session-actions {display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;}
-.session-actions button {font-size:11px; padding:4px 8px;}
+.session-actions { position:absolute; z-index:12; bottom:calc(100% + 9px); left:0; width:max-content; min-width:192px; max-width:calc(100vw - 28px); max-height:min(376px,48dvh,calc(var(--visible-height,100dvh) - 100px)); overflow-y:auto; padding:4px; background:var(--surface-1); border:1px solid var(--border); border-radius:5px; box-shadow:0 8px 24px #0007; }
+.session-actions button { display:block; width:100%; text-align:left; font-size:13px; padding:8px 12px; border-color:transparent; }
+.session-actions button:last-child { color:var(--bt-red); }
 .banner .dismiss {float:right; padding:0 6px;}
 .session-row small {overflow-wrap:anywhere; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; width:100%; font:10px var(--mono);}
 .markdown pre {white-space:pre; overflow:auto; overflow-wrap:normal;}
 .scope-strip button {padding:2px 8px; font:11px var(--mono);}
-@media(max-width:719px) { .composer-footer {flex-wrap:wrap;gap:4px;} .scope-strip {max-height:140px;overflow:auto;} .composer textarea {min-height:52px;} .session-actions {gap:4px;} }
 
 .tool-card.interrupted {border-left-color:var(--text-disabled);}
 .tool-card.interrupted header {color:var(--text-disabled);}

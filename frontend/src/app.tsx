@@ -10,6 +10,7 @@ import { DefensiveAssessment } from './components/DefensiveAssessment';
 import { Messages } from './components/Messages';
 import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dialogs';
 import { PanelDivider, PanelEdge, useWorkspacePanels } from './workspace-panels';
+import { useDisclosure, useComposerHeight, useKeyboardViewport } from './terminal-controls';
 
 type DraftImage={file:File,url:string};
 export function App() {
@@ -48,6 +49,14 @@ export function App() {
   const draft=useRef<Record<string,string>>({});
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
+  const metadata=useDisclosure();
+  const tools=useDisclosure();
+  const composer=useComposerHeight(text,authenticated);
+  const workbench=useKeyboardViewport(authenticated);
+  useEffect(()=>{
+    metadata.setOpen(false);
+    tools.setOpen(false);
+  }, [current?.id, authenticated]);
   const lastRun=[...events].reverse().find(e=>e.type==='run_started')?.run_id;
   const usedCalls=events.filter(e=>e.type==='tool_finished'&&e.run_id===lastRun).length;
   const awaitingApproval=busy && events.findLast(e=>e.run_id===lastRun &&
@@ -237,14 +246,32 @@ export function App() {
     }
     catch(e){setError(String(e));}finally{setSending(false);}
   }
+  const scope=current?.scope;
+  const expired=typeof scope?.expires_at==='number' && Date.now()>=scope.expires_at*1000;
+  const lastScopeEvent=events.findLast(event=>['scope_required','scope_saved','run_started'].includes(event.type));
+  const requiresScope=lastScopeEvent?.type==='scope_required' || (current?.status==='needs_access' &&
+    !scope && events.some(event=>event.run_id===lastRun && /authoriz|scope/i.test(event.message || '')));
+  function openScope() {
+    metadata.setOpen(false);
+    setDialog('scope');
+  }
+  const secondaryActions = [
+    {label:'Workspace objective', action:()=>setWorkspaceOpen(!workspaceOpen)},
+    {label:'Command diagnostics', action:()=>setDiagnosticsOpen(!diagnosticsOpen)},
+    {label:'HTTP evidence review', action:()=>setHttpReviewOpen(!httpReviewOpen)},
+    {label:'Report browser', action:()=>setReportBrowserOpen(!reportBrowserOpen)},
+    {label:'Defensive assessment', action:()=>setAssessmentOpen(!assessmentOpen)},
+    {label:'Retry last message', action:retry, disabled:busy},
+    {label:'Export', action:exportSession},
+    {label:'Delete session', action:()=>{if(window.confirm('Delete this session and its saved evidence?')) void removeSession();}, disabled:busy},
+  ];
   if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Restart <code>blackbox</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>{setError('');setPairCode('');setAuthenticated(true);}).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
-  return <main class={`workbench ${prefs?.visual_effects?'effects':''}`}>
+  return <main ref={workbench} class={`workbench ${prefs?.visual_effects?'effects':''}`}>
     <header class="topbar">
       <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={()=>panels.toggle('sessions')}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
       <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
-      <span class="mono mode-label">{prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
         onClick={()=>panels.toggle('activity')}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
@@ -253,7 +280,29 @@ export function App() {
     <div class="panes" ref={panels.panes}>
       <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
       <PanelDivider side="sessions" workspace={panels} />
-      <section class="chat" aria-label="Chat"><div class="pane-title">[ TERMINAL / CHAT ] <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span></div><div class="scope-strip"><div class="row"><span>TARGET {current?.scope?.allowed_targets.join(', ') || 'NONE — authorization required for network tools'}</span><button disabled={!current||busy} onClick={()=>setDialog('scope')}>Scope</button></div><span>{current?.scope?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</span>{current&&<div>{modelStatus}</div>}</div>
+      <section class="chat" aria-label="Chat">
+        <div class="terminal-heading" ref={metadata.root}>
+          <div class="pane-title">
+            <button class="metadata-trigger" type="button" ref={metadata.trigger} aria-label="Terminal / Chat"
+              aria-expanded={metadata.open} aria-controls="terminal-metadata" onClick={()=>metadata.setOpen(!metadata.open)}>
+              TERMINAL / CHAT <span aria-hidden="true">{metadata.open?'▴':'▾'}</span>
+            </button>
+            {awaitingApproval && !panels.expanded('activity')
+              ? <button class="review-approval" type="button" onClick={()=>panels.toggle('activity')}>Awaiting approval</button>
+              : state!=='Ready' || sending ? <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span> : null}
+          </div>
+          {metadata.open && <div class="scope-strip" id="terminal-metadata" role="region" aria-label="Terminal metadata">
+            <div class="row"><span>TARGET {scope?.allowed_targets?.join(', ') || 'NONE — authorization required for network tools'}</span>
+              <button disabled={!current||busy} onClick={openScope}>Scope</button></div>
+            <div>{expired?'AUTHORIZATION EXPIRED':scope?.authorization_attested?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</div>
+            {current&&<div>{modelStatus}</div>}
+            {dependencyMessages.length>0&&<details><summary>Dependency capabilities ({dependencyMessages.length} unavailable)</summary>{dependencyMessages.map(message=><p>{message}</p>)}</details>}
+          </div>}
+        </div>
+        {(expired || requiresScope) && <div class="scope-warning" role="status">
+          {expired?'Target authorization expired.':lastScopeEvent?.reason || 'This action requires an authorized target.'}
+          <button type="button" disabled={busy} onClick={openScope}>Review scope</button>
+        </div>}
         {current && workspaceOpen && <WorkspaceObjective key={current.id} sid={current.id}
           events={events.filter(event => event.type === 'workspace_objective_updated')}
           close={() => setWorkspaceOpen(false)} />}
@@ -284,12 +333,24 @@ export function App() {
           {streamError&&<div class="banner error" role="alert">{streamError}</div>}
           {busy&&<div class="generating" role="status"><span class="stream-cursor">▍</span>{state}</div>}
         </div>
-        <div class="composer-area">{dependencyMessages.length>0&&<details><summary>Dependency capabilities ({dependencyMessages.length} unavailable)</summary>{dependencyMessages.map(message=><p>{message}</p>)}</details>}{error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+        <div class="composer-area">{error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
           <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer?.files || []));}}>
-            <div class="attachments">{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}</div>
-            <label class="sr-only" for="composer">Message</label><textarea id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&!busy){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
-            <div class="actions"><input ref={fileInput} class="sr-only" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/><button type="button" disabled={busy} onClick={()=>fileInput.current?.click()}>+ Image</button><small>{images.length}/4 · {busy?'RUNNING':'READY'}</small>{busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}</div>
-          </form><div class="composer-footer"><span>Enter run · Shift+Enter newline · Ctrl+V image</span><span>Untrusted content stays data.</span></div><div class="session-actions"><button disabled={!current} onClick={()=>setWorkspaceOpen(!workspaceOpen)}>Workspace objective</button><button disabled={!current} onClick={()=>setDiagnosticsOpen(!diagnosticsOpen)}>Command diagnostics</button><button disabled={!current} onClick={()=>setHttpReviewOpen(!httpReviewOpen)}>HTTP evidence review</button><button disabled={!current} onClick={()=>setReportBrowserOpen(!reportBrowserOpen)}>Report browser</button><button disabled={!current} onClick={()=>setAssessmentOpen(!assessmentOpen)}>Defensive assessment</button><button disabled={busy||!current} onClick={retry}>Retry last message</button><button disabled={!current} onClick={exportSession}>Export</button><button disabled={sending||!current} onClick={removeSession}>Delete session</button></div>
+            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+            <div class="composer-row">
+              <div class="tools-anchor" ref={tools.root}>
+                <button class="icon-button tools-trigger" type="button" ref={tools.trigger} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
+                {tools.open && <div class="session-actions" id="session-tools" role="group" aria-label="Session tools">
+                  {secondaryActions.map(item=><button key={item.label} type="button" disabled={!current || item.disabled} onClick={()=>{tools.setOpen(false); tools.trigger.current?.focus(); item.action();}}>{item.label}</button>)}
+                </div>}
+              </div>
+            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&!busy){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
+              <input ref={fileInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/>
+              <button class="icon-button attach" type="button" disabled={busy} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
+                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
+              </button>
+              {busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}
+            </div>
+          </form>
         </div>
       </section>
       <PanelDivider side="activity" workspace={panels} />
