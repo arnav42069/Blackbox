@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, events as streamEvents, pair, paired, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, events as streamEvents, pair, paired, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { Activity } from './components/Activity';
 import { WorkspaceObjective } from './components/WorkspaceObjective';
@@ -19,6 +19,9 @@ export function App() {
   const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
   const [streamError,setStreamError]=useState('');
+  const [streamGeneration,reconnect]=useState(0);
+  const [startupError,setStartupError]=useState('');
+  const [startupGeneration,retryStartup]=useState(0);
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
   const [sessions,setSessions]=useState<any[]>([]);
@@ -97,7 +100,7 @@ export function App() {
     let message=p.ollama.message;
     if(p.ollama.connected){
       try {installed=await api('/models');}
-      catch(e){message=String(e);}
+      catch(e){if(e instanceof ApiConnectionError) throw e; message=String(e);}
     }
     setConnected(installed!==undefined);
     setConnection(message);
@@ -117,11 +120,13 @@ export function App() {
     if (!authenticated || !needsCatalogRefresh) return;
     let disposed = false;
     let timeout: ReturnType<typeof setTimeout>;
+    let attempts = 0;
     async function retryCatalog() {
       if (document.visibilityState === 'visible') {
+        attempts++;
         await refreshModels().catch(() => {});
       }
-      if (!disposed) timeout = setTimeout(retryCatalog, 5000);
+      if (!disposed && attempts < 3) timeout = setTimeout(retryCatalog, 5000);
     }
     timeout = setTimeout(retryCatalog, 5000);
     return () => {
@@ -135,27 +140,57 @@ export function App() {
     const snapshot=await api(`/sessions/${sid}`);
     if(currentID.current===sid)setCurrent(reconciled(snapshot));
   }
-  async function select(sid:string){
+  async function select(sid:string, propagate=false){
     const request=++selectionRequest.current;
     try {const value=await api(`/sessions/${sid}`);if(request!==selectionRequest.current)return;currentID.current=sid;follow.current=true;setCurrent(reconciled(value));setEvents(value.events);setText(draft.current[sid] || '');setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});panels.closeDrawer('sessions');}
-    catch(e){setError(String(e));}
+    catch(e){if(propagate)throw e;setError(String(e));}
   }
-  async function create(){try {const s=await api('/sessions',{method:'POST',body:JSON.stringify({})});await refreshSessions();await select(s.id);}catch(e){setError(String(e));}}
+  async function create(propagate=false){try {const s=await api('/sessions',{method:'POST',body:JSON.stringify({})});await refreshSessions();await select(s.id,propagate);}catch(e){if(propagate)throw e;setError(String(e));}}
   useEffect(()=>{
     if(!authenticated)return;
-    (async()=>{try {setPrefs(await api('/config'));await refreshModels();const list=await api('/sessions');setSessions(list);if(list.length)await select(list[0].id);else await create();}catch(e){setError(String(e));}})();
+    let disposed=false;
+    setStartupError('');
+    (async()=>{
+      try {
+        const config=await api('/config');
+        if(disposed)return;
+        setPrefs(config);
+        await refreshModels();
+        const list=await api('/sessions');
+        if(disposed)return;
+        setSessions(list);
+        if(list.length) await select(list[0].id, true);
+        else await create(true);
+      }catch(e){if(!disposed)setStartupError(String(e));}
+    })();
+    return ()=>{disposed=true;};
+  },[authenticated,startupGeneration]);
+  useEffect(()=>{
+    if(!authenticated)return;
+    // iOS may suspend fetch without a disconnect notification. On foreground,
+    // replace the reader and reconcile from the server without posting work.
+    const restore=()=>{if(currentID.current && document.visibilityState==='visible')reconnect(n=>n+1);};
+    window.addEventListener('online',restore);
+    document.addEventListener('visibilitychange',restore);
+    return ()=>{
+      window.removeEventListener('online',restore);
+      document.removeEventListener('visibilitychange',restore);
+    };
   },[authenticated]);
   useEffect(()=>{
     if(!authenticated || !current?.id)return;
     const sid=current.id;
     const controller=new AbortController();
     const after=Math.max(0,...events.map(e=>e.event_id));
+    setStreamError('');
+    const restoreSnapshot=async (signal:AbortSignal)=>{
+      const snapshot=await api(`/sessions/${sid}`,{signal});
+      if(currentID.current!==sid || signal.aborted)return;
+      setCurrent(reconciled(snapshot));
+      setEvents(old=>mergeJournal(old,snapshot.events));
+    };
     streamEvents(sid,after,e=>{
       if(currentID.current!==sid)return;
-      if(e.type==='resync_required'){
-        api(`/sessions/${sid}`).then(s=>{if(currentID.current===sid){setCurrent(reconciled(s));setEvents(old=>mergeJournal(old,s.events));}}).catch(err=>setError(String(err)));
-        return;
-      }
       setEvents(old=>old.some(item=>item.event_id===e.event_id)?old:[...old,e].slice(-2000));
       if(e.type==='approval_required')panels.revealApproval();
       if(e.type==='run_started'){transition.current={sid,event_id:e.event_id,status:'running'};setCurrent((old:any)=>old?.id===sid?{...old,status:'running'}:old);}
@@ -165,9 +200,9 @@ export function App() {
         api(`/sessions/${sid}`).then(s=>{if(currentID.current===sid)setCurrent(reconciled(s));}).catch(err=>setError(String(err)));
         refreshSessions().catch(err=>setError(String(err)));
       }
-    },controller.signal,setStreamError);
+    },controller.signal,setStreamError,restoreSnapshot,streamGeneration>0);
     return ()=>controller.abort();
-  },[authenticated,current?.id]);
+  },[authenticated,current?.id,streamGeneration]);
   useEffect(()=>{if(follow.current)transcript.current?.scrollTo({top:transcript.current.scrollHeight});},[current?.messages,events.at(-1)?.event_id]);
 
   const assessmentDraft = useRef<Record<string, string>>({});
@@ -278,7 +313,7 @@ export function App() {
       <button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button>
     </header>
     <div class="panes" ref={panels.panes}>
-      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending} onClick={create}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
+      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending} onClick={()=>create()}>+ New session</button>{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></aside>
       <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat">
         <div class="terminal-heading" ref={metadata.root}>
@@ -324,13 +359,14 @@ export function App() {
           }}
           close={() => setAssessmentOpen(false)} />}
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
-          {(!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Retry connection</button></div>}
+          {!startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Retry connection</button></div>}
           {current?.model_availability?.status!=='available'&&current?.model_availability?.message&&<div class="banner error" role="alert">{current.model_availability.message}{current.model_availability.alternatives?.length>0&&<p>Installed alternatives: {current.model_availability.alternatives.join(', ')}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Refresh models</button>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}
           {protocolWarning&&<div class="banner error" role="alert">{protocolWarning}</div>}
-          {streamError&&<div class="banner error" role="alert">{streamError}</div>}
+          {startupError&&<div class="banner error" role="alert">{startupError} <button onClick={()=>retryStartup(n=>n+1)}>Reconnect workspace</button></div>}
+          {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
           {busy&&<div class="generating" role="status"><span class="stream-cursor">▍</span>{state}</div>}
         </div>
         <div class="composer-area">{error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}

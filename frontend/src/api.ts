@@ -16,22 +16,51 @@ export async function pair(value: string) {
   token = result.token;
   sessionStorage.setItem(tokenKey, token);
 }
+// A browser network error carries no HTTP status. In particular, Safari's
+// "Load failed" cannot distinguish a sleeping SSH tunnel from an unavailable host.
+const forwardingHelp = 'Check the Termius SSH connection and local port forward, then reconnect.';
+function routeLabel(path: string) {
+  return '/api' + path.split('?')[0].replace(/(\/sessions\/)[^/]+/, '$1:session').replace(/(\/attachments\/)[^/]+/, '$1:file');
+}
+export class ApiConnectionError extends Error {
+  constructor(path: string, method: string, responseStarted = false) {
+    const action = responseStarted ? 'lost the response from' : 'could not reach';
+    const delivery = !['GET','HEAD'].includes(method)
+      ? ' Delivery is uncertain. Check the saved session before repeating the action.' : '';
+    super(`BlackBox ${action} ${method} ${routeLabel(path)}. ${forwardingHelp}${delivery}`);
+  }
+  toString() { return this.message; }
+}
 export async function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set('X-BlackBox-Origin', origin);
   const requestToken = token;
   if (requestToken && path !== '/pair') headers.set('Authorization', `Bearer ${requestToken}`);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
-  const res = await fetch(`/api${path}`, {...init,headers});
+  const method = (init.method || 'GET').toUpperCase();
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {...init,headers});
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new ApiConnectionError(path, method);
+  }
   if (res.status === 401 && path !== '/pair' && requestToken) {
     expirePairing(requestToken);
     throw new Error(pairingExpiredMessage);
   }
-  const body = await res.json();
+  let body;
+  try {
+    body = await res.json();
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    if (error instanceof SyntaxError) throw new Error(`Unexpected response from ${method} ${routeLabel(path)} (HTTP ${res.status}). Check the forwarded port.`);
+    throw new ApiConnectionError(path, method, true);
+  }
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
 }
-export async function events(sid: string, after: number, onEvent: (event:any)=>void, signal: AbortSignal, onConnection?: (message:string)=>void) {
+export async function events(sid: string, after: number, onEvent: (event:any)=>void, signal: AbortSignal, onConnection: (message:string)=>void, onRecovered: (signal: AbortSignal)=>Promise<void>, refreshOnOpen = false) {
   let cursor = after;
   let frame=0;
   let queued:any[]=[];
@@ -47,33 +76,69 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
       if(!frame)frame=requestAnimationFrame(flush);
     }else{flush();onEvent(event);}
   };
+  const retryDelays = [750, 1500, 3000];
+  const idleTimeout = 15000; // Backend sends a heartbeat every 250ms.
+  let failures = 0;
+  let needsSnapshot = refreshOnOpen;
   while (!signal.aborted) {
+    const attempt = new AbortController();
+    const abort = () => attempt.abort();
+    signal.addEventListener('abort', abort, {once:true});
+    window.addEventListener('offline', abort, {once:true});
+    let lastData = Date.now();
+    let opened = 0;
+    let timedOut = false;
+    const watchdog = window.setInterval(() => {
+      if (Date.now() - lastData >= idleTimeout) { timedOut = true; abort(); }
+    }, 3000);
     let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
-    let retryMessage = 'Live updates disconnected. Reconnecting…';
+    let cause = 'The stream closed.';
+    let retryable = true;
     try {
       const requestToken = token;
-      const res = await fetch(`/api/sessions/${sid}/events?after=${cursor}`, {headers:{Authorization:`Bearer ${requestToken}`,'X-BlackBox-Origin':origin},signal});
+      const res = await fetch(`/api/sessions/${sid}/events?after=${cursor}`, {headers:{Authorization:`Bearer ${requestToken}`,'X-BlackBox-Origin':origin},signal:attempt.signal});
       if (res.status === 401) {
         expirePairing(requestToken);
         return;
       }
-      if (!res.ok) throw new Error(`Event stream HTTP ${res.status}`);
-      onConnection?.('');
+      if (!res.ok) {
+        retryable = res.status >= 500 || [408,429].includes(res.status);
+        throw new Error(`The event endpoint returned HTTP ${res.status}.`);
+      }
+      if (!res.body || !res.headers.get('content-type')?.includes('text/event-stream')) {
+        retryable = false;
+        throw new Error('The forwarded address did not return a BlackBox event stream.');
+      }
+      if (needsSnapshot) await onRecovered(attempt.signal);
+      opened = lastData = Date.now();
+      onConnection('');
       reader = res.body!.getReader(); const decoder = new TextDecoder(); let pending='';
       while (!signal.aborted) {
         const {done,value} = await reader.read(); if(done)break;
+        lastData = Date.now();
         pending += decoder.decode(value,{stream:true});
         pending=pending.replace(/\r\n/g,'\n');
         let end;
         while ((end=pending.indexOf('\n\n'))>=0) {
           const frame = pending.slice(0,end); pending=pending.slice(end+2);
           const data=frame.split('\n').find(l=>l.startsWith('data: '));
-          if(data){ const e=JSON.parse(data.slice(6)); if(e.event_id>cursor){cursor=e.event_id;deliver(e);} }
+          if (!data) continue;
+          const event=JSON.parse(data.slice(6));
+          if (event.event_id<=cursor) continue;
+          if (event.type==='resync_required') await onRecovered(attempt.signal);
+          else deliver(event);
+          cursor=event.event_id;
         }
       }
     } catch (error) {
-      retryMessage += ` ${String(error)}`;
+      cause = timedOut ? 'No heartbeat arrived within 15 seconds.'
+        : error instanceof TypeError || attempt.signal.aborted || error instanceof ApiConnectionError
+          ? 'The browser lost contact with BlackBox.' : error instanceof Error ? error.message : 'The stream was interrupted.';
     } finally {
+      clearInterval(watchdog);
+      signal.removeEventListener('abort', abort);
+      window.removeEventListener('offline', abort);
+      attempt.abort();
       flush();
       if (reader) {
         await reader.cancel().catch(() => {});
@@ -81,8 +146,21 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
       }
     }
     if (signal.aborted) return;
-    onConnection?.(retryMessage);
-    await new Promise(resolve=>setTimeout(resolve,1000));
+    needsSnapshot = true;
+    // Repeated immediate EOFs must also exhaust the budget. A stable stream
+    // starts a fresh budget for an unrelated later outage.
+    if (opened && lastData - opened >= idleTimeout) failures = 0;
+    if (!retryable || failures === retryDelays.length) {
+      onConnection(`Live updates disconnected. ${cause} Automatic retries stopped. ${forwardingHelp}`);
+      return;
+    }
+    onConnection(`Live updates disconnected. ${cause} Reconnecting (${failures + 1}/${retryDelays.length})…`);
+    const delay = retryDelays[failures++];
+    await new Promise<void>(resolve => {
+      function done() { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); }
+      const timer = window.setTimeout(done, delay);
+      signal.addEventListener('abort', done, {once:true});
+    });
   }
 }
 export async function attachment(sid:string, id:string) {
