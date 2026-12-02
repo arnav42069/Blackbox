@@ -374,7 +374,7 @@ export function App() {
             {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
               <div class="tools-anchor" ref={tools.root}>
-                <button class="icon-button tools-trigger" type="button" ref={tools.trigger} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
+                <button class="icon-button tools-trigger" type="button" ref={tools.trigger} disabled={!current} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
                 {tools.open && <div class="session-actions" id="session-tools" role="group" aria-label="Session tools">
                   {secondaryActions.map(item=><button key={item.label} type="button" disabled={!current || item.disabled} onClick={()=>{tools.setOpen(false); tools.trigger.current?.focus(); item.action();}}>{item.label}</button>)}
                 </div>}

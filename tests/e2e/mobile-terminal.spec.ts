@@ -97,3 +97,18 @@ test('declining deletion preserves the active session', async ({page}) => {
   expect(deletes).toBe(0);
   expect(await page.locator('.session-row.active').innerText()).toBe(selected);
 });
+
+test('session controls become available after initial selection', async ({page}) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', async route => { await pending; await route.continue(); });
+  await page.reload();
+  const tools = page.getByRole('button',{name:'Session tools',exact:true});
+  try {
+    await expect(tools).toBeDisabled();
+  } finally {
+    release();
+  }
+  await tools.click();
+  await expect(page.getByRole('button',{name:'Command diagnostics',exact:true})).toBeEnabled();
+});
