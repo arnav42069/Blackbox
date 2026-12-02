@@ -52,6 +52,7 @@ test('restored session recovers model availability without a reload',async({page
   const model=page.getByLabel('Model',{exact:true});
   const status=page.locator('.scope-strip');
   await expect(model).toHaveValue('fixture:4b');
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await expect(status).toContainText('Model availability unknown');
   await expect(page.getByText('Could not verify the saved model while Ollama is offline.')).toBeVisible();
 
@@ -59,6 +60,7 @@ test('restored session recovers model availability without a reload',async({page
   await composer.fill('Draft survives reconnect');
   offline=false;
   await page.getByRole('button',{name:'Retry connection'}).click();
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await expect(status).toContainText('Vision verified');
   await expect(page.getByText('Could not verify the saved model while Ollama is offline.')).toBeHidden();
   await expect(model).toHaveValue('fixture:4b');
@@ -72,6 +74,7 @@ test('a saved model becomes selectable when it appears in the Ollama catalog', a
     await route.fulfill(installed ? { response } : { json: [] });
   });
   await page.reload();
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await expect(page.getByText('Model not installed', { exact: false })).toBeVisible();
   const model = page.getByLabel('Model', { exact: true });
   await expect(model).toHaveValue('fixture:4b');

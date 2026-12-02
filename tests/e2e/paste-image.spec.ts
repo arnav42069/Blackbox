@@ -59,6 +59,7 @@ test('capability probe reports verified vision and structured tool failure',asyn
   await expect(dialog.getByRole('status')).toContainText('Vision verified');
   await expect(dialog.getByRole('status')).toContainText('No valid structured echo_test tool call');
   await dialog.getByRole('button',{name:'Cancel'}).click();
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await expect(page.locator('.scope-strip')).toContainText('Vision verified');
   await page.locator('input[type=file]').setInputFiles({name:'scan.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=','base64')});
   await page.getByLabel('Message',{exact:true}).fill('Read this screenshot');

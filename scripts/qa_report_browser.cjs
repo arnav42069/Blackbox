@@ -55,6 +55,7 @@ async function verify() {
     await expect(settings).toBeHidden();
     await button('+ New session').click();
     await expect(page.getByLabel('Model',{exact:true})).toHaveValue('qwen3.5:4b');
+    await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
     await button('Scope').click();
     const scope = page.getByRole('dialog',{name:'Authorize session scope'});
     await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
@@ -67,6 +68,7 @@ async function verify() {
     const panel = page.getByRole('region',{name:'Report browser'});
     const action = (name) => panel.getByRole('button',{name,exact:true});
     const proposals = panel.getByRole('region',{name:'Proposed browser action'});
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await button('Report browser').click();
     await panel.getByLabel('Review objective').fill('Click the Show detection report button and read the status for Alert 17.');
     await panel.getByLabel('Expected text in the rendered report').fill('Review complete');
@@ -122,6 +124,7 @@ async function verify() {
     assert.deepEqual(outside.traffic,[]);
     assert.deepEqual(report.traffic,[{method:'GET',path:'/detections'}]);
     await page.reload();
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await button('Report browser').click();
     await expect(observed).toContainText('Review complete');
     console.log(JSON.stringify({model:proof.model,reviewId:proof.review.id,status:proof.review.status,history:proof.review.history,

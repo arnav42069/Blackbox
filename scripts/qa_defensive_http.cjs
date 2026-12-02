@@ -37,6 +37,7 @@ function fixture() {
     await expect(settings).toBeHidden();
 
     async function scopeFor(endpoint) {
+      await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
       await page.getByRole('button',{name:'Scope',exact:true}).click();
       const scope = page.getByRole('dialog',{name:'Authorize session scope'});
       await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
@@ -67,6 +68,7 @@ function fixture() {
     await expect(terminal).toContainText('Completed');
 
     const toggle = page.getByRole('button',{name:'HTTP evidence review',exact:true});
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await toggle.click();
     const review = page.getByRole('region',{name:'HTTP evidence review'});
     await expect(review.getByLabel('Approved HEAD observation')).toBeVisible();
@@ -97,6 +99,7 @@ function fixture() {
     await expect(review.getByText(/Historical report/)).toBeVisible();
     await expect(review.getByRole('button',{name:'Generate defensive report'})).toHaveCount(0);
     await page.reload();
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await toggle.click();
     await expect(review.getByText(/Historical report/)).toBeVisible();
     if (JSON.stringify(primary.traffic)!==JSON.stringify([{method:'HEAD', path:'/status'}]) || unapproved.traffic.length || errors.length)

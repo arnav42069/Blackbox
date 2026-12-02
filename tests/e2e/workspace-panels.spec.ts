@@ -179,9 +179,10 @@ test('keyboard resize and narrow drawers preserve desktop widths', async ({ page
   await expect(rightGrip).toBeHidden();
   await expect(left).toBeHidden();
   await expect(right).toBeHidden();
-  await page.getByRole('button', { name: 'Sessions', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Sessions', exact: true }).click();
   await expect(left).toBeInViewport();
-  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await left.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Live Activity', exact: true }).click();
   await expect(left).toBeHidden();
   await expect(right).toBeInViewport();
   await page.keyboard.press('Escape');
@@ -240,6 +241,7 @@ test('layout changes preserve the in-flight session and pending approval', async
   await drag(page, leftGrip, -25);
   await approval.click();
   await expect(page.locator('.chat .pane-title')).toContainText('Completed');
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await expect(page.getByText(/1\/20 tool calls\/run/)).toBeVisible();
   await expect(page.getByText('SUCCESS · host.diagnostics')).toBeVisible();
 });

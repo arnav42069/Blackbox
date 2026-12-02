@@ -35,6 +35,7 @@ async function verify(page, model) {
     const selected = page.getByLabel('Model',{exact:true});
     await selected.selectOption(model);
     await expect(selected).toHaveValue(model);
+    await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
     await page.getByRole('button',{name:'Scope',exact:true}).click();
     const scope = page.getByRole('dialog',{name:'Authorize session scope'});
     await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
@@ -46,7 +47,10 @@ async function verify(page, model) {
 
     const toggle = page.getByRole('button',{name:'Defensive assessment',exact:true});
     const panel = page.getByRole('region',{name:'Defensive assessment'});
-    if (!(await panel.isVisible())) await toggle.click();
+    if (!(await panel.isVisible())) {
+      await page.getByRole('button', {name: 'Session tools', exact: true}).click();
+      await toggle.click();
+    }
     const objective = 'Review response header configuration on three known endpoints';
     await panel.getByLabel('Assessment objective').fill(objective);
     const urls = panel.getByLabel('Known endpoint URLs, one per line');
@@ -163,11 +167,13 @@ async function verify(page, model) {
     } else {
       await page.reload();
     }
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await toggle.click();
     await expect(panel.getByRole('region',{name:'Observed HTTP services'})).toContainText(new URL(first.url).origin);
     if (process.env.BLACKBOX_ASSESSMENT_RESTART) {
       await expect(panel.getByText(/historical scope/)).toBeVisible();
       await expect(panel.getByRole('button',{name:'Prepare HEAD observation'})).toHaveCount(0);
+      await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
       await page.getByRole('button',{name:'Scope',exact:true}).click();
       await scope.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
       await scope.getByLabel('Allowed TCP ports').fill(authorized.map(item=>new URL(item.url).port).join(','));
@@ -235,9 +241,11 @@ async function verify(page, model) {
       throw new Error('The transport evidence does not match the four manually approved requests.');
 
     await page.reload();
+    await page.getByRole('button', {name: 'Session tools', exact: true}).click();
     await toggle.click();
     await expect(panel.getByText('Final assessment report · '+objective)).toBeVisible();
     // Re-attestation closes the old authorization, but final evidence remains readable.
+    await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
     await page.getByRole('button',{name:'Scope',exact:true}).click();
     await scope.getByLabel('I am authorized').check();
     await scope.getByRole('button',{name:'Save authorization'}).click();

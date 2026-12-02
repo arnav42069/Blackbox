@@ -40,6 +40,7 @@ for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
 
 test('scope dialog supports keyboard focus and Escape on phone',async({page})=>{
   await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await page.getByRole('button',{name:'Scope',exact:true}).click();
   await expect(page.getByRole('dialog')).toBeInViewport();
   await expect(page.getByLabel('Exact IPs, CIDRs or hostnames')).toBeFocused();

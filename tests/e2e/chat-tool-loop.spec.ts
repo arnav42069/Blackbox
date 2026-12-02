@@ -12,6 +12,7 @@ test('chat executes host tool with evidence and persists history',async({page})=
 
 test('scope denial is visible and execution stops',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await page.getByRole('button',{name:'Scope',exact:true}).click();
   await page.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
   await page.getByLabel('I am authorized').check();
@@ -37,6 +38,7 @@ test('Retry starts a new bounded run',async({page})=>{
   await page.getByLabel('Message',{exact:true}).fill('Run host preflight');
   await page.getByRole('button',{name:'RUN',exact:true}).click();
   await expect(page.locator('.message.assistant')).toHaveCount(1);
+  await page.getByRole('button', {name: 'Session tools', exact: true}).click();
   await page.getByRole('button',{name:'Retry last message'}).click();
   await expect(page.locator('.message.assistant')).toHaveCount(2);
 });
@@ -61,6 +63,7 @@ test('old backend conversation protocol has an actionable restart warning',async
 
 test('room goal checkpoints and continues with linked tool evidence',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await page.getByRole('button',{name:'Scope',exact:true}).click();
   await page.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
   await page.getByLabel('I am authorized').check();
@@ -151,6 +154,7 @@ test('journal reconnect does not rerun a finished tool',async({page,context})=>{
 
 test('authorized lab inspection streams an evidence-grounded Markdown answer',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await page.getByRole('button',{name:'Scope',exact:true}).click();
   await page.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
   await page.getByLabel('I am authorized').check();
@@ -211,6 +215,7 @@ test('streaming respects a reader who scrolls upward and follows again at the bo
 
 test('Stop during assistant tokens preserves the partial response after reload',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
   await page.getByRole('button',{name:'Scope',exact:true}).click();
   await page.getByLabel('Exact IPs, CIDRs or hostnames').fill('127.0.0.1');
   await page.getByLabel('I am authorized').check();
@@ -291,6 +296,7 @@ test('a restart link completes pairing before restoring the saved session', asyn
   } finally {
     resumePair();
   }
+  await page.getByRole('button', {name: 'Session tools', exact: true}).click();
   await expect(page.getByRole('button', { name: 'Defensive assessment', exact: true })).toBeEnabled();
   await expect(page.locator('.session-row.active')).toHaveText(selected ?? '');
   expect(premature).toBe(0);
