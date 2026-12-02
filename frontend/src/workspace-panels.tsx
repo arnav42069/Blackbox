@@ -16,7 +16,8 @@ const defaults: Layout = {
   sessions: { width: 224, collapsed: false },
   activity: { width: 340, collapsed: false },
 };
-const collapseAt = 96;
+const defaultCollapseThreshold = 64;
+const collapseHysteresis = 16;
 const chatMinimum = 360;
 const dividerSize = 6;
 const storageKey = 'blackbox.workspace-layout.v1';
@@ -71,6 +72,11 @@ function paint(panes: HTMLElement, widths: Widths) {
     panes.style.setProperty(`--${side}-divider`, widths[side] ? `${dividerSize}px` : '0px');
     panes.dataset[side] = widths[side] ? 'expanded' : 'collapsed';
   }
+}
+
+function collapseThreshold(panes: HTMLElement | null) {
+  const value = panes && parseFloat(getComputedStyle(panes).getPropertyValue('--panel-collapse-threshold'));
+  return value && Number.isFinite(value) ? Math.max(32, Math.min(112, value)) : defaultCollapseThreshold;
 }
 
 export function useWorkspacePanels(authenticated: boolean) {
@@ -140,9 +146,9 @@ export function useWorkspacePanels(authenticated: boolean) {
     saveRemote(next);
   }
 
-  function resize(side: Side, width: number) {
+  function resize(side: Side, width: number, collapsed = width <= collapseThreshold(panes.current)) {
     const current = layoutRef.current[side];
-    update(side, width < collapseAt ? { ...current, collapsed: true } : {
+    update(side, collapsed ? { ...current, collapsed: true } : {
       width: Math.min(limits[side].max, Math.max(limits[side].min, Math.round(width))),
       collapsed: false,
     });
@@ -171,9 +177,21 @@ export function useWorkspacePanels(authenticated: boolean) {
 
 type Workspace = ReturnType<typeof useWorkspacePanels>;
 
+export function PanelEdge({ side, workspace }: { side: Side; workspace: Workspace }) {
+  if (workspace.expanded(side)) return null;
+  return <div class={`panel-edge panel-edge-${side}`}>
+    <button class="panel-edge-open" type="button"
+      aria-label={`Open ${limits[side].label}`} aria-controls={`workspace-${side}`}
+      onClick={() => workspace.toggle(side)}>
+      <span aria-hidden="true">{side === 'sessions' ? '›' : '‹'}</span>
+    </button>
+  </div>;
+}
+
 export function PanelDivider({ side, workspace }: { side: Side; workspace: Workspace }) {
   const drag = useRef<{ pointer: number; start: number; startWidth: number; widths: Widths;
-    maximum: number; frame: number; pendingWidth: number; moved: boolean }>();
+    maximum: number; frame: number; pendingWidth: number; moved: boolean;
+    threshold: number; collapsed: boolean }>();
   const width = workspace.widths[side];
   const other = workspace.widths[otherSide(side)];
   const direction = side === 'sessions' ? 1 : -1;
@@ -185,7 +203,8 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     if (!panes || event.button !== 0 || panes.dataset.resizing === 'true') return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { pointer: event.pointerId, start: event.clientX, startWidth: width,
-      widths: workspace.widths, maximum, frame: 0, pendingWidth: width, moved: false };
+      widths: workspace.widths, maximum, frame: 0, pendingWidth: width, moved: false,
+      threshold: collapseThreshold(panes), collapsed: width === 0 };
     panes.dataset.resizing = 'true';
   }
 
@@ -197,10 +216,13 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     if (!state.moved && Math.abs(delta) < 3) return;
     state.moved = true;
     state.pendingWidth = Math.min(state.maximum, state.startWidth + delta);
+    state.collapsed = state.collapsed
+      ? state.pendingWidth < state.threshold + collapseHysteresis
+      : state.pendingWidth <= state.threshold;
     if (state.frame) return;
     state.frame = requestAnimationFrame(() => {
       state.frame = 0;
-      const width = state.pendingWidth < collapseAt ? 0 : state.pendingWidth;
+      const width = state.collapsed ? 0 : state.pendingWidth;
       paint(panes, { ...state.widths, [side]: width });
     });
   }
@@ -212,7 +234,7 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     drag.current = undefined;
     cancelAnimationFrame(state.frame);
     delete panes.dataset.resizing;
-    if (commit && state.moved) workspace.resize(side, state.pendingWidth);
+    if (commit && state.moved) workspace.resize(side, state.pendingWidth, state.collapsed);
     paint(panes, workspace.fittedWidths());
   }
 

@@ -17,6 +17,100 @@ async function drag(page: Page, divider: Locator, delta: number) {
   await page.mouse.up();
 }
 
+test('edge chevrons and hysteresis with real pointer drags', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const left = page.getByLabel('Sessions', { exact: true });
+  const right = page.getByLabel('Live activity', { exact: true });
+  const chat = page.getByLabel('Chat', { exact: true });
+  const leftGrip = page.getByRole('separator', { name: 'Resize Sessions' });
+  const rightGrip = page.getByRole('separator', { name: 'Resize Live Activity' });
+  const openLeft = page.getByRole('button', { name: 'Open Sessions', exact: true });
+  const openRight = page.getByRole('button', { name: 'Open Live Activity', exact: true });
+  const transcript = page.locator('.transcript');
+  await transcript.evaluate(element => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '1800px';
+    element.append(spacer);
+    element.scrollTop = 220;
+  });
+  await page.getByLabel('Message', { exact: true }).fill('Draft stays in this session');
+  await page.screenshot({ path: info.outputPath('both-expanded.png') });
+  for (const grip of [leftGrip, rightGrip]) {
+    await grip.hover();
+    await expect(grip).toHaveCSS('cursor', 'col-resize');
+  }
+  const box = await bounds(leftGrip);
+  const x = box.x + box.width / 2, y = box.y + 100;
+  const start = (await bounds(left)).width;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - start + 120, y);
+  await expect.poll(async () => (await bounds(left)).width).toBe(120);
+  await page.mouse.move(x - start + 63, y);
+  await expect(left).toBeHidden();
+  await page.mouse.move(x - start + 75, y);
+  await expect(left).toBeHidden();
+  await page.mouse.move(x - start + 84, y);
+  await expect.poll(async () => (await bounds(left)).width).toBe(84);
+  await page.mouse.move(x - start + 60, y);
+  await page.mouse.up();
+  await page.mouse.move(500, 100);
+  await expect(openLeft).toHaveCSS('opacity', '0');
+  await expect(right).toBeVisible();
+  await page.screenshot({ path: info.outputPath('sessions-collapsed.png') });
+  await page.mouse.move(1, 350);
+  await expect(openLeft).toHaveCSS('opacity', '1');
+  await expect(openLeft).toHaveText('›');
+  await page.screenshot({ path: info.outputPath('sessions-hover.png') });
+  await page.mouse.move(500, 350);
+  await expect(openLeft).toHaveCSS('opacity', '0');
+  await openLeft.focus();
+  await expect(openLeft).toHaveCSS('opacity', '1');
+  await openLeft.press('Enter');
+  await expect.poll(async () => (await bounds(left)).width).toBe(start);
+  expect(await transcript.evaluate(element => element.scrollTop)).toBe(220);
+
+  // Override the threshold to exercise the configurable setting in CSS.
+  await page.locator('.panes').evaluate(el => el.style.setProperty('--panel-collapse-threshold', '80px'));
+  const rightWidth = (await bounds(right)).width;
+  await drag(page, rightGrip, rightWidth - 75);
+  await expect(right).toBeHidden();
+  await page.mouse.move(500, 350);
+  await page.screenshot({ path: info.outputPath('activity-collapsed.png') });
+  await page.mouse.move(1439, 350);
+  await expect(openRight).toHaveCSS('opacity', '1');
+  await expect(openRight).toHaveText('‹');
+  await page.screenshot({ path: info.outputPath('activity-hover.png') });
+  await openRight.click();
+  await expect.poll(async () => (await bounds(right)).width).toBe(rightWidth);
+  await drag(page, rightGrip, rightWidth - 30);
+  await drag(page, leftGrip, 30 - start);
+  await expect(left).toBeHidden();
+  await expect(right).toBeHidden();
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Draft stays in this session');
+  expect((await bounds(chat)).width).toBe(1440);
+  await page.screenshot({ path: info.outputPath('both-collapsed.png') });
+  await page.reload();
+  await expect(page.getByRole('button', { name:'Sessions', exact:true })).toHaveAttribute('aria-expanded','false');
+  await expect(page.getByRole('button', { name:'Activity', exact:true })).toHaveAttribute('aria-expanded','false');
+});
+
+test.describe('touch edge controls', () => {
+  test.use({ hasTouch: true });
+  test('opens both responsive drawers without hover', async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 790 });
+    const left = page.getByLabel('Sessions', { exact: true });
+    const right = page.getByLabel('Live activity', { exact: true });
+    await page.screenshot({ path: info.outputPath('touch-edges.png') });
+    await page.getByRole('button', { name: 'Open Sessions', exact: true }).tap();
+    await expect(left).toBeInViewport();
+    await left.getByRole('button', { name: 'Close', exact: true }).tap();
+    await page.getByRole('button', { name: 'Open Live Activity', exact: true }).tap();
+    await expect(right).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+});
+
 test('independent resize, drag collapse, reopen and terminal-only workspace', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const left = page.getByLabel('Sessions', { exact: true });
@@ -41,7 +135,7 @@ test('independent resize, drag collapse, reopen and terminal-only workspace', as
   await expect(left).toBeHidden();
   await leftButton.click();
   await expect.poll(async () => (await bounds(left)).width).toBe(leftStart + 56);
-  await drag(page, rightGrip, 329);
+  await drag(page, rightGrip, 350);
   await expect(right).toBeHidden();
   await rightGrip.dblclick();
   await expect.poll(async () => (await bounds(right)).width).toBe(rightStart + 64);
@@ -140,7 +234,7 @@ test('layout changes preserve the in-flight session and pending approval', async
   await page.getByRole('button', { name: 'RUN', exact: true }).click();
   await expect(page.locator('.chat .pane-title')).toContainText('Awaiting approval');
   await expect(page.getByLabel('Live activity', { exact: true })).toBeHidden();
-  await page.locator('button[aria-controls="workspace-activity"]').click();
+  await page.locator('.topbar button[aria-controls="workspace-activity"]').click();
   const approval = page.getByRole('button', { name: 'Approve once' });
   await expect(approval).toBeVisible();
   await drag(page, leftGrip, -25);
