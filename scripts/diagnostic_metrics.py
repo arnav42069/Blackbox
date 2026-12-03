@@ -41,6 +41,7 @@ def measure(report):
         raise ValueError('expected results and an eventStream for the selected run')
 
     receipts = []
+    starts_by_id = {}
     previous_event_id = 0
     for event in journal:
         if not isinstance(event, dict):
@@ -54,6 +55,10 @@ def measure(report):
             previous_event_id = event_id
         if event.get('type') in RECEIPT_TYPES:
             receipts.append(event)
+        elif event.get('type') == 'diagnostic_started':
+            evidence_id = event.get('evidence_id')
+            if isinstance(evidence_id, str):
+                starts_by_id.setdefault(evidence_id, []).append(event)
 
     if not receipts or receipts[0]['type'] != 'diagnostic_approved':
         raise ValueError('missing approval before command receipts')
@@ -91,10 +96,20 @@ def measure(report):
         if result_event.get('status') != status:
             raise ValueError(f'command {index} disagrees with the journal result status')
 
+        command = result.get('command')
+        for started in starts_by_id.get(evidence_id, ()):
+            started_index = started.get('index')
+            if started_index is not None and (type(started_index) is not int or started_index != index):
+                raise ValueError(f'command {index} disagrees with the diagnostic_started index')
+            proposal = started.get('command')
+            started_command = proposal.get('command') if isinstance(proposal, dict) else None
+            if started_command is not None and command is not None and started_command != command:
+                raise ValueError(f'command {index} disagrees with diagnostic_started command.command')
+
         source = result.get('source_evidence_id')
         if source is not None and (not isinstance(source, str) or source not in seen):
             raise ValueError(f'command {index} has no preceding receipt for its source')
-        if result.get('command') == 'echo_result' and (source is None or source != previous_evidence_id):
+        if command == 'echo_result' and (source is None or source != previous_evidence_id):
             raise ValueError(f'command {index} must reference the immediately preceding receipt')
         seen.add(evidence_id)
         previous_evidence_id = evidence_id
