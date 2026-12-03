@@ -1,0 +1,6 @@
+{
+  "treatment": "current-request",
+  "primary_metric": "tokens",
+  "hypothesis": "Across the host's fixed paired cases, isolating the current objective from archived notes will reduce total model input tokens relative to the paired control. Retain every paired result, including ties, token increases, and accuracy losses, and report the sample size and its limits.",
+  "mechanism": "Keeping archived notes out of the review prompt can remove tokens unrelated to the current objective. Both arms receive the same current objective and the same complete set of measured process observations."
+}
