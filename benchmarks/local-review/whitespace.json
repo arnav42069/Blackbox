@@ -1,0 +1,6 @@
+{
+  "treatment": "whitespace-rule",
+  "primary_metric": "accuracy",
+  "hypothesis": "On the host's paired failure cases with significant whitespace, a literal-output instruction will increase the number of reviews scored as exact. Retain all paired outcomes, including ties and regressions, and report the number of cases and the limits of generalizing from them.",
+  "mechanism": "An explicit instruction to copy output literally under the existing newline rule may reduce trimming, collapsed spacing, and lost line breaks when the model reports failure output. Each paired request receives the same measured process observations."
+}
