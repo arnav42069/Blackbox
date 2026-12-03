@@ -35,6 +35,9 @@ def validate(row):
         value = row.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'{field} must be a nonempty string')
+    digest = row.get('model_digest')
+    if digest is not None and (not isinstance(digest, str) or not digest.strip()):
+        raise ValueError('model_digest must be a nonempty string or null')
     for field in ('num_ctx', 'max_output_tokens'):
         if type(row.get(field)) is not int:
             raise ValueError(f'{field} must be an integer')
@@ -84,6 +87,9 @@ def compare(lines):
         for field in MATCH_FIELDS:
             if not exactly_equal(raw[field], blackbox[field]):
                 raise ValueError(f'case {case_id!r} has mismatched {field}')
+        raw_digest, blackbox_digest = raw.get('model_digest'), blackbox.get('model_digest')
+        if raw_digest is not None and blackbox_digest is not None and raw_digest != blackbox_digest:
+            raise ValueError(f'case {case_id!r} has mismatched model_digest')
 
     summary = {'pairs': len(cases)}
     for arm in ARMS:
