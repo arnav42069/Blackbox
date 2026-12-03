@@ -208,7 +208,11 @@ class CommandSessions:
         messages = [{'role': 'system', 'content': _REVIEW},
                     {'role': 'user', 'content': record['request']},
                     {'role': 'assistant', 'content': '', 'tool_calls': calls}]
-        messages.extend({'role': 'tool', 'tool_name': _TOOL, 'content': json.dumps(item)} for item in results)
+        receipt_fields = {'id', 'command', 'exit_code', 'status', 'stdout', 'stderr', 'source_evidence_id'}
+        for item in results:
+            receipt = {field: value for field, value in item.items() if field in receipt_fields}
+            messages.append({'role': 'tool', 'tool_name': _TOOL,
+                             'content': json.dumps(receipt, separators=(',', ':'))})
         response = await self.ollama.chat(record['model'], messages, response_format=_SUMMARY_SCHEMA, temperature=0)
         observed = json.loads(response['message']['content'])
         echoed = next((item for item in results if item['command'] == 'echo_result'), None)
