@@ -214,14 +214,35 @@ class CommandSessions:
             messages.append({'role': 'tool', 'tool_name': _TOOL,
                              'content': json.dumps(receipt, separators=(',', ':'))})
         response = await self.ollama.chat(record['model'], messages, response_format=_SUMMARY_SCHEMA, temperature=0)
-        observed = json.loads(response['message']['content'])
         echoed = next((item for item in results if item['command'] == 'echo_result'), None)
         if echoed is None:
             echoed = next((item for item in results if item['command'] == 'echo'), None)
         expected = {'count': len(results), 'statuses': [item['status'] for item in results],
                     'echo': echoed['stdout'].rstrip('\n') if echoed else ''}
-        verified = (isinstance(observed, dict) and type(observed.get('count')) is int and observed == expected)
-        return {'verified': verified, 'reported': clean_value(observed), 'expected': expected}
+
+        def unique_object(pairs):
+            obj = {}
+            for key, value in pairs:
+                if key in obj:
+                    raise ValueError('Duplicate summary member')
+                obj[key] = value
+            return obj
+
+        def reject_constant(value):
+            raise ValueError(f'Invalid JSON constant: {value}')
+
+        message = response.get('message') if isinstance(response, dict) else None
+        content = message.get('content') if isinstance(message, dict) else None
+        review = {'verified': False, 'reported': None, 'expected': expected}
+        if isinstance(content, str):
+            try:
+                observed = json.loads(content, object_pairs_hook=unique_object, parse_constant=reject_constant)
+                if isinstance(observed, dict):
+                    review['reported'] = clean_value(observed)
+                    review['verified'] = type(observed.get('count')) is int and observed == expected
+            except (ValueError, RecursionError):
+                pass
+        return review
 
     def stop(self, sid):
         task = self.active.get(sid)
