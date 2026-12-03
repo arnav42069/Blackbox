@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+import re
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -12,6 +13,7 @@ from statistics import median
 ARMS = ('raw', 'blackbox')
 MATCH_FIELDS = ('input_sha256', 'model', 'num_ctx', 'max_output_tokens', 'expected')
 TOKEN_FIELDS = ('prompt_tokens', 'output_tokens')
+SHA256 = re.compile(r'[0-9a-fA-F]{64}')
 
 
 def exactly_equal(left, right):
@@ -31,13 +33,18 @@ def exactly_equal(left, right):
 def validate(row):
     if not isinstance(row, dict):
         raise ValueError('expected an observation object')
-    for field in ('case_id', 'input_sha256', 'model'):
+    for field in ('case_id', 'model'):
         value = row.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'{field} must be a nonempty string')
-    digest = row.get('model_digest')
-    if digest is not None and (not isinstance(digest, str) or not digest.strip()):
-        raise ValueError('model_digest must be a nonempty string or null')
+    for field in ('input_sha256', 'model_digest', 'prompt_sha256'):
+        digest = row.get(field)
+        if digest is None and field != 'input_sha256':
+            continue
+        if field == 'model_digest' and isinstance(digest, str):
+            digest = digest.removeprefix('sha256:')
+        if not isinstance(digest, str) or not SHA256.fullmatch(digest):
+            raise ValueError(f'{field} must be a SHA-256 digest with 64 hexadecimal characters')
     for field in ('num_ctx', 'max_output_tokens'):
         if type(row.get(field)) is not int:
             raise ValueError(f'{field} must be an integer')
