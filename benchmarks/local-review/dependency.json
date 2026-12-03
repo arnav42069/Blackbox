@@ -1,0 +1,6 @@
+{
+  "treatment": "dependency-rule",
+  "primary_metric": "accuracy",
+  "hypothesis": "Across the host's fixed paired cases, explicitly naming the dependent command will increase the number of reviews scored as exact by the host. Retain every paired result, including ties and regressions, and report the number of cases and the limits of generalizing from them.",
+  "mechanism": "Naming the dependent command gives the model a concrete cue to identify its receipt and follow the recorded source evidence link when evaluating related outputs. Each paired request receives the same measured process observations so the comparison isolates the effect of the instruction."
+}
