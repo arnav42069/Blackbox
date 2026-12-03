@@ -1,0 +1,6 @@
+{
+  "treatment": "evidence-last",
+  "primary_metric": "accuracy",
+  "hypothesis": "Across the host's fixed paired cases with distractors, placing current evidence last will increase the number of reviews scored as exact relative to the control. Retain all paired outcomes, including ties and regressions, and report the sample size and the limits of generalizing from it.",
+  "mechanism": "Putting current evidence after the distractors brings the relevant observations closer to where the model starts its answer, which may reduce substitution of older or unrelated details. Both arms receive the same measured observations and distractors, with placement as the intervention."
+}
