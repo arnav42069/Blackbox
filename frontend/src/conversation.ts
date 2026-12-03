@@ -47,7 +47,10 @@ export function executionState(status: string, events: any[]) {
     return run.some(e=>e.type==='tool_started') ? 'Completed · execution' : 'Completed · response';
   }
   if(status!=='running')return names[status] || 'Ready';
-  const latest=events.slice(Math.max(0,start)).findLast(e=>['assistant_status','approval_required','tool_started','tool_finished','model_tool_proposed'].includes(e.type));
+  const activeRunId=events[start]?.run_id;
+  const latest=events.slice(Math.max(0,start)).findLast(e=>
+    (!activeRunId || !e.run_id || e.run_id===activeRunId) &&
+    ['assistant_status','approval_required','tool_started','tool_finished','model_tool_proposed'].includes(e.type));
   if(latest?.type==='approval_required')return 'Awaiting approval';
   if(latest?.type==='model_tool_proposed' || latest?.value==='proposing action')return 'Proposing action';
   if(latest?.type==='tool_finished' || latest?.value==='summarizing measured results')return 'Reviewing results';
