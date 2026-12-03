@@ -13,6 +13,15 @@ RECEIPT_TYPES = (
 METRIC_FIELDS = ('prompt_tokens', 'output_tokens', 'peak_ram_bytes', 'peak_vram_bytes')
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'duplicate JSON object member {key!r}')
+        result[key] = value
+    return result
+
+
 def timestamp(event):
     value = event.get('at')
     if type(value) not in (int, float) or not math.isfinite(value):
@@ -121,7 +130,7 @@ def main():
     args = parser.parse_args()
     try:
         with args.report.open(encoding='utf-8') as stream:
-            metrics = measure(json.load(stream))
+            metrics = measure(json.load(stream, object_pairs_hook=unique_object))
     except (OSError, ValueError, OverflowError) as error:
         parser.exit(1, f'{parser.prog}: {error}\n')
     print(json.dumps(metrics))
