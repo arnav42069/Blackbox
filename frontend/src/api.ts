@@ -31,7 +31,7 @@ export class ApiConnectionError extends Error {
   }
   toString() { return this.message; }
 }
-export async function api(path: string, init: RequestInit = {}) {
+async function request(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set('X-BlackBox-Origin', origin);
   const requestToken = token;
@@ -49,6 +49,10 @@ export async function api(path: string, init: RequestInit = {}) {
     expirePairing(requestToken);
     throw new Error(pairingExpiredMessage);
   }
+  return {res, method};
+}
+export async function api(path: string, init: RequestInit = {}) {
+  const {res, method} = await request(path, init);
   let body;
   try {
     body = await res.json();
@@ -163,8 +167,15 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
     });
   }
 }
-export async function attachment(sid:string, id:string) {
-  const res=await fetch(`/api/sessions/${sid}/attachments/${id}`,{headers:{Authorization:`Bearer ${token}`,'X-BlackBox-Origin':origin}});
-  if(!res.ok) throw new Error('Attachment unavailable');
-  return URL.createObjectURL(await res.blob());
+export async function attachment(sid: string, id: string): Promise<string> {
+  const path = `/sessions/${sid}/attachments/${id}`;
+  const {res, method} = await request(path);
+  if (!res.ok) throw new Error('Attachment unavailable');
+  let body: Blob;
+  try {
+    body = await res.blob();
+  } catch {
+    throw new ApiConnectionError(path, method, true);
+  }
+  return URL.createObjectURL(body);
 }
