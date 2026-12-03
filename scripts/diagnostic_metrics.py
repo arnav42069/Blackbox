@@ -92,6 +92,10 @@ def measure(report):
         counts[status] += 1
 
     finished = receipts[-1]
+    saved_status = report.get('terminalStatus')
+    finished_status = finished.get('status')
+    if saved_status is not None and finished_status is not None and saved_status != finished_status:
+        raise ValueError('terminalStatus disagrees with the selected diagnostic_finished status')
     elapsed = 1000 * (timestamp(finished) - timestamp(receipts[0]))
     if not math.isfinite(elapsed) or elapsed < 0:
         raise ValueError('invalid approval-to-finish duration')
