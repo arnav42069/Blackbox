@@ -3,14 +3,41 @@ import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { attachment } from '../api';
 
-function Image({sid,id}:{sid:string,id:string}) {
-  const [url,setUrl] = useState('');
-  useEffect(()=>{
-    let disposed=false, objectURL='';
-    attachment(sid,id).then(value=>{objectURL=value;if(disposed)URL.revokeObjectURL(value);else setUrl(value);}).catch(()=>{});
-    return ()=>{disposed=true;if(objectURL)URL.revokeObjectURL(objectURL);};
-  },[sid,id]);
-  return url ? <img src={url} alt="Attached screenshot" loading="lazy"/> : <small>Loading attachment…</small>;
+function Image({sid, id}: {sid: string, id: string}) {
+  const [result, setResult] = useState<{url: string} | {error: string} | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let disposed = false;
+    let objectURL = '';
+    attachment(sid, id).then(url => {
+      if (disposed) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      objectURL = url;
+      setResult({url});
+    }, error => {
+      if (disposed) return;
+      setResult({error: error instanceof Error && error.message ? error.message : 'Attachment unavailable.'});
+    });
+    return () => {
+      disposed = true;
+      if (objectURL) URL.revokeObjectURL(objectURL);
+    };
+  }, [sid, id, attempt]);
+
+  if (!result) return <small>Loading attachment…</small>;
+  if ('url' in result) return <img src={result.url} alt="Attached screenshot" loading="lazy"/>;
+
+  function retry() {
+    setResult(null);
+    setAttempt(previous => previous + 1);
+  }
+
+  return <div>
+    <p role="alert" class="error">{result.error}</p>
+    <button type="button" onClick={retry}>Retry image</button>
+  </div>;
 }
 
 const escape=(text:string)=>text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -49,6 +76,6 @@ export function Messages({messages,sid,events=[]}:{messages:any[],sid:string,eve
       <Markdown content={m.content}/>
       <ToolSummaries ids={m.metadata?.tool_ids || []} events={events}/>
       {m.metadata?.state==='streaming'&&<span class="stream-cursor" aria-label="Generating response">▍</span>}
-      <div class="attachments">{(m.attachment_ids || []).map((id:string)=><Image key={id} sid={sid} id={id}/>)}</div>
+      <div class="attachments" key={sid}>{(m.attachment_ids || []).map((id:string)=><Image key={id} sid={sid} id={id}/>)}</div>
     </article>)}</>;
 }
