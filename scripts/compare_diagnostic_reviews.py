@@ -46,8 +46,9 @@ def validate(row):
         if not isinstance(digest, str) or not SHA256.fullmatch(digest):
             raise ValueError(f'{field} must be a SHA-256 digest with 64 hexadecimal characters')
     for field in ('num_ctx', 'max_output_tokens'):
-        if type(row.get(field)) is not int:
-            raise ValueError(f'{field} must be an integer')
+        value = row.get(field)
+        if type(value) is not int or value <= 0:
+            raise ValueError(f'{field} must be a positive integer')
     if row.get('arm') not in ARMS:
         raise ValueError('arm must be raw or blackbox')
     if not isinstance(row.get('expected'), dict):
