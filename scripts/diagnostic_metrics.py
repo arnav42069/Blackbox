@@ -67,6 +67,9 @@ def measure(report):
             raise ValueError(f'command {index} has an out-of-order result index')
         if not isinstance(status, str) or status not in counts:
             raise ValueError(f'command {index} has an unknown status')
+        exit_code = result.get('exit_code')
+        if status == 'success' and exit_code is not None and (type(exit_code) is not int or exit_code != 0):
+            raise ValueError(f'command {index} reports success with an exit code other than integer zero')
 
         argv_event, result_event = receipts[2 * index + 1:2 * index + 3]
         for event, kind in ((argv_event, 'diagnostic_argv'), (result_event, 'diagnostic_result')):
