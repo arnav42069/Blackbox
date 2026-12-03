@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "transforms": ["shift-time", "foreign-interleave", "sparse-event-ids"],
+      "fault": null,
+      "hypothesis": "Shifting timestamps and interleaving another run across gaps in event IDs will preserve the selected run's outcome counts, elapsed time and telemetry availability."
+    },
+    {
+      "transforms": ["rename-evidence", "foreign-interleave"],
+      "fault": "orphan-dependency",
+      "hypothesis": "After evidence IDs are renamed, an interleaved result from another run cannot supply the missing source for a recovery receipt."
+    },
+    {
+      "transforms": ["foreign-interleave", "sparse-event-ids"],
+      "fault": "omit-approval",
+      "hypothesis": "When the selected run lacks an approval, neither gaps in the event sequence nor a nearby approval from another run will establish authorization."
+    },
+    {
+      "transforms": ["rename-evidence", "sparse-event-ids"],
+      "fault": "repeat-result",
+      "hypothesis": "A repeated result will remain identifiable by its shared evidence reference after renaming, even when successive journal entries have nonconsecutive IDs."
+    },
+    {
+      "transforms": ["shift-time", "rename-evidence"],
+      "fault": "contradict-result",
+      "hypothesis": "Matching receipts by their renamed evidence IDs will expose a disagreement between the saved outcome and the journal result regardless of the timestamp offset."
+    }
+  ]
+}
