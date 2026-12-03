@@ -70,13 +70,23 @@ def invalid_constant(value):
     raise ValueError(f'{value} is not a JSON number')
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'duplicate JSON object member {key!r}')
+        result[key] = value
+    return result
+
+
 def compare(lines):
     cases = {}
     for line_number, line in enumerate(lines, 1):
         if not line.strip():
             continue
         try:
-            row = json.loads(line, parse_float=Decimal, parse_constant=invalid_constant)
+            row = json.loads(line, parse_float=Decimal, parse_constant=invalid_constant,
+                             object_pairs_hook=unique_object)
             validate(row)
             observations = cases.setdefault(row['case_id'], {})
             arm = row['arm']
