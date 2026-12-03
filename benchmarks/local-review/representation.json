@@ -1,0 +1,6 @@
+{
+  "treatment": "columns",
+  "primary_metric": "tokens",
+  "hypothesis": "Across the host's fixed paired cases, shared columns will reduce total model input tokens, and every case scored as exact in the control will also score as exact with columns. Retain all paired outcomes, including token increases and accuracy losses, and report the sample size and the limits of drawing conclusions from these cases.",
+  "mechanism": "Listing field names once and aligning each receipt's values by position can reduce repeated input tokens. Each paired request carries the same measured process observations, preserving receipt order, exact values, and the distinction between absent and null fields."
+}
