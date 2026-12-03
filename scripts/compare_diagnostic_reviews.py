@@ -106,7 +106,7 @@ def compare(lines):
             if not exactly_equal(raw[field], blackbox[field]):
                 raise ValueError(f'case {case_id!r} has mismatched {field}')
         raw_digest, blackbox_digest = raw.get('model_digest'), blackbox.get('model_digest')
-        if raw_digest is not None and blackbox_digest is not None and raw_digest != blackbox_digest:
+        if raw_digest != blackbox_digest:
             raise ValueError(f'case {case_id!r} has mismatched model_digest')
 
     summary = {'pairs': len(cases)}
