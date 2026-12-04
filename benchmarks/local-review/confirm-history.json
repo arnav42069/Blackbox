@@ -1,0 +1,6 @@
+{
+  "treatment": "current-request",
+  "primary_metric": "tokens",
+  "hypothesis": "On the host's fixed paired cases with measured receipts held out of the original experiment, reviews focused on the current request will use fewer total model input tokens than the paired control. Retain all paired outcomes, including ties, token increases, and accuracy losses, and report the held-out sample size and its limits.",
+  "mechanism": "Omitting archived notes can reduce prompt length by removing text unrelated to the current objective. Both arms receive the same objective and the same complete set of measured process observations for each held-out case."
+}
