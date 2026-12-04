@@ -1,0 +1,4 @@
+{
+  "hypothesis": "After one warmup at each capacity, the median paired difference in request-to-first-token time across the three matched diagnostic reviews will favor the smaller capacity. For each measured request, record exactness, warm time to first token, provider load time, and generated tokens per second. Retain ties and slower results.",
+  "limitation": "Each capacity block can have a different loader or cache state even after warmup. Provider load time can reveal reloads, but low load time does not establish equivalent cache residency or rule out block-order effects. Interpret the three paired measurements under the host's fixed requests, scoring, exclusion rules, and model settings."
+}
