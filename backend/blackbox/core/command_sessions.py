@@ -211,7 +211,7 @@ class CommandSessions:
     async def _review(self, record, results):
         calls = [{'function': {'name': _TOOL, 'arguments': command}} for command in record['commands']]
         messages = [{'role': 'system', 'content': _REVIEW},
-                    {'role': 'user', 'content': record['request']},
+                    {'role': 'user', 'content': 'Summarize the tool results as JSON with count, ordered statuses, and exact echo.'},
                     {'role': 'assistant', 'content': '', 'tool_calls': calls}]
         receipt_fields = {'id', 'command', 'exit_code', 'status', 'stdout', 'stderr', 'source_evidence_id'}
         for item in results:
