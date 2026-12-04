@@ -1,0 +1,6 @@
+{
+  "treatment": "columns",
+  "primary_metric": "tokens",
+  "hypothesis": "On the host's fixed paired cases with measured receipts held out of the original experiment, shared columns will use fewer total model input tokens than the control, and every case scored as exact in the control will also score as exact with columns. Retain all paired outcomes, including ties, token increases, and accuracy losses, and report the held-out sample size and limits on generalization.",
+  "mechanism": "Listing field names once and aligning values by position can reduce the tokens spent repeating field names across receipts. Both arms receive the same measured process observations for each held-out case, including receipt order, exact values, and the distinction between absent and null fields."
+}
