@@ -74,14 +74,20 @@ test('a saved model becomes selectable when it appears in the Ollama catalog', a
     await route.fulfill(installed ? { response } : { json: [] });
   });
   await page.reload();
-  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
-  await expect(page.getByText('Model not installed', { exact: false })).toBeVisible();
   const model = page.getByLabel('Model', { exact: true });
-  await expect(model).toHaveValue('fixture:4b');
+  const composer = page.getByLabel('Message', { exact: true });
+  const metadata = page.getByRole('button', {name: 'Terminal / Chat', exact: true});
+  const missing = page.getByText('Model not installed', { exact: false });
 
-  await page.getByLabel('Message', { exact: true }).fill('Draft survives model installation');
+  await expect(model.locator('option:disabled')).toHaveText('fixture:4b');
+  await expect(model).toHaveValue('fixture:4b');
+  await composer.fill('Draft survives model installation');
+  await metadata.click();
+  await expect(missing).toBeVisible();
   installed = true;
-  await expect(page.getByText('Model not installed', { exact: false })).toBeHidden({ timeout: 12000 });
-  await expect(model.locator('option:enabled')).toHaveText('fixture:4b');
-  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Draft survives model installation');
+  // Catalog refresh runs at five-second intervals. Keep the disclosure open
+  // so disappearance of the warning measures recovery, not outside focus.
+  await expect(model.locator('option:enabled')).toHaveText('fixture:4b', {timeout: 12000});
+  await expect(missing).toBeHidden();
+  await expect(composer).toHaveValue('Draft survives model installation');
 });
