@@ -17,7 +17,7 @@ class Preferences(BaseModel):
     mode: Literal["auto_safe", "manual"] = "auto_safe"
     num_ctx: int = Field(default=8192, ge=2048, le=16384)
     temperature: float = Field(default=0.2, ge=0, le=1)
-    keep_alive: str = "20m"
+    keep_alive: str = "5m"
     think: bool = False
     max_tool_calls: int = Field(default=20, ge=1, le=20)
     max_turns: int = Field(default=12, ge=1, le=12)
