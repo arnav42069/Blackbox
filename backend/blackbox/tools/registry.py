@@ -160,16 +160,29 @@ class Registry:
                 return result,tid
             self_event('policy_validated', arguments=clean_value(validated_args), reason='Registered schema, intent, action class, scope and configured limits validated independently of model decisions')
             if ctx.settings.prefs.mode == 'manual' or ctx.require_manual_approval:
-                future = asyncio.get_running_loop().create_future()
-                ctx.agent.approvals[tid] = (ctx.sid, future)
-                try:
-                    if ctx.on_tool_state:
-                        ctx.on_tool_state('awaiting_approval',tid)
-                    self_event('approval_required', args=clean_value(validated_args), requested_args=safe_args)
-                    if not await future:
-                        raise ScopeDenied('User declined this tool call')
-                finally:
-                    ctx.agent.approvals.pop(tid, None)
+                # Session consent covers only this fixed local adapter, after all policy checks.
+                local_diagnostic = (spec.name == 'host.diagnostics' and spec.run is host.diagnostics
+                                    and spec.argument_schema is host.Diagnostics and spec.risk == 'read_only'
+                                    and not spec.requires_target_scope)
+                automatic = local_diagnostic and ctx.db.local_diagnostic_consent(ctx.sid)
+                approved = True
+                if not automatic:
+                    future = asyncio.get_running_loop().create_future()
+                    ctx.agent.approvals[tid] = (ctx.sid, future)
+                    try:
+                        if ctx.on_tool_state:
+                            ctx.on_tool_state('awaiting_approval',tid)
+                        self_event('approval_required', args=clean_value(validated_args), requested_args=safe_args)
+                        approved = await future
+                    finally:
+                        ctx.agent.approvals.pop(tid, None)
+                source = 'automatic' if automatic else 'manual'
+                with ctx.db.transaction():
+                    ctx.db.execute('INSERT INTO tool_approval_decisions(tool_id,source,approved,decided_at) VALUES (?,?,?,?)',
+                                   (tid, source, approved, now()))
+                    self_event('approval_decision', source=source, approved=approved, args=clean_value(validated_args))
+                if not approved:
+                    raise ScopeDenied('User declined this tool call')
                 # Approval cannot override expired/revoked scope.
                 if spec.requires_target_scope:
                     ctx.scope.check()

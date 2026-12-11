@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from .build_info import release_info
 from .api.auth import Auth, SecurityMiddleware, error_response
@@ -47,6 +47,11 @@ class NewSession(BaseModel):
 
 class Pair(BaseModel):
     token: str = Field(max_length=128)
+
+
+class LocalDiagnosticConsent(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    enabled: StrictBool
 
 
 class Approval(BaseModel):
@@ -240,8 +245,19 @@ def create_app(settings: Settings | None = None, transport=None):
         saved=session(sid)
         goal = GoalController.load(db, sid)
         availability=await ollama.selection_status(saved['model'])
-        return {**saved, 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None,
+        return {**saved, 'yolo_enabled':db.local_diagnostic_consent(sid), 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None,
                 'host_assessment':load_host_assessment(db, sid), "messages": db.messages(sid), "events": db.events(sid)}
+
+    @app.get("/api/sessions/{sid}/yolo")
+    async def get_local_diagnostic_consent(sid: str):
+        session(sid)
+        return {'enabled': db.local_diagnostic_consent(sid)}
+
+    @app.put("/api/sessions/{sid}/yolo")
+    async def set_local_diagnostic_consent(sid: str, body: LocalDiagnosticConsent):
+        session(sid)
+        db.set_local_diagnostic_consent(sid, body.enabled)
+        return {'enabled': body.enabled}
 
     @app.patch("/api/sessions/{sid}")
     async def update_session(sid: str, body: NewSession):
@@ -564,7 +580,10 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.get("/api/sessions/{sid}/tool-events")
     async def tool_events(sid: str):
         session(sid)
-        return db.rows("SELECT t.* FROM tool_events t JOIN runs r ON t.run_id=r.id WHERE r.session_id=? ORDER BY t.started_at LIMIT 1000", (sid,))
+        return db.rows('''SELECT t.*, a.source AS approval_source, a.approved, a.decided_at
+                       FROM tool_events t JOIN runs r ON t.run_id=r.id
+                       LEFT JOIN tool_approval_decisions a ON a.tool_id=t.id
+                       WHERE r.session_id=? ORDER BY t.started_at LIMIT 1000''', (sid,))
 
     @app.delete("/api/sessions/{sid}")
     async def delete_session(sid: str):

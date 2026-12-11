@@ -49,6 +49,12 @@ class Database:
         CREATE TABLE IF NOT EXISTS tool_events (
             id TEXT PRIMARY KEY, run_id TEXT REFERENCES runs ON DELETE CASCADE, tool_name TEXT,
             args_json TEXT, output_json TEXT, exit_code INTEGER, status TEXT, started_at REAL, ended_at REAL);
+        CREATE TABLE IF NOT EXISTS local_diagnostic_consent (
+            session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS tool_approval_decisions (
+            tool_id TEXT PRIMARY KEY REFERENCES tool_events ON DELETE CASCADE,
+            source TEXT NOT NULL CHECK(source IN ('automatic','manual')),
+            approved INTEGER NOT NULL CHECK(approved IN (0,1)), decided_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS task_goals (
             session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, payload_json TEXT, updated_at REAL);
         CREATE TABLE IF NOT EXISTS host_assessments (
@@ -143,6 +149,19 @@ class Database:
     def one(self, sql, args=()):
         rows = self.rows(sql, args)
         return rows[0] if rows else None
+
+    def local_diagnostic_consent(self, sid):
+        return self.one('SELECT 1 FROM local_diagnostic_consent WHERE session_id=?', (sid,)) is not None
+
+    def set_local_diagnostic_consent(self, sid, enabled):
+        with self.transaction():
+            if enabled == self.local_diagnostic_consent(sid):
+                return
+            if enabled:
+                self.execute('INSERT INTO local_diagnostic_consent(session_id) VALUES (?)', (sid,))
+            else:
+                self.execute('DELETE FROM local_diagnostic_consent WHERE session_id=?', (sid,))
+            self.event(sid, None, 'yolo_changed', {'enabled': enabled})
 
     def create_session(self, model):
         sid = uid()
