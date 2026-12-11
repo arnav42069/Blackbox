@@ -12,7 +12,7 @@ from ..tools.registry import Registry, ToolContext
 from ..tools.host import Diagnostics
 from ..tools.validation import normalize
 from ..tools.workspace import normalize_path
-from .scope import Scope, ScopeDenied
+from .scope import Scope, ScopeDenied, ports
 from .ollama_client import OllamaError
 from .goals import GoalController, goal_request, continuation
 from .planner import Planner, classify, explicit_target
@@ -542,11 +542,21 @@ class Agent:
     async def run_ez_local(self, ctx, model, instruction, objective):
         """Use controller-owned, local adapters. Never dispatch a conversational reply."""
         sid, rid = ctx.sid, ctx.rid
-        target, _ = explicit_target(objective)
+        target, url = explicit_target(objective)
         if target:
-            self.event(sid, rid, 'ez_target_blocked', target=target,
-                       reason='A target mentioned in chat does not grant permission.')
-            self.finish_answer(sid, rid, 'EZ supports local diagnostics and workspace reads. Network targets still require the existing explicit authorization workflow.')
+            endpoint = urlsplit(url) if url else None
+            port = (endpoint.port or (443 if endpoint.scheme == 'https' else 80)) if endpoint else None
+            reason = 'A target mentioned in chat does not grant permission.'
+            try:
+                ctx.scope.check()
+                targets = ctx.scope.data['allowed_targets']
+                exact_host = target in targets or (target + ('/128' if ':' in target else '/32')) in targets
+                if exact_host and (port is None or port in ports(ctx.scope.data['allowed_ports'])):
+                    reason = 'This destination matches an exact entry in this session’s saved scope. Use the approved observation workflow for network actions.'
+            except ScopeDenied:
+                pass
+            self.event(sid, rid, 'ez_target_blocked', target=target, reason=reason)
+            self.finish_answer(sid, rid, reason + ' EZ can execute local diagnostics and workspace reads.')
             return 'unsupported', 0
 
         assessment = local_assessment_request(objective)

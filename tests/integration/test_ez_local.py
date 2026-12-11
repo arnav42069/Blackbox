@@ -110,3 +110,20 @@ async def test_ez_resume_keeps_completed_receipt_without_model_proposals(client,
     assert (await finish(app, sid))['status'] == 'completed'
     assert [e['tool_id'] for e in app.state.db.events(sid) if e['type']=='tool_started'] == [first, second, third]
     assert not mock_ollama.requests
+
+
+async def test_ez_surfaces_saved_exact_target_without_granting_or_dispatching(client, app, mock_ollama):
+    sid = await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    route = f'/api/sessions/{sid}'
+    approved = await client.put(route+'/scope', json={
+        'authorization_attested': True, 'allowed_targets': ['127.0.0.1'], 'allowed_ports': '8080',
+    })
+    assert approved.status_code == 200
+    for port, phrase in [(8080, 'matches an exact entry'), (8081, 'does not grant permission')]:
+        await client.post(route+'/messages', data={'text': f'Inspect http://127.0.0.1:{port}/'})
+        assert (await finish(app, sid))['status'] == 'unsupported'
+        event = [e for e in app.state.db.events(sid) if e['type']=='ez_target_blocked'][-1]
+        assert phrase in event['reason']
+    assert (await client.get(route+'/tool-events')).json() == []
+    assert not mock_ollama.requests
