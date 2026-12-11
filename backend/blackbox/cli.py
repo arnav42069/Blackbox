@@ -1,3 +1,4 @@
+import sys
 import argparse
 import asyncio
 import json
@@ -246,7 +247,10 @@ def serve(settings,args):
                         for message in warnings:
                             print(message,flush=True)
                         print(f'BlackBox: {address} (loopback only)\nNew backend PID: {process.pid}\nModel: {settings.prefs.model}',flush=True)
-                        print('Pairing link (one use, expires in 120 seconds; keep private):\n'+pairing,flush=True)
+                        if os.environ.get('INVOCATION_ID') and not sys.stdout.isatty():
+                            print('Request a fresh private link with blackbox pair.',flush=True)
+                        else:
+                            print('Pairing link (one use, expires in 120 seconds; keep private):\n'+pairing,flush=True)
                     if not args.no_browser:
                         opener=threading.Timer(.2,webbrowser.open,args=(pairing,))
                         opener.daemon=True
