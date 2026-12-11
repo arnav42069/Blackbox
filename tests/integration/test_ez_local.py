@@ -1,0 +1,86 @@
+import json
+
+from blackbox.settings import Settings
+from test_api import finish, new
+from test_host_assessment import approve_next
+
+
+async def test_ez_setting_is_persistent_and_does_not_change_other_preferences(client, app):
+    config = (await client.get('/api/config')).json()
+    assert config['ez'] is False
+    assert (await client.patch('/api/config/ez', json={'enabled': 'true'})).status_code == 400
+    changed = (await client.patch('/api/config/ez', json={'enabled': True})).json()
+    assert changed == {**config, 'ez': True}
+    settings = app.state.settings
+    loaded = Settings(data_dir=settings.data_dir, config_dir=settings.config_dir)
+    loaded.prepare()
+    assert loaded.prefs.model_dump() == changed
+    assert (await client.patch('/api/config/ez', json={'enabled': False})).json() == config
+
+
+async def test_ez_workspace_reads_require_actual_evidence(client, app, mock_ollama):
+    sid = await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    root = app.state.settings.data_dir / 'workspace'
+    (root / 'first.txt').write_text('observed marker\n')
+    route = f'/api/sessions/{sid}'
+    await client.post(route+'/messages', data={'text': 'Read workspace first.txt and verify it contains "observed marker".'})
+    result = await finish(app, sid)
+    assert result['status'] == 'completed'
+    rows = (await client.get(route+'/tool-events')).json()
+    assert len(rows) == 1 and rows[0]['status'] == 'success'
+    assert json.loads(rows[0]['output_json'])['stdout'] == 'observed marker\n'
+    await client.post(route+'/messages', data={'text': 'Read workspace first.txt and verify it contains "invented marker".'})
+    assert (await finish(app, sid))['status'] == 'failed'
+    assert mock_ollama.requests == []
+
+
+async def test_ez_never_dispatches_inferred_external_target_or_marks_chat_as_objective(client, app, mock_ollama):
+    sid = await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    route = f'/api/sessions/{sid}'
+    await client.post(route+'/messages', data={'text': 'Inspect https://example.invalid/'})
+    assert (await finish(app, sid))['status'] == 'unsupported'
+    assert not mock_ollama.requests
+    mock_ollama.replies = [{'content': 'I discovered the answer.'}]
+    await client.post(route+'/messages', data={'text': 'What is an evidence receipt?'})
+    assert (await finish(app, sid))['status'] == 'answered'
+    assert (await client.get(route+'/tool-events')).json() == []
+
+
+async def test_ez_host_diagnostic_preserves_manual_approval_without_native_tools(client, app, mock_ollama):
+    mock_ollama.tools = False
+    sid = await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    route = f'/api/sessions/{sid}'
+    await client.post(route+'/messages', data={'text': 'Run local diagnostics for memory.'})
+    await approve_next(client, app, sid, approved=False)
+    assert (await finish(app, sid))['status'] == 'denied'
+    assert mock_ollama.requests == []
+    row, = (await client.get(route+'/tool-events')).json()
+    assert row['approval_source'] == 'manual' and row['approved'] == 0
+    assert not any(e['type']=='tool_started' for e in app.state.db.events(sid))
+
+
+async def test_workspace_plans_can_use_bounded_plain_json_fallback(client, app, monkeypatch):
+    from blackbox.core.ollama_client import _ProviderHTTPError
+
+    sid = await new(client)
+    formats = []
+
+    async def chat(model, messages, *, response_format, temperature):
+        formats.append(response_format)
+        if len(formats) == 1:
+            raise _ProviderHTTPError(400, 'model does not support format')
+        return {'message': {'content': json.dumps({
+            'intent': 'Read a named file',
+            'tasks': [{'id': 'read', 'action': 'read', 'path': 'fixture.txt', 'expected': 'readable'}],
+        })}}
+
+    monkeypatch.setattr(app.state.workspace_objectives.ollama, 'chat', chat)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    response = await client.post(route+'/plan', json={'instruction': 'Read fixture.txt'})
+    assert response.status_code == 200, response.text
+    plan = response.json()
+    assert plan['can_run'] and plan['actions'] == []
+    assert formats[0]['properties'] and formats[1] is None and len(formats) == 2

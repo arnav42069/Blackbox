@@ -15,6 +15,7 @@ class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str = "qwen3.5:4b"
     mode: Literal["auto_safe", "manual"] = "auto_safe"
+    ez: bool = False
     num_ctx: int = Field(default=8192, ge=2048, le=16384)
     temperature: float = Field(default=0.2, ge=0, le=1)
     keep_alive: str = "5m"

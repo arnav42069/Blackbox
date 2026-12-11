@@ -139,7 +139,7 @@ class HostAssessment:
             return task, {'sections':task['sections']}
         return None
 
-    async def run(self, action, objective, capability):
+    async def run(self, action, objective, capability, *, ez=False):
         self.state = load_host_assessment(self.ctx.db, self.ctx.sid) if action == 'resume' else None
         if action == 'resume' and not self.state:
             return self.finish('failed', 'There is no saved local assessment in this session.')
@@ -159,18 +159,22 @@ class HostAssessment:
         self.save()
         try:
             while pending := [task for task in self.state['tasks'] if task['status'] != 'completed']:
-                if not capability['tools_advertised']:
+                if not ez and not capability['tools_advertised']:
                     return self.finish('unsupported', 'The selected model does not advertise native tool calls.')
-                if self.ctx.calls >= self.ctx.settings.prefs.max_tool_calls or self.turns >= self.ctx.settings.prefs.max_turns:
+                if self.ctx.calls >= self.ctx.settings.prefs.max_tool_calls or (not ez and self.turns >= self.ctx.settings.prefs.max_turns):
                     return self.finish('partial', 'Run budget reached. Resume the local assessment to continue.')
                 self.event('assistant_status', value='proposing action')
-                proposal = await self.propose(pending[:1] if self.state['ordered'] else pending)
+                if ez:
+                    task = pending[0]
+                    proposal = task, {'sections': task['sections']}
+                else:
+                    proposal = await self.propose(pending[:1] if self.state['ordered'] else pending)
                 if not proposal:
                     status = 'partial' if any(t['status']=='completed' for t in self.state['tasks']) else 'failed'
                     return self.finish(status, 'No valid native proposal was returned. No unchecked action was dispatched.')
                 task, arguments = proposal
                 self.task_status(task, 'proposing')
-                self.event('model_tool_proposed', calls=[{'name':'host.diagnostics','args':arguments}])
+                self.event('controller_tool_proposed' if ez else 'model_tool_proposed', calls=[{'name':'host.diagnostics','args':arguments}])
                 self.ctx.on_tool_state = lambda status, receipt: self.task_status(task, status, receipt)
                 try:
                     result, receipt = await self.agent.execute_tool(

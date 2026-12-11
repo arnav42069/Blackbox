@@ -91,6 +91,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
     <label class="field">HTTP requests per second<input type="number" min="1" max="5" value={value.http_rate} onInput={e=>change('http_rate',Number(e.currentTarget.value))}/></label>
     <label class="field">Discovery timeout (seconds)<input type="number" min="1" max="40" value={value.discovery_timeout_seconds} onInput={e=>change('discovery_timeout_seconds',Number(e.currentTarget.value))}/></label>
+    <p><label><input type="checkbox" checked={value.ez === true}
+      onChange={e=>change('ez',e.currentTarget.checked)}/> <strong>EZ</strong> — Simplified autonomous operation</label></p>
     <label class="field">Execution mode<select value={value.mode} onChange={e=>change('mode',e.currentTarget.value)}><option value="auto_safe">Auto (safe)</option><option value="manual">Manual — approve each tool</option></select></label>
     <label class="field">Context tokens<input type="number" min="2048" max="16384" value={value.num_ctx} onInput={e=>change('num_ctx',Number(e.currentTarget.value))}/></label>
     <label class="field">Tool budget (1–20)<input type="number" min="1" max="20" value={value.max_tool_calls} onInput={e=>change('max_tool_calls',Number(e.currentTarget.value))}/></label>

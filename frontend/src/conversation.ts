@@ -40,7 +40,7 @@ export function mergeJournal(previous:any[], incoming:any[]) {
 }
 
 export function executionState(status: string, events: any[]) {
-  const names:Record<string,string>={completed:'Completed',failed:'Failed',cancelled:'Cancelled',denied:'Blocked',needs_access:'Blocked',partial:'Partial',unsupported:'Unsupported',checkpointed:'Checkpoint saved',interrupted:'Interrupted'};
+  const names:Record<string,string>={answered:'Answered',completed:'Completed',failed:'Failed',cancelled:'Cancelled',denied:'Blocked',needs_access:'Blocked',partial:'Partial',unsupported:'Unsupported',checkpointed:'Checkpoint saved',interrupted:'Interrupted'};
   const start=events.findLastIndex(e=>e.type==='run_started');
   const run=start<0 ? [] : events.slice(start).filter(e=>e.run_id===events[start].run_id);
   if(status==='completed' && run.some(e=>e.type==='run_finished')){

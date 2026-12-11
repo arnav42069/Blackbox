@@ -313,6 +313,10 @@ export function App() {
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
         onClick={()=>panels.toggle('activity')}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
+      {prefs?.ez && <button type="button" class="ez-indicator" aria-label="Disable EZ mode"
+        title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
+        onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
+          .then(setPrefs).catch(e=>setError(String(e)))}>EZ</button>}
       <button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button>
     </header>
     <div class="panes" ref={panels.panes}>
@@ -330,8 +334,8 @@ export function App() {
               : state!=='Ready' || sending ? <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span> : null}
           </div>
           {metadata.open && <div class="scope-strip" id="terminal-metadata" role="region" aria-label="Terminal metadata">
-            <div class="row"><span>TARGET {scope?.allowed_targets?.join(', ') || 'NONE — authorization required for network tools'}</span>
-              <button disabled={!current||busy} onClick={openScope}>Scope</button></div>
+            {!prefs?.ez && <div class="row"><span>TARGET {scope?.allowed_targets?.join(', ') || 'NONE — authorization required for network tools'}</span>
+              <button disabled={!current||busy} onClick={openScope}>Scope</button></div>}
             <div>{expired?'AUTHORIZATION EXPIRED':scope?.authorization_attested?'ATTESTED':'NO SCOPE'} · {usedCalls}/{prefs?.max_tool_calls || 20} tool calls/run · {prefs?.mode==='manual'?'MANUAL':'AUTO SAFE'}</div>
             {current&&<div>{modelStatus}</div>}
             {dependencyMessages.length>0&&<details><summary>Dependency capabilities ({dependencyMessages.length} unavailable)</summary>{dependencyMessages.map(message=><p>{message}</p>)}</details>}

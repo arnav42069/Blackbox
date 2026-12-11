@@ -5,6 +5,7 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
   const [expanded, setExpanded] = useState<Record<string,boolean>>({});
   const tools = new Map<string,any>();
   const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
+  const ezTarget = events.findLast(event => event.type === 'ez_target_blocked' && event.run_id === activeRun);
   const criteria = events.findLast(event => event.type === 'objective_criteria' && event.run_id === activeRun);
   const latestAssessment = events.findLast(event => event.type === 'host_assessment_state')?.assessment;
   const assessment = latestAssessment?.status === 'active' && hostAssessment?.status === 'interrupted' &&
@@ -37,9 +38,11 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
       </li>)}</ul>
       {!['active','completed'].includes(assessment.status) && <p>Send “Resume local assessment” to continue unfinished checks.</p>}
     </section>}
+    {ezTarget && <div class="log-entry" role="status">Target {ezTarget.target}<p>{ezTarget.reason}</p></div>}
     {criteria && <div class="log-entry">objective criteria
       <p>{(criteria.workspace_paths?.length ? criteria.workspace_paths : criteria.tools)?.join(', ')}</p>
       {criteria.expected_text && <p>Required file text {criteria.expected_text}</p>}
+      {criteria.minimum_executions > 0 && <p>Required measured actions {criteria.minimum_executions}</p>}
       {criteria.require_title && <p>A measured page title is required.</p>}
     </div>}
     {Array.from(tools.values()).map(tool=><article key={tool.id} class={`tool-card ${tool.status}`}>

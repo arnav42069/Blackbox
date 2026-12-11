@@ -49,7 +49,7 @@ class Pair(BaseModel):
     token: str = Field(max_length=128)
 
 
-class LocalDiagnosticConsent(BaseModel):
+class ToggleSetting(BaseModel):
     model_config = ConfigDict(extra='forbid')
     enabled: StrictBool
 
@@ -205,14 +205,24 @@ def create_app(settings: Settings | None = None, transport=None):
         atomic_write(layout_file, body.model_dump_json().encode())
         return body
 
-    @app.patch("/api/config")
-    async def update_config(body: Preferences):
+    def require_idle_settings():
         if (any(agent.active(sid) for sid in agent.tasks) or objectives.active or objectives.planning
                 or commands.active or commands.planning or report_browser.busy):
             raise HTTPException(409, "Stop active runs before changing settings")
+
+    @app.patch("/api/config")
+    async def update_config(body: Preferences):
+        require_idle_settings()
         settings.save_preferences(body)
         prune(settings, db)
         return body.model_dump()
+
+    @app.patch("/api/config/ez")
+    async def set_ez_mode(body: ToggleSetting):
+        require_idle_settings()
+        prefs = settings.prefs.model_copy(update={'ez': body.enabled})
+        settings.save_preferences(prefs)
+        return prefs.model_dump()
 
     @app.get("/api/preflight")
     async def preflight():
@@ -254,7 +264,7 @@ def create_app(settings: Settings | None = None, transport=None):
         return {'enabled': db.local_diagnostic_consent(sid)}
 
     @app.put("/api/sessions/{sid}/yolo")
-    async def set_local_diagnostic_consent(sid: str, body: LocalDiagnosticConsent):
+    async def set_local_diagnostic_consent(sid: str, body: ToggleSetting):
         session(sid)
         db.set_local_diagnostic_consent(sid, body.enabled)
         return {'enabled': body.enabled}

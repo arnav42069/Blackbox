@@ -15,7 +15,7 @@ from ..tools.workspace import normalize_path
 from .scope import Scope, ScopeDenied
 from .ollama_client import OllamaError
 from .goals import GoalController, goal_request, continuation
-from .planner import Planner, classify
+from .planner import Planner, classify, explicit_target
 from .scans import ScanStore, context_records
 from .responses import evidence_summary, milestone, host_fields, host_summary, grounded_timing
 from .vision import observe
@@ -150,11 +150,18 @@ class Agent:
             self.plans[sid] = {'goal': self.db.messages(sid, 1)[0]['content'][:200], 'next_step': 'Ask model for bounded next action', 'last_evidence': None, 'completion_condition': 'Evidence-backed answer or explicit blocking reason'}
             async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
                 session = self.db.session(sid)
-                cap = await self.ollama.capabilities(session['model'])
-                history = await self.history(sid)
                 current = [m for m in self.db.messages(sid, 300) if m['role']=='user'][-1]
                 instruction = current['content']
                 objective_instruction = action_instruction(instruction)
+                if self.settings.prefs.ez and assessment_guard is None:
+                    if current['attachment_ids']:
+                        status, terminal_message = 'unsupported', 'For attachment analysis, turn off EZ and use the existing image workflow.'
+                        return
+                    status, model_turns = await self.run_ez_local(ctx, session['model'], instruction, objective_instruction)
+                    self.event(sid, rid, 'metrics', tool_calls=ctx.calls, http_requests=ctx.requests, model_turns=model_turns)
+                    return
+                cap = await self.ollama.capabilities(session['model'])
+                history = await self.history(sid)
                 assessment_action = local_assessment_request(objective_instruction)
                 if assessment_action and assessment_guard is None:
                     execution_required = {'host.diagnostics'}
@@ -531,6 +538,76 @@ class Agent:
             self.drafts.pop(rid, None)
             self.answers.discard(rid)
             self.plans.pop(sid, None)
+
+    async def run_ez_local(self, ctx, model, instruction, objective):
+        """Use controller-owned, local adapters. Never dispatch a conversational reply."""
+        sid, rid = ctx.sid, ctx.rid
+        target, _ = explicit_target(objective)
+        if target:
+            self.event(sid, rid, 'ez_target_blocked', target=target,
+                       reason='A target mentioned in chat does not grant permission.')
+            self.finish_answer(sid, rid, 'EZ supports local diagnostics and workspace reads. Network targets still require the existing explicit authorization workflow.')
+            return 'unsupported', 0
+
+        assessment = local_assessment_request(objective)
+        if assessment:
+            return await HostAssessment(self, ctx, model).run(assessment, instruction, {}, ez=True)
+
+        sections = host_diagnostic_sections(objective)
+        if sections:
+            self.event(sid, rid, 'objective_criteria', tools=['host.diagnostics'], sections=sections, minimum_executions=1)
+            ctx.require_manual_approval = True
+            result, receipt = await self.execute_tool(ctx, 'host.diagnostics', Diagnostics(sections=sections).model_dump())
+            observation = HostAssessment.observation(result, receipt)
+            status = ('denied' if result.denied_reason else 'completed' if observation['complete']
+                      else 'partial' if result.ok else 'failed')
+            self.event(sid, rid, 'completion_review', decision=status, reason=result.summary, evidence_ids=[receipt])
+            facts = observation['facts']
+            measured = host_summary({'facts': facts, 'tool_id': receipt, 'timestamp': facts['captured_at']}) if facts.get('captured_at') else ''
+            self.finish_answer(sid, rid, f'{result.summary} · Evidence `{receipt}`.' + ('\n\n' + measured if measured else ''))
+            return status, 0
+
+        paths, expected = workspace_requirement(objective)
+        if paths and (expected is None or len(paths) == 1):
+            return await self.run_ez_workspace_reads(ctx, paths, expected), 0
+
+        if (goal_request(instruction) or continuation(instruction) or required_execution(objective, classify(instruction))
+                or re.search(r'^\s*(?:run|execute|retrieve|collect|find|read|open|inspect|check|verify|scan|enumerate)\b', objective, re.I)):
+            self.finish_answer(sid, rid, 'No approved EZ action matches this request. Name an exact local workspace file or request local diagnostics.')
+            return 'unsupported', 0
+
+        answer = await self.ollama.chat(model, bound_context(await self.history(sid), self.settings.prefs.num_ctx))
+        message = answer.get('message')
+        if parse_calls(message) or not isinstance(message.get('content'), str) or not visible_content(message['content']):
+            self.finish_answer(sid, rid, 'The model returned no usable conversational answer. No tool was dispatched.')
+            return 'unsupported', 1
+        self.finish_answer(sid, rid, visible_content(message['content']))
+        return 'answered', 1
+
+    async def run_ez_workspace_reads(self, ctx, paths, expected):
+        sid, rid = ctx.sid, ctx.rid
+        paths = list(dict.fromkeys(normalize_path(self.settings.data_dir / 'workspace', path) for path in paths))
+        self.event(sid, rid, 'objective_criteria', tools=['workspace.read'], workspace_paths=paths,
+                   minimum_executions=len(paths), expected_text=expected)
+        if len(paths) > self.settings.prefs.max_tool_calls:
+            self.finish_answer(sid, rid, 'The requested workspace reads exceed the current tool budget.')
+            return 'checkpointed'
+
+        observations = {}
+        for path in paths:
+            result, receipt = await self.execute_tool(ctx, 'workspace.read', {'path': path})
+            if not result.ok or result.truncated:
+                status = 'denied' if result.denied_reason else 'partial' if observations or result.truncated else 'failed'
+                self.finish_answer(sid, rid, f'{result.summary} · Evidence `{receipt}`.' +
+                                   ('\n\n' + workspace_report(observations, observations) if observations else ''))
+                return status
+            observations[path] = (receipt, result.stdout)
+        matched = expected is None or expected in observations[paths[0]][1]
+        reason = 'All required workspace reads returned evidence.' if matched else 'The required literal was absent.'
+        self.event(sid, rid, 'completion_review', decision='complete' if matched else 'failed',
+                   reason=reason, evidence_ids=[receipt for receipt, _ in observations.values()])
+        self.finish_answer(sid, rid, reason + '\n\n' + workspace_report(paths, observations))
+        return 'completed' if matched else 'failed'
 
     async def execute_tool(self, ctx, name, arguments, rationale=None):
         metadata = {'tool_calls':[{'function':{'name':name, 'arguments':arguments}}]}

@@ -9,6 +9,7 @@ from ..storage.db import now, uid
 from ..storage.files import clean_text
 from ..tools import workspace
 from . import workspace_objective_graph as graph
+from .ollama_client import OllamaError, rejects_response_format
 from .workspace_plan_constraints import (
     PlanConstraintError, outside_workspace, preserve_constraints, preserve_replan_scope,
 )
@@ -154,16 +155,26 @@ class WorkspaceObjectives:
                 try:
                     async with asyncio.timeout(self.settings.prefs.max_wall_seconds):
                         attempts = min(2, self.settings.prefs.max_turns)
+                        schema = graph.PlanProposal.model_json_schema()
                         for attempt in range(1, attempts + 1):
-                            response = await self.ollama.chat(model, messages, response_format=graph.PlanProposal.model_json_schema(), temperature=0)
+                            try:
+                                response = await self.ollama.chat(model, messages, response_format=schema, temperature=0)
+                            except OllamaError as exc:
+                                if schema is None or not rejects_response_format(exc):
+                                    raise
+                                if attempt == attempts:
+                                    raise ValueError('This model rejected structured planning and no planning attempts remain.') from None
+                                schema = None
+                                messages.append({'role': 'user', 'content': 'Return only a JSON plan object. Its fields must match this schema: ' + json.dumps(graph.PlanProposal.model_json_schema())})
+                                continue
                             for field in ('prompt_eval_count', 'eval_count'):
                                 observed = response.get(field)
                                 if type(observed) is int and observed >= 0:
                                     usage[field] = usage.get(field, 0) + observed
                             raw = response.get('message', {}).get('content')
-                            if not isinstance(raw, str) or len(raw) > 24000:
-                                raise ValueError('The model did not return a bounded plan proposal.')
                             try:
+                                if not isinstance(raw, str) or len(raw) > 24000:
+                                    raise ValueError('The model did not return a bounded plan proposal.')
                                 proposal = graph.PlanProposal.model_validate_json(raw)
                                 proposal = preserve_constraints(original, proposal)
                                 if old:

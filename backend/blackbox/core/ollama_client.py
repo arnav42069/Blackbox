@@ -25,6 +25,14 @@ class _ProviderHTTPError(OllamaError):
         self.reason = reason
 
 
+def rejects_response_format(error):
+    if not isinstance(error, _ProviderHTTPError) or error.status_code not in {400, 422}:
+        return False
+    reason = error.reason.lower()
+    return (any(term in reason for term in ('unsupported', 'does not support'))
+            and any(term in reason for term in ('format', 'schema')))
+
+
 def _provider_error_message(reason, status_code=None):
     text = reason.lower()
     if any(detail in text for detail in ('out of memory', 'not enough memory',
@@ -380,8 +388,7 @@ class OllamaClient:
             if not probes['structured']:
                 failure('structured', 'invalid_response', 'Output did not match the required schema and known answer.')
         except _ProviderHTTPError as e:
-            text = e.reason.lower()
-            unsupported = e.status_code in {400, 422} and any(term in text for term in ('unsupported', 'does not support')) and any(term in text for term in ('format', 'schema'))
+            unsupported = rejects_response_format(e)
             failure('structured', 'unsupported' if unsupported else classify(e), e)
         except OllamaError as e:
             failure('structured', classify(e), e)
