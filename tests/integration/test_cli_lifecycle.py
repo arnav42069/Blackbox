@@ -102,7 +102,7 @@ def test_real_kill_from_unrelated_directory(backends):
     assert 'No running BlackBox instance found' in command(data,'kill').stdout
 
 
-def test_restart_preserves_config_fresh_auth_and_revokes_scope(backends):
+def test_restart_preserves_browser_trust_and_revokes_scope(backends):
     data,config,port,old,log=backends()
     token=pair_url(log)
     base=f'http://127.0.0.1:{port}'
@@ -123,10 +123,14 @@ def test_restart_preserves_config_fresh_auth_and_revokes_scope(backends):
     assert str(fresh.process.pid) in result.stdout
     with httpx.Client(base_url=base,trust_env=False,headers={'Origin':base}) as client:
         assert client.post('/api/pair',json={'token':token}).status_code==401
+        client.headers['Authorization']='Bearer '+bearer
+        assert client.get(f'/api/sessions/{sid}').json()['scope'] is None
         new_bearer=client.post('/api/pair',json={'token':new_token}).json()['token']
         assert new_bearer!=bearer
         client.headers['Authorization']='Bearer '+new_bearer
         assert client.get(f'/api/sessions/{sid}').json()['scope'] is None
+        assert command(data,'revoke-browsers').returncode == 0
+        assert client.get(f'/api/sessions/{sid}').status_code == 401
     assert '#pair=' not in (data/'server.log').read_text()
     assert 'pairing' not in (data/'instance.json').read_text()
     assert len(manager.discover(data))==1
@@ -251,7 +255,7 @@ def test_concurrent_restart_does_not_duplicate(backends):
 def test_help_and_offline_doctor_are_backward_compatible(tmp_path):
     data=tmp_path/'data'
     result=command(data,'--help')
-    assert result.returncode==0 and '{doctor,kill,restart,status}' in result.stdout
+    assert result.returncode==0 and '{doctor,kill,restart,status,pair,revoke-browsers}' in result.stdout
     assert not data.exists()
     # Own this port without listening: connection refused, no unrelated Ollama contacted.
     with socket.socket() as sock:

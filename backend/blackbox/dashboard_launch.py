@@ -18,7 +18,8 @@ def present(data, port, focus=False, terminal=False):
     if graphical:
         subprocess.run([helper, link], check=True)
     else:
-        print('Pairing URL (one use, 120 seconds):', link, flush=True)
+        print('Pairing URL:', link, flush=True)
+        print('One use, expires in 120 seconds. Keep private.', flush=True)
 
 
 def open_dashboard(pair_only=False):

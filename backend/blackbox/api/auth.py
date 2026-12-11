@@ -4,6 +4,7 @@ from contextlib import closing, contextmanager
 import hashlib
 import os
 import sqlite3
+import stat
 import secrets
 import time
 
@@ -15,7 +16,12 @@ class TrustedBrowsers:
     def __init__(self, data_dir):
         self.path = data_dir / 'browser-auth.sqlite3'
         fd = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        os.close(fd)
+        try:
+            info = os.fstat(fd)
+            if info.st_uid != os.getuid() or info.st_mode & 0o077 or not stat.S_ISREG(info.st_mode):
+                raise ValueError("Expected a private, user-owned browser trust database")
+        finally:
+            os.close(fd)
         with self.connection() as db:
             db.execute('CREATE TABLE IF NOT EXISTS tickets (digest TEXT PRIMARY KEY, expires REAL NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS browsers (digest TEXT PRIMARY KEY)')
