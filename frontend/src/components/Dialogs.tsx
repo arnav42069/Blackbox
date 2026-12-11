@@ -58,26 +58,63 @@ export function capabilityStatus(model: any, kind: 'vision' | 'tools' | 'structu
   return diagnostic ? `probe failed: ${diagnostic.message}` : 'unprobed';
 }
 
+function modelMetadata(model: any) {
+  if (!model) return [];
+  const fields: string[] = [];
+  if (typeof model.completion_advertised === 'boolean') fields.push(`Completion advertised ${model.completion_advertised ? 'yes' : 'no'}`);
+  if (typeof model.completion_only_advertised === 'boolean') fields.push(`Completion-only metadata ${model.completion_only_advertised ? 'yes' : 'no'}`);
+  if (typeof model.thinking === 'boolean') fields.push(`Thinking advertised ${model.thinking ? 'yes' : 'no'}`);
+  if (Number.isSafeInteger(model.context_max_advertised)) fields.push(`Model-declared context limit ${model.context_max_advertised} tokens`);
+  if (Number.isSafeInteger(model.context_requested)) fields.push(`Requested context ${model.context_requested} tokens`);
+  return fields;
+}
+
 export function SettingsDialog({release,prefs,models,selectedModel,close,saved,error,refresh}:any) {
   useModalFocus(close);
   const [localError,setLocalError]=useState('');
   const [value,setValue]=useState({...prefs});
   const [probing,setProbing]=useState(false);
   const [probe,setProbe]=useState('');
-  const [profiles,setProfiles]=useState<any[]>([]);
+  const [probeTarget,setProbeTarget]=useState<string>(selectedModel || prefs.model);
+  const [probeError,setProbeError]=useState('');
+  const [probeResult,setProbeResult]=useState<any>(null);
+  const [profiles,setProfiles]=useState<any[]|null>(null);
+  const [loadingProfiles,setLoadingProfiles]=useState(false);
+  const [profileError,setProfileError]=useState('');
+  const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
+  async function checkProfiles() {
+    setLoadingProfiles(true);
+    setProfiles(null);
+    setProfileError('');
+    try {
+      setProfiles(await api('/ssh-profiles'));
+    } catch (err) {
+      setProfileError(String(err));
+    } finally {
+      setLoadingProfiles(false);
+    }
+  }
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
   async function submit(e:Event) {e.preventDefault();try {saved(await api('/config',{method:'PATCH',body:JSON.stringify(value)}));close();}catch(e){setLocalError(String(e));error(String(e));}}
   async function runProbe() {
-    const target = selectedModel || value.model;
+    const target = probeTarget;
+    setProbeError('');
+    setProbeResult(null);
     setProbing(true);
     setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
     try {
       const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST'});
+      setProbeResult(result);
       const measured = {...result, probes: result};
       setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
-      await refresh();
-    } catch (error) {
-      setProbe(String(error));
+      try {
+        await refresh();
+      } catch (err) {
+        setProbeError(`The probe finished. Model list refresh failed. ${String(err)}`);
+      }
+    } catch (err) {
+      setProbe('');
+      setProbeError(String(err));
     } finally {
       setProbing(false);
     }
@@ -85,8 +122,11 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
   return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" onSubmit={submit}><h2>Settings</h2>
     {release && <p aria-label="Running release">BlackBox {release.version} · {release.commit ?
       <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
-    <label class="field">Default model<select value={value.model} onChange={e=>change('model',e.currentTarget.value)}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);setProbeTarget(model);setProbeResult(null);setProbe('');setProbeError('');}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <small class="field">Probe model <code>{probeTarget}</code></small>
+    {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
     <button type="button" disabled={probing} onClick={runProbe}>Probe capabilities</button>{probe&&<p role="status">{probe}</p>}
+    {probeError && <p role="alert" class="error">{probeError}</p>}
     <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
     <label class="field">HTTP requests per second<input type="number" min="1" max="5" value={value.http_rate} onInput={e=>change('http_rate',Number(e.currentTarget.value))}/></label>
@@ -98,7 +138,11 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     <label class="field">Tool budget (1–20)<input type="number" min="1" max="20" value={value.max_tool_calls} onInput={e=>change('max_tool_calls',Number(e.currentTarget.value))}/></label>
     <label class="field">Retention days<input type="number" min="1" max="365" value={value.retention_days} onInput={e=>change('retention_days',Number(e.currentTarget.value))}/></label>
     <p><label><input type="checkbox" checked={value.visual_effects} onChange={e=>change('visual_effects',e.currentTarget.checked)}/> Subtle header texture</label></p>
-    <button type="button" onClick={()=>api('/ssh-profiles').then(setProfiles).catch(e=>error(String(e)))}>Check SSH profiles</button>{profiles.map(p=><p><code>{p.name}: {p.host}:{p.port}</code></p>)}
+    <button type="button" disabled={loadingProfiles} onClick={checkProfiles}>Check SSH profiles</button>
+    {loadingProfiles && <p role="status">Reading local SSH profiles…</p>}
+    {profileError && <p role="alert" class="error">{profileError}</p>}
+    {profiles && <div role="status">{profiles.length===0 ? 'No SSH profiles configured.' :
+      profiles.map(p=><p key={p.name}><code>{p.name}: {p.host}:{p.port}</code></p>)}</div>}
     <small class="field">SSH profiles are configured locally. Keys and credentials never enter model messages. See README.md.</small>
     <div role="alert" class="error">{localError}</div><div class="row"><button type="button" onClick={close}>Cancel</button><button class="primary" disabled={probing}>Save settings</button></div>
   </form></div>;
