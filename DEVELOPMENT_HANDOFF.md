@@ -85,3 +85,11 @@ From the composer, try `Read workspace note.txt and verify it contains "ready".`
 EZ also handles fixed local diagnostics and the existing multi-step local assessment. The controller selects pending checks from persisted task state. It honors manual approval and any explicit session consent for fixed diagnostics. After an interruption, send `Resume local assessment` to continue from saved receipts. The workspace planner can retry a rejected Ollama format using plain JSON, with the same schema, workspace and exact-plan approval checks.
 
 EZ does not reuse cross-session target authorization or execute network actions from chat. Keep using the explicit advanced workflow for authorized targets. Turn EZ off for image analysis. The branch has not been deployed or merged into the migration bundle.
+
+## Integrated EZ preview
+
+The development branch now includes the EZ local workflow and the Settings repair. Probe capabilities reports the selected model, distinguishes Ollama metadata from verification, and keeps a measured result if refreshing the model list fails. Check SSH profiles reports an empty result or an error inside Settings. It reads configured profile metadata without connecting to a remote host.
+
+The desktop development installer uses the existing isolated preview directories on port 8877. To pair that preview on the desktop or through a Termius local forward to the same port, run `blackbox-edge-preview pair`. The command prints a new 120-second link without restarting the backend. On the laptop, use the portable `blackbox pair` command above.
+
+EZ may recognize a destination matching an exact, valid authorization entry in the current session. This is advisory. It does not copy scope between sessions or dispatch a network action. Continue to use the explicit approved observation workflow for defensive network checks.
