@@ -21,7 +21,7 @@
 
 ## Overview
 
-BlackBox is a local Ollama chat workbench for security learning and **explicitly authorized** testing. It provides a browser interface, durable conversations, live tool evidence, image support and a Python-enforced execution policy. The model can request bounded operations, but authorization is checked independently by the backend.
+BlackBox is a local Ollama chat workbench for security testing and **explicitly authorized** testing. It provides a browser interface, durable conversations, live tool evidence, image support and a Python-enforced execution policy. The model can request bounded operations, but authorization is checked independently by the backend. The model can ask to perform an action, but it cannot grant itself permission to perform that action.
 
 > [!IMPORTANT]
 > BlackBox is not an autonomous exploitation framework. It intentionally does **not** expose arbitrary shell execution, credential attacks, remote writes, password guessing or privilege escalation. Use it only on systems you own or have explicit permission to assess.
