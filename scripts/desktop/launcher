@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -eu
+release=$(readlink -f "$HOME/.local/opt/blackbox/production")
+unset PYTHONPATH
+runtime="/run/user/$(id -u)"
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -O "$runtime" && -S "$runtime/bus" ]]; then
+  export XDG_RUNTIME_DIR="$runtime"
+fi
+export BLACKBOX_DATA_DIR="${BLACKBOX_DATA_DIR:-$HOME/.local/share/blackbox}"
+if [[ "$BLACKBOX_DATA_DIR" == "$HOME/.local/share/blackbox" ]]; then
+  export BLACKBOX_DESKTOP_HELPER="$release/dashboard"
+  if [[ $# == 0 ]]; then
+    exec "$release/.venv/bin/python" -I -c 'from blackbox.dashboard_launch import open_dashboard; open_dashboard()'
+  fi
+fi
+exec "$release/.venv/bin/blackbox" "$@"

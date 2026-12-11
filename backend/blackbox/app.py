@@ -109,7 +109,7 @@ def create_app(settings: Settings | None = None, transport=None):
     settings.prepare()
     db = Database(settings.data_dir / "blackbox.db")
     prune(settings, db)
-    auth = Auth()
+    auth = Auth(settings.data_dir)
     ollama = OllamaClient(settings, db, transport)
     agent = Agent(settings, db, ollama)
     from .core.workspace_objectives import WorkspaceObjectives
@@ -182,7 +182,7 @@ def create_app(settings: Settings | None = None, transport=None):
     async def pair(body: Pair):
         token = auth.exchange(body.token)
         if not token:
-            raise HTTPException(401, "Pairing link expired or already used. Restart BlackBox for a new link.")
+            raise HTTPException(401, "Pairing link expired or already used. Run blackbox pair for a new link.")
         return {"token": token}
 
     @app.get("/api/config")

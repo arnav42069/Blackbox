@@ -1,22 +1,72 @@
 from __future__ import annotations
 
+from contextlib import closing, contextmanager
+import hashlib
+import os
+import sqlite3
+import stat
 import secrets
 import time
 
 from starlette.responses import JSONResponse
 
 
-class Auth:
-    def __init__(self):
-        self.bearer = secrets.token_urlsafe(48)
-        self.pairing = secrets.token_urlsafe(32)
-        self.pairing_deadline = time.monotonic() + 120
+class TrustedBrowsers:
+    """Only hashes persist. A pairing ticket is consumed in the same transaction as issuance."""
+    def __init__(self, data_dir):
+        self.path = data_dir / 'browser-auth.sqlite3'
+        fd = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            info = os.fstat(fd)
+            if info.st_uid != os.getuid() or info.st_mode & 0o077 or not stat.S_ISREG(info.st_mode):
+                raise ValueError("Expected a private, user-owned browser trust database")
+        finally:
+            os.close(fd)
+        with self.connection() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS tickets (digest TEXT PRIMARY KEY, expires REAL NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS browsers (digest TEXT PRIMARY KEY)')
+
+    @contextmanager
+    def connection(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            yield db
+
+    @staticmethod
+    def digest(value):
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    def ticket(self):
+        token = secrets.token_urlsafe(32)
+        with self.connection() as db:
+            db.execute('DELETE FROM tickets WHERE expires <= ?', (time.time(),))
+            db.execute('INSERT INTO tickets VALUES (?,?)', (self.digest(token), time.time()+120))
+        return token
 
     def exchange(self, token):
-        if time.monotonic() > self.pairing_deadline or not self.pairing or not secrets.compare_digest(token, self.pairing):
-            return None
-        self.pairing = ""
-        return self.bearer
+        with self.connection() as db:
+            if db.execute('DELETE FROM tickets WHERE digest=? AND expires>?', (self.digest(token), time.time())).rowcount != 1:
+                return None
+            bearer = secrets.token_urlsafe(48)
+            db.execute('INSERT INTO browsers VALUES (?)', (self.digest(bearer),))
+            return bearer
+
+    def accepts(self, authorization):
+        prefix = 'Bearer '
+        if not authorization.startswith(prefix):
+            return False
+        with self.connection() as db:
+            return db.execute('SELECT 1 FROM browsers WHERE digest=?', (self.digest(authorization[len(prefix):]),)).fetchone() is not None
+
+    def revoke_all(self):
+        with self.connection() as db:
+            db.execute('DELETE FROM tickets')
+            db.execute('DELETE FROM browsers')
+
+
+class Auth(TrustedBrowsers):
+    def __init__(self, data_dir):
+        super().__init__(data_dir)
+        self.pairing = self.ticket()
 
 
 def error_response(code, message, status=400):
@@ -40,7 +90,7 @@ class SecurityMiddleware:
         elif path.startswith("/api/") and path != "/api/health":
             if (headers.get("origin") is not None and headers.get("origin") != origin) or headers.get("origin", headers.get("x-blackbox-origin")) != origin:
                 response = error_response("ORIGIN_DENIED", "Missing or invalid same-origin header", 403)
-            elif path != "/api/pair" and not secrets.compare_digest(headers.get("authorization", ""), "Bearer " + self.auth.bearer):
+            elif path != "/api/pair" and not self.auth.accepts(headers.get("authorization", "")):
                 response = error_response("AUTH_REQUIRED", "Pair this tab with the short-lived link from BlackBox", 401)
         try:
             size = int(headers.get("content-length", "0"))
