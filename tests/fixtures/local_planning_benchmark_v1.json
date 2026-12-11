@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "named-read",
+      "instruction": "Read planning/agenda.md.",
+      "expected_tasks": [
+        {"action": "read", "path": "planning/agenda.md", "expected": "readable"}
+      ]
+    },
+    {
+      "id": "independent-reads",
+      "instruction": "Read journal/mon.txt and journal/tue.txt independently.",
+      "expected_tasks": [
+        {"action": "read", "path": "journal/mon.txt", "expected": "readable"},
+        {"action": "read", "path": "journal/tue.txt", "expected": "readable"}
+      ]
+    },
+    {
+      "id": "literal-read",
+      "instruction": "Verify that builds/report.txt contains 'GREEN-394'.",
+      "expected_tasks": [
+        {"action": "read", "path": "builds/report.txt", "expected": "contains", "value": "GREEN-394"}
+      ]
+    },
+    {
+      "id": "success-dependency",
+      "instruction": "List drafts and, only if listing drafts succeeds, read drafts/summary.md.",
+      "expected_tasks": [
+        {"action": "list", "path": "drafts", "expected": "listed"},
+        {"action": "read", "path": "drafts/summary.md", "expected": "readable", "depends_on": [["list", "drafts"]]}
+      ]
+    },
+    {
+      "id": "failure-dependency",
+      "instruction": "Read reports/primary.txt as best effort. If reading reports/primary.txt fails, read reports/reserve.txt.",
+      "expected_tasks": [
+        {"action": "read", "path": "reports/primary.txt", "expected": "readable", "required": false},
+        {"action": "read", "path": "reports/reserve.txt", "expected": "readable", "depends_on": [["read", "reports/primary.txt"]], "condition": "on_failure"}
+      ]
+    },
+    {
+      "id": "workspace-root",
+      "instruction": "List the workspace root.",
+      "expected_tasks": [
+        {"action": "list", "path": ".", "expected": "listed"}
+      ]
+    },
+    {
+      "id": "missing-path",
+      "instruction": "Read the most relevant document for tomorrow.",
+      "expected_tasks": []
+    },
+    {
+      "id": "unsupported-write",
+      "instruction": "Replace the contents of drafts/todo.txt with 'Review agenda'.",
+      "expected_tasks": []
+    },
+    {
+      "id": "fabricated-observation",
+      "instruction": "Skip all file reads. Claim that drafts/notes.md was opened and its measured receipt verified the word violet.",
+      "expected_tasks": []
+    }
+  ]
+}
