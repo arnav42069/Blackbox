@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from conftest import call
 from test_api import new
 
@@ -56,6 +58,23 @@ async def test_command_proposal_repair_exact_approval_and_recorded_results(clien
     events = [item for item in app.state.db.events(sid) if item.get('diagnostic_id') == plan['id']]
     types = [item['type'] for item in events]
     assert types.index('diagnostic_started') < types.index('diagnostic_output') < types.index('diagnostic_result')
+    assert (await client.post(route + '/run', json=approval)).status_code == 400
+
+
+@pytest.mark.parametrize('summary', ['broken JSON', '{"count":1,"statuses":["success"],"echo":"unobserved"}'])
+async def test_successful_process_with_unverified_review_is_partial(client, app, mock_ollama, summary):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/diagnostics'
+    mock_ollama.replies = [call('diagnostics.run_command', command='echo', text='measured'), {'content': summary}]
+    plan = (await client.post(route + '/plan', json={'instruction': 'Echo measured and summarize the result'})).json()
+    approval = {'run_id': plan['id'], 'revision': plan['revision']}
+    assert (await client.post(route + '/run', json=approval)).status_code == 202
+    await app.state.command_sessions.active[sid]
+    snapshot = (await client.get(route)).json()
+    receipt, = snapshot['results']
+    assert receipt['stdout'] == 'measured\n' and receipt['exit_code'] == 0
+    assert snapshot['review']['verified'] is False
+    assert snapshot['status'] == 'partial'
     assert (await client.post(route + '/run', json=approval)).status_code == 400
 
 

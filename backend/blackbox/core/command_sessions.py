@@ -193,7 +193,8 @@ class CommandSessions:
                         note = 'Process results were recorded. The model did not accurately summarize them.'
                 except Exception:
                     note = 'Process results were recorded. The model could not summarize them.'
-                status = ('completed' if all(item['status'] == 'success' for item in results)
+                review_verified = review is not None and review['verified']
+                status = ('completed' if review_verified and all(item['status'] == 'success' for item in results)
                           else 'partial' if any(item['status'] == 'success' for item in results)
                           else 'failed')
                 self._finish(sid, run_id, status, note, review)
