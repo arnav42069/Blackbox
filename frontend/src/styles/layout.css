@@ -5,9 +5,14 @@
 .topbar select { min-width:0; }
 .panel-toggle[aria-expanded="true"] { color:var(--bt-accent); }
 .panel-pending { display:inline-block; width:6px; height:6px; margin-left:5px; border-radius:50%; background:var(--bt-accent); vertical-align:middle; }
-.panes { position:relative; display:grid; grid-template-columns:var(--sessions-width,224px) var(--sessions-divider,6px) minmax(0,1fr) var(--activity-divider,6px) var(--activity-width,340px); min-height:0; }
+.panes { position:relative; display:grid; grid-template-columns:var(--sessions-width,224px) var(--sessions-divider,6px) minmax(0,1fr) var(--activity-divider,6px) var(--activity-width,340px); grid-template-rows:minmax(0,1fr); min-height:0; }
 .panes[data-resizing="true"],.panes[data-resizing="true"] * { user-select:none; cursor:col-resize; }
-.sessions,.activity { min-width:0; display:flex; flex-direction:column; background:var(--surface-1); overflow:auto; }
+.sessions,.activity { min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--surface-1); overflow:hidden; }
+.sessions > :not(.session-list),.activity > .pane-title { flex:none; }
+.session-list,.activity-log { flex:1; min-height:0; }
+.session-list { display:flex; flex-direction:column; overflow:auto; }
+.session-list > * { flex-shrink:0; }
+.session-list,.activity-log,.transcript { overscroll-behavior-y:contain; }
 .sessions { grid-column:1; grid-row:1; }
 .activity { grid-column:5; grid-row:1; }
 :where(.panes[data-sessions="collapsed"]) > .sessions,
@@ -72,6 +77,11 @@
 }
 @media(max-width:719px),(pointer:coarse) {
   .workbench { position:fixed; left:0; right:0; top:var(--visible-top,0px); height:var(--visible-height,100dvh); padding-top:env(safe-area-inset-top,0px); padding-left:env(safe-area-inset-left,0px); padding-right:env(safe-area-inset-right,0px); }
+}
+@media(pointer:coarse) {
+  .composer-area {padding-bottom:max(8px,env(safe-area-inset-bottom));}
+  .composer textarea {font-size:16px;}
+  .activity-log .tool-card pre {max-height:none; overflow-x:auto; white-space:pre-wrap; overflow-wrap:anywhere;}
 }
 @media(max-width:719px) {
   .workbench { grid-template-rows:44px minmax(0,1fr); }
