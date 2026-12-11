@@ -81,7 +81,7 @@ function collapseThreshold(panes: HTMLElement | null) {
 
 export function useWorkspacePanels(authenticated: boolean) {
   const [layout, setLayout] = useState(() => readLocal() ?? defaults);
-  const [viewport, setViewport] = useState(() => window.innerWidth);
+  const [viewport, setViewport] = useState(() => document.documentElement.clientWidth);
   const [drawer, setDrawer] = useState<Side | null>(null);
   const layoutRef = useRef(layout);
   const requests = useRef<Promise<unknown>>(Promise.resolve());
@@ -90,9 +90,15 @@ export function useWorkspacePanels(authenticated: boolean) {
   const widths = fit(layout, viewport);
 
   useEffect(() => {
-    const resize = () => setViewport(window.innerWidth);
+    const resize = () => setViewport(document.documentElement.clientWidth);
+    const media = sides.map(side => matchMedia('(min-width:' + limits[side].dockAt + 'px)'));
+    media.forEach(query => query.addEventListener('change', resize));
+    resize();
     window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('resize', resize);
+      media.forEach(query => query.removeEventListener('change', resize));
+    };
   }, []);
   useLayoutEffect(() => {
     if (panes.current?.dataset.resizing !== 'true' && panes.current) paint(panes.current, widths);
@@ -170,7 +176,7 @@ export function useWorkspacePanels(authenticated: boolean) {
     drawerOpen: (side: Side) => drawer === side && !docked(side, viewport),
     closeDrawer: (side: Side) => setDrawer(current => current === side ? null : current),
     revealApproval: () => {
-      if (!docked('activity', window.innerWidth)) setDrawer('activity');
+      if (!docked('activity', document.documentElement.clientWidth)) setDrawer('activity');
     },
   };
 }

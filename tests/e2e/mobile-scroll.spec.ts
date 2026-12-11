@@ -45,8 +45,8 @@ test('landscape swipes scroll each pane independently and retain the transcript 
   await swipe(cdp,transcript,120);
   await expect.poll(()=>offset(transcript)).toBeLessThan(beforeTranscript-50);
   await expect.poll(async ()=>(await row.boundingBox())!.y).toBeLessThanOrEqual(scrolledRow);
-  await page.getByRole('button',{name:'Activity',exact:true}).tap();
   const activity=page.locator('.activity-log');
+  if (!(await activity.isVisible())) await page.getByRole('button',{name:'Activity',exact:true}).tap();
   await expect(activity).toBeVisible();
   await swipe(cdp,activity,-100);
   await expect.poll(()=>offset(activity)).toBeGreaterThan(0);
