@@ -60,6 +60,9 @@ class Database:
         CREATE TABLE IF NOT EXISTS host_assessments (
             session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,
             payload_json TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ez_workspace_read_state (
+            session_id TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,
+            payload_json TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS defensive_assessments (
             id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
             created_at REAL NOT NULL, payload_json TEXT NOT NULL);

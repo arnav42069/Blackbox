@@ -21,6 +21,7 @@ from .responses import evidence_summary, milestone, host_fields, host_summary, g
 from .vision import observe
 from .context import complete_tool_messages, bound_context
 from .host_assessment import HostAssessment, local_assessment_request
+from .ez_workspace import EZWorkspaceReads
 from .completion import (
     CompletionReview, LOCAL_IMAGE_AND_HOST, LOCAL_PREFLIGHT_AND_LIST, REVIEW_TOOL, REVIEW_INSTRUCTION,
     action_instruction, host_diagnostic_sections, local_completion_problem, requested_get, required_execution, unfinished_promise,
@@ -579,9 +580,12 @@ class Agent:
             self.finish_answer(sid, rid, f'{result.summary} · Evidence `{receipt}`.' + ('\n\n' + measured if measured else ''))
             return status, 0
 
+        if re.fullmatch(r'\s*(?:resume|continue)\s+(?:the\s+)?(?:EZ\s+)?workspace\s+reads[.!]?\s*', objective, re.I):
+            return await EZWorkspaceReads(self, ctx).run(), 0
+
         paths, expected = workspace_requirement(objective)
         if paths and (expected is None or len(paths) == 1):
-            return await self.run_ez_workspace_reads(ctx, paths, expected), 0
+            return await EZWorkspaceReads(self, ctx).run(paths, expected), 0
 
         if (goal_request(instruction) or continuation(instruction) or required_execution(objective, classify(instruction))
                 or re.search(r'^\s*(?:run|execute|retrieve|collect|find|read|open|inspect|check|verify|scan|enumerate)\b', objective, re.I)):
@@ -595,31 +599,6 @@ class Agent:
             return 'unsupported', 1
         self.finish_answer(sid, rid, visible_content(message['content']))
         return 'answered', 1
-
-    async def run_ez_workspace_reads(self, ctx, paths, expected):
-        sid, rid = ctx.sid, ctx.rid
-        paths = list(dict.fromkeys(normalize_path(self.settings.data_dir / 'workspace', path) for path in paths))
-        self.event(sid, rid, 'objective_criteria', tools=['workspace.read'], workspace_paths=paths,
-                   minimum_executions=len(paths), expected_text=expected)
-        if len(paths) > self.settings.prefs.max_tool_calls:
-            self.finish_answer(sid, rid, 'The requested workspace reads exceed the current tool budget.')
-            return 'checkpointed'
-
-        observations = {}
-        for path in paths:
-            result, receipt = await self.execute_tool(ctx, 'workspace.read', {'path': path})
-            if not result.ok or result.truncated:
-                status = 'denied' if result.denied_reason else 'partial' if observations or result.truncated else 'failed'
-                self.finish_answer(sid, rid, f'{result.summary} · Evidence `{receipt}`.' +
-                                   ('\n\n' + workspace_report(observations, observations) if observations else ''))
-                return status
-            observations[path] = (receipt, result.stdout)
-        matched = expected is None or expected in observations[paths[0]][1]
-        reason = 'All required workspace reads returned evidence.' if matched else 'The required literal was absent.'
-        self.event(sid, rid, 'completion_review', decision='complete' if matched else 'failed',
-                   reason=reason, evidence_ids=[receipt for receipt, _ in observations.values()])
-        self.finish_answer(sid, rid, reason + '\n\n' + workspace_report(paths, observations))
-        return 'completed' if matched else 'failed'
 
     async def execute_tool(self, ctx, name, arguments, rationale=None):
         metadata = {'tool_calls':[{'function':{'name':name, 'arguments':arguments}}]}

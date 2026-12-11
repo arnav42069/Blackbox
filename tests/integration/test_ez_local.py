@@ -127,3 +127,35 @@ async def test_ez_surfaces_saved_exact_target_without_granting_or_dispatching(cl
         assert phrase in event['reason']
     assert (await client.get(route+'/tool-events')).json() == []
     assert not mock_ollama.requests
+
+
+async def test_ez_workspace_resume_skips_verified_reads_and_is_session_local(client, app, mock_ollama):
+    import asyncio
+
+    sid, other = await new(client), await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    app.state.settings.prefs.mode = 'manual'
+    root = app.state.settings.data_dir / 'workspace'
+    (root/'first.txt').write_text('measured first\n')
+    (root/'second.txt').write_text('measured second\n')
+    route = f'/api/sessions/{sid}'
+    await client.post(route+'/messages', data={'text':'Read workspace first.txt then read workspace second.txt.'})
+    first = await approve_next(client, app, sid)
+    async with asyncio.timeout(5):
+        while not app.state.agent.approvals:
+            await asyncio.sleep(.01)
+    await app.state.agent.cancel(sid)
+    state = json.loads(app.state.db.one(
+        'SELECT payload_json FROM ez_workspace_read_state WHERE session_id=?',(sid,))['payload_json'])
+    assert state['receipts'] == {'first.txt':first} and state['spent'] == 2
+
+    await client.post(f'/api/sessions/{other}/messages', data={'text':'Resume workspace reads'})
+    assert (await finish(app, other))['status'] == 'unsupported'
+    await client.post(route+'/messages', data={'text':'Resume workspace reads'})
+    second = await approve_next(client, app, sid)
+    assert (await finish(app, sid))['status'] == 'completed'
+    started = [e['tool_id'] for e in app.state.db.events(sid) if e['type']=='tool_started']
+    assert started == [first, second]
+    review = [e for e in app.state.db.events(sid) if e['type']=='completion_review'][-1]
+    assert review['evidence_ids'] == [first,second]
+    assert not mock_ollama.requests

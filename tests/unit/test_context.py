@@ -21,3 +21,11 @@ def test_context_trims_complete_old_groups_and_compacts_observations():
     assert bounded[1]['content']=='current'
     assert json.loads(bounded[-1]['content'])['tool_id']=='real-id'
     assert len(bounded[-1]['content'])<2000
+
+
+def test_unmatched_observation_is_not_reintroduced_with_a_valid_call():
+    assistant = {**call('workspace.read', path='one.txt'), 'role':'assistant'}
+    valid = {'role':'tool','tool_name':'workspace.read','content':'{"tool_id":"measured"}'}
+    orphan = {'role':'tool','tool_name':'workspace.list','content':'{"tool_id":"unmatched"}'}
+    result = complete_tool_messages([assistant, orphan, valid])
+    assert result == [assistant, valid]

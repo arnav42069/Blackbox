@@ -14,16 +14,17 @@ def complete_tool_messages(group):
                 observations.append(group[j])
                 j += 1
             remaining = list(observations)
-            valid_calls = []
+            valid_calls, matched_observations = [], []
             for call in message['tool_calls']:
                 name = call['function']['name']
                 match = next((m for m in remaining if m.get('tool_name') == name), None)
                 if match is not None:
                     valid_calls.append(call)
                     remaining.remove(match)
+                    matched_observations.append(match)
             if valid_calls:
                 result.append({**message, 'tool_calls': valid_calls})
-                result.extend(observations)
+                result.extend(matched_observations)
             elif message.get('content'):
                 result.append({'role': 'assistant', 'content': message['content']})
             i = j
@@ -38,15 +39,22 @@ def complete_tool_messages(group):
 def bound_context(messages, num_ctx):
     # Conservative character budget; keep the current user and structured call/result pairs.
     budget = max(4000, min(24000, num_ctx * 2))
+    def message_cost(message):
+        return len(message.get('content', '')) + len(json.dumps(message.get('tool_calls', [])))
+
     result = list(messages)
-    def cost():
-        return sum(len(m.get('content', '')) + len(json.dumps(m.get('tool_calls', []))) for m in result)
-    while cost() > budget:
-        users = [i for i,m in enumerate(result) if m['role'] == 'user']
-        if len(users) < 2:
-            break
-        result = result[:users[0]] + result[users[1]:]
-    if cost() > budget:
+    costs = [message_cost(message) for message in result]
+    total = sum(costs)
+    users = [index for index, message in enumerate(result) if message['role'] == 'user']
+    if users and total > budget:
+        first, start = users[0], users[0]
+        for next_user in users[1:]:
+            total -= sum(costs[start:next_user])
+            start = next_user
+            if total <= budget:
+                break
+        result = result[:first] + result[start:]
+    if total > budget:
         # Older observations remain attributable, but their raw content need not fill context forever.
         for i,m in enumerate(result):
             if m['role'] == 'tool' and len(m.get('content', '')) > 1600:
@@ -59,6 +67,7 @@ def bound_context(messages, num_ctx):
                     result[i] = {**m, 'content': json.dumps(record)}
                 except ValueError:
                     result[i] = {**m, 'content': m['content'][:1500]}
-                if cost() <= budget:
+                total += message_cost(result[i]) - message_cost(m)
+                if total <= budget:
                     break
     return result

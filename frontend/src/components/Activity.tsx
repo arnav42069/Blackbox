@@ -5,6 +5,7 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
   const [expanded, setExpanded] = useState<Record<string,boolean>>({});
   const tools = new Map<string,any>();
   const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
+  const ezWorkspace = events.findLast(event => event.type === 'ez_workspace_progress');
   const ezTarget = events.findLast(event => event.type === 'ez_target_blocked' && event.run_id === activeRun);
   const criteria = events.findLast(event => event.type === 'objective_criteria' && event.run_id === activeRun);
   const latestAssessment = events.findLast(event => event.type === 'host_assessment_state')?.assessment;
@@ -38,6 +39,13 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
       </li>)}</ul>
       {!['active','completed'].includes(assessment.status) && <p>Send “Resume local assessment” to continue unfinished checks.</p>}
     </section>}
+    {ezWorkspace && <div class="log-entry" aria-label="EZ workspace progress">
+      <strong>Workspace reads · {ezWorkspace.observed}/{ezWorkspace.total} verified</strong>
+      <p>{ezWorkspace.remaining_budget} actions remaining</p>
+      {ezWorkspace.status === 'active' && ezWorkspace.run_id === activeRun &&
+        events.some(e => e.run_id === activeRun && ['run_finished','run_cancelled','run_failed'].includes(e.type)) &&
+        <p>Send “Resume workspace reads” to continue an interrupted objective.</p>}
+    </div>}
     {ezTarget && <div class="log-entry" role="status">Target {ezTarget.target}<p>{ezTarget.reason}</p></div>}
     {criteria && <div class="log-entry">objective criteria
       <p>{(criteria.workspace_paths?.length ? criteria.workspace_paths : criteria.tools)?.join(', ')}</p>
