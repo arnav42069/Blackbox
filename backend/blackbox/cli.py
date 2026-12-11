@@ -11,7 +11,7 @@ def main():
     import os
     from .processes import InstanceError
     parser = argparse.ArgumentParser(description="BlackBox — scoped local Ollama workbench")
-    parser.add_argument("command", nargs="?", choices=["doctor", "kill", "restart", "status"],
+    parser.add_argument("command", nargs="?", choices=["doctor", "kill", "restart", "status", "pair", "revoke-browsers"],
                         help="doctor: diagnostics; kill: safely stop backend; restart: start fresh; status: process, lock, port and health")
     parser.add_argument("--no-browser", action="store_true", default=None)
     parser.add_argument("--port", type=int, help="Listening port (default 8765; restart preserves existing port)")
@@ -34,7 +34,19 @@ def main():
         if args.model is not None:
             from .settings import Preferences
             Preferences(model=args.model)
-        if args.command == 'status':
+        if args.command == 'revoke-browsers':
+            from .api.auth import TrustedBrowsers
+            from .processes import private_directory
+            TrustedBrowsers(private_directory(settings.data_dir)).revoke_all()
+            print('Browser credentials and outstanding pairing links revoked.')
+        elif args.command == 'pair':
+            from .dashboard_launch import present
+            from .processes import select_instance, wait_healthy
+            instance = select_instance(settings.data_dir)
+            if not instance: raise InstanceError('Start BlackBox before requesting a pairing link.')
+            wait_healthy(instance,timeout=5)
+            present(settings.data_dir, instance.config['port'], terminal=True)
+        elif args.command == 'status':
             from .processes import select_instance, status
             selector=args.data_dir or os.environ.get('BLACKBOX_DATA_DIR')
             instance=select_instance(selector) if selector is None else None
@@ -127,10 +139,8 @@ def lifecycle(args, settings, selector):
             for message in ready.get('warnings',[]):
                 print(message,flush=True)
             print('BlackBox restarted successfully; instance health confirmed.',flush=True)
-            if ready.get('pairing_url'):
-                print(f"Pairing URL: {ready['pairing_url']}",flush=True)
-            elif unit:
-                print(f'Pairing URL is in journalctl --user -u {unit}.',flush=True)
+            from .dashboard_launch import present
+            present(data,config['port'],focus=True,terminal=bool(args.no_browser))
             return
         from .processes import lock_holders, occupied_lock, InstanceError
         if lock_holders(data/'server.lock'):
@@ -139,7 +149,10 @@ def lifecycle(args, settings, selector):
         if args.command=='kill':
             print('No running BlackBox instance found.')
             return
-    # With no old instance, restart has normal foreground startup semantics.
+    if os.environ.get('BLACKBOX_DESKTOP_HELPER') and not any((args.port,args.model,args.data_dir,args.config_dir,args.no_browser)):
+        from .dashboard_launch import open_dashboard
+        return open_dashboard()
+    # Explicit foreground startup.
     settings.prepare()
     if args.model is not None:
         settings.prefs.model=args.model
