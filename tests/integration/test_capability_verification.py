@@ -318,3 +318,37 @@ async def test_context_metadata_uses_model_architecture_and_is_not_a_runtime_pro
     finally:
         await client.close()
         db.conn.close()
+
+
+async def test_effective_context_and_generation_limit_apply_to_both_inference_paths(tmp_path):
+    requests = []
+    def respond(request):
+        if request.url.path == '/api/tags':
+            return httpx.Response(200, json={'models': [{'name':'compact','digest':'one'}]})
+        if request.url.path == '/api/show':
+            return httpx.Response(200, json={'capabilities':['completion'], 'model_info':{
+                'general.architecture':'fixture', 'fixture.context_length':4096,
+            }})
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={'message':{'role':'assistant','content':'Local test.'}})
+
+    db = Database(tmp_path/'db')
+    settings = Settings(data_dir=tmp_path, config_dir=tmp_path/'config')
+    settings.prefs.num_predict = 5000
+    client = OllamaClient(settings, db, httpx.MockTransport(respond))
+    prompt = [{'role':'user','content':'Explain observation.'}]
+    try:
+        await client.capabilities('compact')
+        await client.chat('compact', prompt, temperature=0)
+        streamed = await client.chat_stream('compact', prompt)
+        assert [r['options'] for r in requests]==[
+            {'num_ctx':4096,'temperature':0,'num_predict':4096},
+            {'num_ctx':4096,'temperature':0.2,'num_predict':4096},
+        ]
+        assert streamed['context_requested']==settings.prefs.num_ctx==8192
+        assert streamed['context_effective']==4096
+        assert streamed['first_visible_ms'] >= 0
+        assert client.context_limit('unlisted')==8192
+    finally:
+        await client.close()
+        db.conn.close()

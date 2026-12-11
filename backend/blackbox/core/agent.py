@@ -113,7 +113,7 @@ class Agent:
             message['_attachment_ids'] = row['attachment_ids']
             groups[-1].append(message)
         size, chosen = 0, []
-        budget = min(24000, self.settings.prefs.num_ctx * 3)
+        budget = min(24000, self.ollama.context_limit(self.db.session(sid)['model']) * 3)
         for group in reversed(groups):
             cost = sum(len(m.get('content', '')) + len(json.dumps(m.get('tool_calls', []))) + (1500 * len(m.get('_attachment_ids', []))) for m in group)
             if chosen and size + cost > budget:
@@ -306,10 +306,10 @@ class Agent:
                         schemas = None
                     request_history = history + [{'role': 'system', 'content': REVIEW_INSTRUCTION}] if reviewing else history
                     if reviewing:
-                        response = await self.ollama.chat(session['model'], bound_context(request_history, self.settings.prefs.num_ctx), [REVIEW_TOOL])
+                        response = await self.ollama.chat(session['model'], bound_context(request_history, self.ollama.context_limit(session['model'])), [REVIEW_TOOL])
                     else:
                         try:
-                            response = await self.ollama.chat_stream(session['model'], bound_context(request_history, self.settings.prefs.num_ctx), schemas,
+                            response = await self.ollama.chat_stream(session['model'], bound_context(request_history, self.ollama.context_limit(session['model'])), schemas,
                                 on_content=lambda text: self.stream_answer(sid, rid, grounded_timing(text, verified_tools) if verified_tools else text))
                         except OllamaError as exc:
                             if 'Malformed' not in str(exc):
@@ -323,6 +323,8 @@ class Agent:
                     diagnostic_content = diagnostic_message.get('content') if isinstance(diagnostic_message, dict) else None
                     self.event(sid, rid, 'model_response', mode='review' if reviewing else 'stream',
                                content_chars=len(diagnostic_content) if isinstance(diagnostic_content, str) else 0,
+                               first_visible_ms=response.get('first_visible_ms'),
+                               context_effective=response.get('context_effective'),
                                thinking_chars=response.get('thinking_chars', 0),
                                content_chunks=response.get('content_chunks', 0))
                     if reviewing:
@@ -586,7 +588,7 @@ class Agent:
             self.finish_answer(sid, rid, 'No approved EZ action matches this request. Name an exact local workspace file or request local diagnostics.')
             return 'unsupported', 0
 
-        answer = await self.ollama.chat(model, bound_context(await self.history(sid), self.settings.prefs.num_ctx))
+        answer = await self.ollama.chat(model, bound_context(await self.history(sid), self.ollama.context_limit(model)))
         message = answer.get('message')
         if parse_calls(message) or not isinstance(message.get('content'), str) or not visible_content(message['content']):
             self.finish_answer(sid, rid, 'The model returned no usable conversational answer. No tool was dispatched.')

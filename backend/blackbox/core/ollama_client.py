@@ -187,16 +187,33 @@ class OllamaClient:
     def _think_digest(self, model):
         return next((entry['digest'] for entry in self.cache or [] if entry['name'] == model), None)
 
-    async def chat(self, model, messages, tools=None, *, response_format=None, temperature=None):
-        p = self.settings.prefs
-        digest = self._think_digest(model)
-        body = {"model": model, "messages": messages, "stream": False, "options": {"num_ctx": p.num_ctx, "temperature": p.temperature if temperature is None else temperature}, "keep_alive": p.keep_alive}
+    def context_limit(self, model):
+        """Use verified catalog identity and the declared ceiling, when available."""
+        requested = self.settings.prefs.num_ctx
+        entry = next((entry for entry in self.cache or [] if entry['name'] == model), {})
+        maximum = entry.get('context_max_advertised')
+        return min(requested, maximum) if type(maximum) is int and maximum > 0 else requested
+
+    def _chat_body(self, model, messages, tools, *, stream, response_format=None, temperature=None):
+        prefs = self.settings.prefs
+        context = self.context_limit(model)
+        options = {"num_ctx": context, "temperature": prefs.temperature if temperature is None else temperature}
+        if prefs.num_predict is not None:
+            options["num_predict"] = min(prefs.num_predict, context)
+        body = {"model": model, "messages": messages, "stream": stream,
+                "options": options, "keep_alive": prefs.keep_alive}
         if tools:
             body["tools"] = tools
         if response_format is not None:
             body["format"] = response_format
-        if model not in self.models_without_think or self.models_without_think[model] != digest:
-            body["think"] = p.think
+        if model not in self.models_without_think or self.models_without_think[model] != self._think_digest(model):
+            body["think"] = prefs.think
+        return body
+
+    async def chat(self, model, messages, tools=None, *, response_format=None, temperature=None):
+        digest = self._think_digest(model)
+        body = self._chat_body(model, messages, tools, stream=False, response_format=response_format,
+                               temperature=temperature)
         try:
             return await self.request("POST", "/api/chat", json=body)
         except _ProviderHTTPError as e:
@@ -212,20 +229,15 @@ class OllamaClient:
         Some proxies return a single JSON chat response even with stream=true.
         Retry transport failures only before any output or action has been received.
         """
-        p = self.settings.prefs
         digest = self._think_digest(model)
-        body = {"model": model, "messages": messages, "stream": True,
-                "options": {"num_ctx": p.num_ctx, "temperature": p.temperature},
-                "keep_alive": p.keep_alive}
-        if tools:
-            body['tools'] = tools
-        if model not in self.models_without_think or self.models_without_think[model] != digest:
-            body['think'] = p.think
+        body = self._chat_body(model, messages, tools, stream=True)
+        started = time.monotonic()
         transport_retried = False
         # At most two option fallbacks and one transport retry before output.
         for _ in range(4):
             raw, calls, metrics, emitted = '', [], {}, ''
             thinking_chars, content_chunks = 0, 0
+            first_visible_ms = None
             received = False
             indexed_calls = {}
             try:
@@ -299,6 +311,8 @@ class OllamaClient:
                         # An opening tag may straddle transport chunks.
                         public = re.sub(r'<(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$', '', public, flags=re.I)
                         public = clean_text(public)[:32000]
+                        if first_visible_ms is None and public.strip():
+                            first_visible_ms = round((time.monotonic() - started)*1000, 2)
                         if public != emitted and on_content:
                             on_content(public)
                         emitted = public
@@ -313,7 +327,9 @@ class OllamaClient:
                             break
                     if not done:
                         raise OllamaError('Ollama stream ended before completion; partial output retained')
-                    return {**metrics, 'thinking_chars': thinking_chars, 'content_chunks': content_chunks,
+                    return {**metrics, 'first_visible_ms': first_visible_ms,
+                            'context_requested': self.settings.prefs.num_ctx, 'context_effective': body['options']['num_ctx'],
+                            'thinking_chars': thinking_chars, 'content_chunks': content_chunks,
                             'tool_fallback': bool(tools and 'tools' not in body),
                             'message': {'role': 'assistant', 'content': emitted.strip(), 'tool_calls': calls}}
             except (httpx.HTTPError, TimeoutError) as exc:
@@ -421,11 +437,12 @@ class OllamaClient:
             self.cache=None
             raise OllamaError('Model identity changed during probing; results were not saved. Retry the probe.')
         self.db.execute("UPDATE model_capabilities SET probe_json=?,tested_at=? WHERE model_digest=?",(json.dumps(probes),time.time(),cap['digest']))
+        effective_context = self.context_limit(model)
         self.cache=None
         return {**probes, **{key: cap[key] for key in (
             'completion_advertised', 'completion_only_advertised', 'tools_advertised',
             'vision_advertised', 'thinking', 'context_max_advertised',
-        )}, 'context_requested': self.settings.prefs.num_ctx}
+        )}, 'context_requested': self.settings.prefs.num_ctx, 'context_effective': effective_context}
 
     async def close(self):
         await self.http.aclose()

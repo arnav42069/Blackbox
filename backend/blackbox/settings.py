@@ -17,6 +17,7 @@ class Preferences(BaseModel):
     mode: Literal["auto_safe", "manual"] = "auto_safe"
     ez: bool = False
     num_ctx: int = Field(default=8192, ge=2048, le=16384)
+    num_predict: int | None = Field(default=None, ge=1, le=16384)
     temperature: float = Field(default=0.2, ge=0, le=1)
     keep_alive: str = "5m"
     think: bool = False

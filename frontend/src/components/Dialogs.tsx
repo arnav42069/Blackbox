@@ -66,6 +66,7 @@ function modelMetadata(model: any) {
   if (typeof model.thinking === 'boolean') fields.push(`Thinking advertised ${model.thinking ? 'yes' : 'no'}`);
   if (Number.isSafeInteger(model.context_max_advertised)) fields.push(`Model-declared context limit ${model.context_max_advertised} tokens`);
   if (Number.isSafeInteger(model.context_requested)) fields.push(`Requested context ${model.context_requested} tokens`);
+  if (Number.isSafeInteger(model.context_effective)) fields.push(`Effective request context ${model.context_effective} tokens`);
   return fields;
 }
 
@@ -135,6 +136,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
       onChange={e=>change('ez',e.currentTarget.checked)}/> <strong>EZ</strong> — Simplified autonomous operation</label></p>
     <label class="field">Execution mode<select value={value.mode} onChange={e=>change('mode',e.currentTarget.value)}><option value="auto_safe">Auto (safe)</option><option value="manual">Manual — approve each tool</option></select></label>
     <label class="field">Context tokens<input type="number" min="2048" max="16384" value={value.num_ctx} onInput={e=>change('num_ctx',Number(e.currentTarget.value))}/></label>
+    <label class="field">Output token limit (blank uses Ollama default)<input type="number" min="1" max="16384"
+      value={value.num_predict ?? ''} onInput={e=>change('num_predict', e.currentTarget.value ? Number(e.currentTarget.value) : null)} /></label>
     <label class="field">Tool budget (1–20)<input type="number" min="1" max="20" value={value.max_tool_calls} onInput={e=>change('max_tool_calls',Number(e.currentTarget.value))}/></label>
     <label class="field">Retention days<input type="number" min="1" max="365" value={value.retention_days} onInput={e=>change('retention_days',Number(e.currentTarget.value))}/></label>
     <p><label><input type="checkbox" checked={value.visual_effects} onChange={e=>change('visual_effects',e.currentTarget.checked)}/> Subtle header texture</label></p>
