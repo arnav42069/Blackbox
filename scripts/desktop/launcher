@@ -9,4 +9,4 @@ if [[ "$BLACKBOX_DATA_DIR" == "$HOME/.local/share/blackbox" ]]; then
     exec "$release/.venv/bin/python" -I -c 'from blackbox.dashboard_launch import open_dashboard; open_dashboard()'
   fi
 fi
-exec "$release/.venv/bin/python" -I -m blackbox "$@"
+exec "$release/.venv/bin/blackbox" "$@"
