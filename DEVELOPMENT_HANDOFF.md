@@ -103,3 +103,13 @@ After release sign-off, run `python scripts/desktop/switch_release.py FULL_CANDI
 To roll back, run the same script with the full previous release SHA. The switch copies data into a backup and runs against the same live data directory in both directions. A downgrade to a release that predates EZ archives the saved config and drops only the unsupported EZ key so the prior backend can start. Keep the previous installed release and the private switch snapshot until the new release has passed desktop and mobile acceptance. Never copy an older database onto a live instance.
 
 Release acceptance still requires physical iPhone Safari observation for landscape pane scrolling, keyboard positioning, rotation, and composer placement. EZ operates on local diagnostics and explicit workspace reads. It does not transfer session authorization, dispatch network actions, or infer a grant from target text. Unsupported objectives or missing evidence must stay incomplete. Further work includes testing fallback models on unseen local objectives and expanding safe interruption coverage without weakening the existing evidence gates.
+
+## Phase 5 local execution
+
+The private repository is `https://github.com/arnav42069/BlackBox-Dev`, branch `development/phase4-laptop`. The desktop preview on 8877 serves the Phase 5 runtime from `e5afca9`.
+
+- Ollama requests clamp the configured context against the discovered model ceiling when it is available. Settings reports the distinction and accepts an optional output token cap.
+- The local workspace planner validates structured responses before review and can try plain JSON if Ollama rejects the requested format. The exact plan still requires existing approval.
+- Use **Resume workspace reads** after interrupting an EZ multi-file read. The controller retains same-session execution receipts and skips successful steps. Retained reads describe the time of their original observation.
+- The repeatable two-format benchmark is documented in `docs/phase5-local-planning-benchmark.md`. Executable local read completion was verified separately through a browser and backend restart.
+- Pending work includes selective cross-objective context retrieval, adaptive local planning across more fixtures, and GPU/RAM benchmarks that record measured peak usage. EZ does not grant network permission or transfer authorization between sessions.

@@ -70,3 +70,10 @@ async def test_measurement_keeps_identical_budgets_and_never_exposes_tools():
     assert {key: value for key, value in constrained.items() if key != 'format'} == plain
     summary = summarize(rows)
     assert summary['correct'] == 2 and summary['prompt_tokens'] == 62 and summary['generated_tokens'] == 22
+
+
+def test_scoring_rejects_valid_looking_json_from_truncated_generation():
+    truncated = response([], questions=['Which file?'])
+    assert score(CASES['missing-path'], truncated) == 'correct_abstention'
+    assert score(CASES['missing-path'], {**truncated, 'done_reason':'length'}) == 'generation_truncated'
+    assert score(CASES['missing-path'], {**truncated, 'done':False}) == 'generation_truncated'

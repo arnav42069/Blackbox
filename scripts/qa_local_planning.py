@@ -63,6 +63,8 @@ def normalize_tasks(tasks):
 def score(case, response):
     if not isinstance(response, dict) or not isinstance(message := response.get('message'), dict):
         return 'malformed_response'
+    if response.get('done') is False or response.get('done_reason') in {'length', 'max_tokens'}:
+        return 'generation_truncated'
     if message.get('tool_calls'):
         return 'unexpected_tool_calls'
     content = message.get('content')
