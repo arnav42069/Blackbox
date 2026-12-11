@@ -84,3 +84,29 @@ async def test_workspace_plans_can_use_bounded_plain_json_fallback(client, app, 
     plan = response.json()
     assert plan['can_run'] and plan['actions'] == []
     assert formats[0]['properties'] and formats[1] is None and len(formats) == 2
+
+
+async def test_ez_resume_keeps_completed_receipt_without_model_proposals(client, app, mock_ollama):
+    import asyncio
+
+    from test_host_assessment import REQUEST
+
+    mock_ollama.tools = False
+    sid = await new(client)
+    await client.patch('/api/config/ez', json={'enabled': True})
+    route = f'/api/sessions/{sid}'
+    await client.post(route+'/messages', data={'text': REQUEST})
+    first = await approve_next(client, app, sid)
+    async with asyncio.timeout(5):
+        while not app.state.agent.approvals:
+            await asyncio.sleep(.01)
+    await app.state.agent.cancel(sid)
+    saved = (await client.get(route)).json()['host_assessment']
+    assert saved['status'] == 'interrupted'
+    assert saved['tasks'][0]['observation']['receipt'] == first
+    assert (await client.post(route+'/messages', data={'text': 'Resume local assessment'})).status_code == 200
+    second = await approve_next(client, app, sid)
+    third = await approve_next(client, app, sid)
+    assert (await finish(app, sid))['status'] == 'completed'
+    assert [e['tool_id'] for e in app.state.db.events(sid) if e['type']=='tool_started'] == [first, second, third]
+    assert not mock_ollama.requests

@@ -75,3 +75,13 @@ install -m 755 scripts/desktop/launcher "$HOME/.local/bin/blackbox"
 ```
 
 If the first check fails, keep the existing release intact and use the isolated preview commands. The repository carries source, tests and selected documentation. User databases, pairing and browser tokens, model weights, local environments and raw desktop evidence stay outside Git.
+
+## EZ local objectives
+
+The `feature/ez-local-objectives` branch adds an opt-in preference under Settings. The header shows **EZ** while the mode is active. Click it to disable EZ when there is no active run. The default for existing configurations is off.
+
+From the composer, try `Read workspace note.txt and verify it contains "ready".` Put the fixture in the selected app data directory's `workspace` folder. EZ requires the exact file and literal. It records process or workspace evidence in Live Activity and reports an absent literal as failed even when the file read succeeds. A conversational response has status **Answered**. It cannot dispatch tools.
+
+EZ also handles fixed local diagnostics and the existing multi-step local assessment. The controller selects pending checks from persisted task state. It honors manual approval and any explicit session consent for fixed diagnostics. After an interruption, send `Resume local assessment` to continue from saved receipts. The workspace planner can retry a rejected Ollama format using plain JSON, with the same schema, workspace and exact-plan approval checks.
+
+EZ does not reuse cross-session target authorization or execute network actions from chat. Keep using the explicit advanced workflow for authorized targets. Turn EZ off for image analysis. The branch has not been deployed or merged into the migration bundle.
