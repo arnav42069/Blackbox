@@ -26,6 +26,9 @@
 .composer-row { display:flex; align-items:flex-end; gap:2px; min-height:40px; }
 .composer textarea { display:block; flex:1; resize:none; min-width:0; height:40px; min-height:40px; max-height:min(180px,24dvh); line-height:22px; padding:9px 3px; border:0; background:transparent; outline:none; }
 .composer-row .icon-button { width:40px; height:40px; padding:0; display:grid; place-items:center; border:1px solid transparent; color:var(--text-secondary); background:transparent; }
+.composer-row .diagnostic-consent { position:relative; flex-shrink:0; }
+.composer-row .diagnostic-consent[aria-pressed="true"] { color:var(--bt-red); }
+.diagnostic-consent[aria-pressed="true"]::after { content:""; position:absolute; bottom:3px; left:calc(50% - 2px); width:4px; height:4px; border-radius:50%; background:currentColor; }
 .tools-trigger span { font:24px/1 var(--mono); }
 .composer-row .primary,.composer-row .stop { align-self:flex-end; height:36px; margin:2px; padding:0 11px; font:600 12px var(--mono); }
 .tools-anchor { position:relative; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, ApiConnectionError, events as streamEvents, pair, paired, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
+import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
 import { WorkspaceObjective } from './components/WorkspaceObjective';
 import { CommandDiagnostics } from './components/CommandDiagnostics';
@@ -192,6 +193,8 @@ export function App() {
     streamEvents(sid,after,e=>{
       if(currentID.current!==sid)return;
       setEvents(old=>old.some(item=>item.event_id===e.event_id)?old:[...old,e].slice(-2000));
+      if(e.type==='yolo_changed' && typeof e.enabled==='boolean')
+        setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:e.enabled}:old);
       if(e.type==='approval_required')panels.revealApproval();
       if(e.type==='run_started'){transition.current={sid,event_id:e.event_id,status:'running'};setCurrent((old:any)=>old?.id===sid?{...old,status:'running'}:old);}
       if(['run_finished','run_failed','run_cancelled'].includes(e.type)) {
@@ -373,6 +376,9 @@ export function App() {
           <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer?.files || []));}}>
             {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
+              <DiagnosticConsent key={current?.id} sid={current?.id} enabled={current?.yolo_enabled}
+                onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}
+                onError={setError} />
               <div class="tools-anchor" ref={tools.root}>
                 <button class="icon-button tools-trigger" type="button" ref={tools.trigger} disabled={!current} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
                 {tools.open && <div class="session-actions" id="session-tools" role="group" aria-label="Session tools">

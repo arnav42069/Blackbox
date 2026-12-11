@@ -13,6 +13,8 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
     if (!event.tool_id) continue;
     const tool = tools.get(event.tool_id) || {id:event.tool_id,name:event.name,status:'proposed',chunks:'',commands:[],ts:event.ts};
     if (event.type==='approval_required') {tool.status='approval';tool.args=event.args;}
+    if (event.type==='approval_decision' && ['automatic','manual'].includes(event.source))
+      tool.approvalLabel=event.approved ? (event.source==='automatic' ? 'Automatically approved · YOLO Mode' : 'Approved manually') : 'Denied by operator';
     if (event.type==='tool_started') {tool.status='running';tool.args=event.args;}
     if (event.type==='tool_arguments_received')tool.args=event.args;
     if (event.type==='tool_command') {tool.command=event.argv;tool.commands.push(event.argv);}
@@ -44,6 +46,7 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
       <time>{new Date(tool.ts*1000).toLocaleTimeString()}</time>
       <header>{tool.status.toUpperCase()} · {tool.name}</header>
       <small>Evidence {tool.id.slice(0,12)}{tool.target ? ` · Target ${tool.target}` : ''}</small>
+      {tool.approvalLabel && <p>{tool.approvalLabel}</p>}
       <pre>{JSON.stringify(tool.args || {},null,2)}</pre>
       {tool.command && <details><summary>Executed argv</summary><pre>{JSON.stringify(tool.commands,null,2)}</pre></details>}
       {tool.status==='approval' && <div class="row"><button onClick={()=>approve(tool.id,true)}>Approve once</button><button onClick={()=>approve(tool.id,false)}>Deny</button></div>}
