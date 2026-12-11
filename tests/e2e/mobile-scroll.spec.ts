@@ -28,7 +28,7 @@ test('landscape swipes scroll each pane independently and retain the transcript 
   await page.setViewportSize({width:844,height:390});
   const cdp = await page.context().newCDPSession(page);
   const input=page.getByLabel('Message',{exact:true});
-  await input.fill('Local scroll fixture. '.repeat(250));
+  await input.fill('Run host preflight. '.repeat(250));
   await page.getByRole('button',{name:'RUN',exact:true}).tap();
   await expect(page.locator('.pane-title').filter({hasText:'TERMINAL / CHAT'})).toContainText('Completed');
   const transcript=page.locator('.transcript');
@@ -45,7 +45,7 @@ test('landscape swipes scroll each pane independently and retain the transcript 
   await swipe(cdp,transcript,120);
   await expect.poll(()=>offset(transcript)).toBeLessThan(beforeTranscript-50);
   await expect.poll(async ()=>(await row.boundingBox())!.y).toBeLessThanOrEqual(scrolledRow);
-  await page.getByRole('button',{name:'Open Live Activity'}).tap();
+  await page.getByRole('button',{name:'Activity',exact:true}).tap();
   const activity=page.locator('.activity-log');
   await expect(activity).toBeVisible();
   await swipe(cdp,activity,-100);
