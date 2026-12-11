@@ -65,7 +65,7 @@
 @media(max-width:1099px) {
   .panes { grid-template-columns:var(--sessions-width,224px) var(--sessions-divider,6px) minmax(0,1fr); }
   .panel-divider-activity,.activity { display:none; }
-  .activity.open { display:flex; position:absolute; right:0; top:0; bottom:0; width:min(360px,100%); z-index:20; box-shadow:-4px 0 20px var(--shadow-accent); }
+  .activity.open { display:flex; position:absolute; grid-area:auto; right:0; top:0; bottom:0; width:min(360px,100%); z-index:20; box-shadow:-4px 0 20px var(--shadow-accent); }
   .activity .drawer-close { display:inline-block; }
   .topbar {gap:8px;}
   .topbar .connection {font-size:11px;}
@@ -98,7 +98,7 @@
   .topbar .panel-toggle { display:none; }
   .chat { grid-column:1; }
   .panel-divider-sessions,.sessions { display:none; }
-  .sessions.open { display:flex; position:absolute; left:0; top:0; bottom:0; width:min(280px,100%); z-index:20; }
+  .sessions.open { display:flex; position:absolute; grid-area:auto; left:0; top:0; bottom:0; width:min(280px,100%); z-index:20; }
   .sessions .drawer-close { display:inline-block; }
   .topbar {padding:0 8px; gap:6px;}
   .topbar .connection,.topbar select,.topbar .mode-label {display:none;}
