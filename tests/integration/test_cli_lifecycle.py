@@ -23,6 +23,7 @@ def free_port():
 def environment():
     env={**os.environ,'PYTHONPATH':str(manager.PACKAGE.parent)}
     env.pop('BLACKBOX_READY_FD',None)
+    env.pop('INVOCATION_ID',None)
     return env
 
 
