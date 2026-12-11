@@ -292,3 +292,29 @@ async def test_failed_vision_probe_blocks_upload_with_distinct_diagnostic(client
     assert 'Vision probe failed (timeout)' in response.text
     assert 'does not confirm lack of vision' in response.text
     assert not app.state.db.rows('SELECT * FROM runs')
+
+
+async def test_context_metadata_uses_model_architecture_and_is_not_a_runtime_probe(tmp_path):
+    def respond(request):
+        if request.url.path == '/api/tags':
+            return httpx.Response(200, json={'models': [
+                {'name': 'plain', 'digest': 'one'}, {'name': 'hybrid', 'digest': 'two'},
+            ]})
+        name = json.loads(request.content)['model']
+        caps = ['completion'] if name == 'plain' else ['completion', 'vision', 'tools', 'thinking']
+        return httpx.Response(200, json={'capabilities': caps, 'model_info': {
+            'general.architecture': 'fixture', 'fixture.context_length': 16384,
+            'other.context_length': 90000,
+        }})
+
+    db = Database(tmp_path/'db')
+    client = OllamaClient(Settings(data_dir=tmp_path, config_dir=tmp_path/'config'), db, httpx.MockTransport(respond))
+    try:
+        plain, hybrid = await client.models()
+        assert plain['completion_only_advertised'] and not hybrid['completion_only_advertised']
+        assert hybrid['thinking'] and hybrid['tools_advertised'] and hybrid['vision_advertised']
+        assert not hybrid['tools'] and not hybrid['vision']
+        assert hybrid['context_max_advertised'] == 16384 and hybrid['probes'] == {}
+    finally:
+        await client.close()
+        db.conn.close()

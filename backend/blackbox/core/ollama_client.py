@@ -117,14 +117,35 @@ class OllamaClient:
                 raise OllamaError(f"Ollama did not provide a digest for {name}; capability verification requires an exact model identity")
             saved = self.db.one("SELECT * FROM model_capabilities WHERE model_digest=?", (digest,))
             metadata = await self.request("POST", "/api/show", json={"model": name})
+            caps = metadata.get("capabilities", [])
+            info = metadata.get("model_info") or {}
+            architecture = info.get("general.architecture")
+            maximum = info.get(f"{architecture}.context_length")
+            if type(maximum) is not int or maximum < 1:
+                maximum = None
+            details = json.dumps({"capabilities": caps, "details": metadata.get("details", {}),
+                                  "context_max_advertised": maximum})
             if saved:
                 probes = json.loads(saved["probe_json"])
-                self.db.execute("UPDATE model_capabilities SET metadata_json=? WHERE model_digest=?", (json.dumps({"capabilities":metadata.get("capabilities", []), "details":metadata.get("details", {})}), digest))
+                self.db.execute("UPDATE model_capabilities SET metadata_json=? WHERE model_digest=?", (details, digest))
             else:
                 probes = {}
-                self.db.execute("INSERT OR REPLACE INTO model_capabilities VALUES (?,?,?,?,?)", (digest, name, json.dumps({"capabilities": metadata.get("capabilities", []), "details": metadata.get("details", {})}), "{}", time.time()))
-            caps = metadata.get("capabilities", [])
-            models.append({"name": name, "digest": digest, "size": tag.get("size"), "structured": probes.get("structured") is True, "vision": "vision" in caps and probes.get("vision") is True, "vision_advertised": "vision" in caps, "tools": "tools" in caps and probes.get("tools") is True, "tools_advertised": "tools" in caps, "thinking": "thinking" in caps, "source": "metadata + probes" if probes else "metadata (unprobed)", "probes": probes})
+                self.db.execute("INSERT OR REPLACE INTO model_capabilities VALUES (?,?,?,?,?)",
+                                (digest, name, details, "{}", time.time()))
+            completion = "completion" in caps
+            vision = "vision" in caps
+            tools = "tools" in caps
+            thinking = "thinking" in caps
+            models.append({
+                "name": name, "digest": digest, "size": tag.get("size"),
+                "completion_advertised": completion,
+                "completion_only_advertised": completion and not (vision or tools or thinking),
+                "vision": vision and probes.get("vision") is True, "vision_advertised": vision,
+                "tools": tools and probes.get("tools") is True, "tools_advertised": tools,
+                "thinking": thinking, "structured": probes.get("structured") is True,
+                "context_max_advertised": maximum,
+                "source": "metadata + probes" if probes else "metadata (unprobed)", "probes": probes,
+            })
         self.cache, self.cache_at = models, time.monotonic()
         return models
 
@@ -401,7 +422,10 @@ class OllamaClient:
             raise OllamaError('Model identity changed during probing; results were not saved. Retry the probe.')
         self.db.execute("UPDATE model_capabilities SET probe_json=?,tested_at=? WHERE model_digest=?",(json.dumps(probes),time.time(),cap['digest']))
         self.cache=None
-        return probes
+        return {**probes, **{key: cap[key] for key in (
+            'completion_advertised', 'completion_only_advertised', 'tools_advertised',
+            'vision_advertised', 'thinking', 'context_max_advertised',
+        )}, 'context_requested': self.settings.prefs.num_ctx}
 
     async def close(self):
         await self.http.aclose()
