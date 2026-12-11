@@ -93,3 +93,13 @@ The development branch now includes the EZ local workflow and the Settings repai
 The desktop development installer uses the existing isolated preview directories on port 8877. To pair that preview on the desktop or through a Termius local forward to the same port, run `blackbox-edge-preview pair`. The command prints a new 120-second link without restarting the backend. On the laptop, use the portable `blackbox pair` command above.
 
 EZ may recognize a destination matching an exact, valid authorization entry in the current session. This is advisory. It does not copy scope between sessions or dispatch a network action. Continue to use the explicit approved observation workflow for defensive network checks.
+
+## Production promotion and rollback
+
+The release switcher expects an installed candidate under `~/.local/opt/blackbox/releases/<first-seven-sha>` with `.venv`, `dashboard`, and a `REVISION` file containing the full Git SHA. The installed package must report the same revision. Use the independently verified runtime commit from the deployment receipt. A later documentation-only commit on the development branch does not change the staged executable.
+
+After release sign-off, run `python scripts/desktop/switch_release.py FULL_CANDIDATE_SHA` on the desktop. The script checks the canonical backend and candidate, snapshots the database and config, then verifies the new backend before swapping the standard launcher. Run `blackbox` to open its dashboard, or `blackbox pair` over SSH for a fresh link.
+
+To roll back, run the same script with the full previous release SHA. The switch copies data into a backup and runs against the same live data directory in both directions. A downgrade to a release that predates EZ archives the saved config and drops only the unsupported EZ key so the prior backend can start. Keep the previous installed release and the private switch snapshot until the new release has passed desktop and mobile acceptance. Never copy an older database onto a live instance.
+
+Release acceptance still requires physical iPhone Safari observation for landscape pane scrolling, keyboard positioning, rotation, and composer placement. EZ operates on local diagnostics and explicit workspace reads. It does not transfer session authorization, dispatch network actions, or infer a grant from target text. Unsupported objectives or missing evidence must stay incomplete. Further work includes testing fallback models on unseen local objectives and expanding safe interruption coverage without weakening the existing evidence gates.
