@@ -69,7 +69,8 @@ with file_lock(Path(config['data_dir']) / 'lifecycle.lock', timeout=5):
     result = launch({**config, 'no_browser': True})
 print(result['pid'])
 """
-    return int(execute([release / ".venv/bin/python", "-I", "-c", code],
+    python = release.resolve() / ".venv/bin/python"
+    return int(execute([python, "-I", "-c", code],
                        input=json.dumps(config)).strip())
 
 
