@@ -39,6 +39,25 @@ Examples of the exact output:
 "Change note.txt" -> {"intent":"Request to change a file","questions":["This is a read-only workspace. Which supported observation would you like?"],"tasks":[]}"""
 
 
+def planning_messages(messages, context, output_limit):
+    """Conservative UTF-8 estimate, with headroom for template and generation."""
+    reserve = min(output_limit or 512, 512, context // 5)
+    available = context - reserve - 32 * len(messages)
+
+    def fits(candidate):
+        return sum(len(item['content'].encode('utf-8')) for item in candidate) <= available
+
+    if fits(messages):
+        return list(messages)
+    mandatory = _INTERPRETATION.partition('\n\nExamples of the exact output:')[0]
+    shortened = [{'role': 'system', 'content': mandatory}, *messages[1:]]
+    if fits(shortened):
+        return shortened
+    raise InvalidStructuredOutput(
+        'The full workspace request exceeds the planning context. Shorten the objective or increase context size.'
+    )
+
+
 class WorkspaceObjectives:
     def __init__(self, settings, db, ollama):
         self.settings, self.db, self.ollama = settings, db, ollama
@@ -162,6 +181,9 @@ class WorkspaceObjectives:
                             self.ollama, model, messages, graph.PlanProposal,
                             max_attempts=min(2, self.settings.prefs.max_turns),
                             validate=check_constraints,
+                            prepare=lambda batch: planning_messages(
+                                batch, self.ollama.context_limit(model), self.settings.prefs.num_predict,
+                            ),
                         )
                 except TimeoutError as exc:
                     raise ValueError('The model did not produce a plan within the configured time budget.') from exc

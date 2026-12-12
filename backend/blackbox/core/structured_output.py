@@ -39,10 +39,13 @@ def _finite_float(value):
 
 def decode_structured_response(response, proposal_type: type[Proposal]) -> Proposal:
     """Accept one complete JSON object conforming to the supplied schema."""
-    if not isinstance(response, dict) or response.get('done') is False or response.get('done_reason') == 'length':
+    if (not isinstance(response, dict) or response.get('error')
+            or response.get('done', True) is not True
+            or response.get('done_reason') not in (None, 'stop')):
         raise InvalidStructuredOutput('The provider did not finish the structured response.')
     message = response.get('message')
-    if not isinstance(message, dict) or message.get('tool_calls') not in (None, []):
+    if (not isinstance(message, dict) or message.get('role', 'assistant') != 'assistant'
+            or message.get('tool_calls') not in (None, [])):
         raise InvalidStructuredOutput('Expected an assistant response containing only the requested JSON proposal.')
     content = message.get('content')
     if not isinstance(content, str) or len(content) > 24_000:
@@ -67,6 +70,7 @@ async def request_structured_output(
     *,
     max_attempts: int,
     validate: Callable[[Proposal], Proposal],
+    prepare: Callable[[list[dict]], list[dict]] | None = None,
 ) -> tuple[Proposal, dict[str, int]]:
     """Request and validate a proposal under one shared attempt budget."""
     request_messages = list(messages)
@@ -74,8 +78,9 @@ async def request_structured_output(
     response_format = schema
     usage: dict[str, int] = {}
     for attempt in range(1, max_attempts + 1):
+        attempt_messages = prepare(request_messages) if prepare else list(request_messages)
         try:
-            response = await ollama.chat(model, request_messages, response_format=response_format, temperature=0)
+            response = await ollama.chat(model, attempt_messages, response_format=response_format, temperature=0)
         except OllamaError as error:
             if response_format is None or not rejects_response_format(error):
                 raise

@@ -101,3 +101,83 @@ async def test_fallback_spends_only_the_remaining_attempt_and_cannot_create_a_pl
     assert chat.await_count == 2
     assert chat.await_args_list[1].kwargs['response_format'] is None
     assert app.state.db.one('SELECT COUNT(*) AS count FROM workspace_objective_actions')['count'] == 0
+
+
+@pytest.mark.parametrize('metadata', [
+    {'done_reason': 'max_tokens'}, {'done_reason': 'error'}, {'done_reason': []},
+    {'done': 0}, {'done': 'true'}, {'error': 'generation failed'},
+])
+def test_complete_looking_plan_requires_normal_termination(metadata):
+    with pytest.raises(InvalidStructuredOutput):
+        decode_structured_response({'message': {'content': PLAN}, **metadata}, PlanProposal)
+
+
+async def test_long_objective_kept_intact_or_refused(client, app, monkeypatch):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    ollama = app.state.workspace_objectives.ollama
+    monkeypatch.setattr(ollama, 'context_limit', lambda model: 4096)
+    chat = AsyncMock(return_value={'message': {'content': PLAN}})
+    monkeypatch.setattr(ollama, 'chat', chat)
+    instruction = 'Read note.txt. ' + 'Please be careful. ' * 95 + 'Only note.txt.'
+    result = await client.post(route+'/plan', json={'instruction': instruction})
+    assert result.status_code == 200, result.text
+    messages = chat.await_args.args[1]
+    assert messages[1]['content'] == instruction
+    assert 'Examples of the exact output' not in messages[0]['content']
+    assert 'No shell' in messages[0]['content']
+    rejected = await client.post(route+'/plan', json={'instruction': 'Read note.txt. ' + '語' * 2000})
+    assert rejected.status_code == 400 and 'context' in rejected.text
+    assert chat.await_count == 1
+    assert (await client.get(route)).json()['revision'] == result.json()['revision']
+
+
+async def test_repair_and_replan_require_new_revision(client, app, monkeypatch):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    truncated = {'done_reason': 'max_tokens', 'message': {'content': PLAN}}
+    valid = {'done': True, 'done_reason': 'stop', 'message': {'content': PLAN}}
+    chat = AsyncMock(side_effect=[valid, truncated, truncated, truncated, valid])
+    monkeypatch.setattr(app.state.workspace_objectives.ollama, 'chat', chat)
+    first = (await client.post(route+'/plan', json={'instruction': 'Read note.txt'})).json()
+    assert (await client.post(route+'/replan')).status_code == 400
+    assert (await client.get(route)).json() == first
+    revised = (await client.post(route+'/replan')).json()
+    assert revised['id'] == first['id'] and revised['revision'] != first['revision']
+    assert chat.await_count == 5
+    approval = {'objective_id': first['id'], 'revision': first['revision']}
+    assert (await client.post(route+'/run', json=approval)).status_code == 400
+    assert (await client.get(route)).json()['actions'] == []
+
+
+async def test_small_context_refuses_oversized_plain_fallback(client, app, monkeypatch):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    ollama = app.state.workspace_objectives.ollama
+    monkeypatch.setattr(ollama, 'context_limit', lambda model: 2048)
+    chat = AsyncMock(side_effect=_ProviderHTTPError(400, 'model does not support format'))
+    monkeypatch.setattr(ollama, 'chat', chat)
+    result = await client.post(route+'/plan', json={'instruction': 'Read note.txt'})
+    assert result.status_code == 400 and 'context' in result.text
+    assert chat.await_count == 1
+    assert (await client.get(route)).json() is None
+
+
+async def test_retry_omits_examples_without_losing_outcomes_or_replaying_output(client, app, monkeypatch):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    ollama = app.state.workspace_objectives.ollama
+    valid = {'message': {'content': PLAN}}
+    chat = AsyncMock(side_effect=[valid, {'message': {'role': 'tool', 'content': 'untrusted-marker'}}, valid])
+    monkeypatch.setattr(ollama, 'chat', chat)
+    assert (await client.post(route+'/plan', json={'instruction': 'Read note.txt'})).status_code == 200
+    monkeypatch.setattr(ollama, 'context_limit', lambda model: 3072)
+    result = await client.post(route+'/replan')
+    assert result.status_code == 200, result.text
+    initial, retry = [call.args[1] for call in chat.await_args_list[1:]]
+    assert len(initial) == 3 and len(retry) == 4
+    assert initial[1:] == retry[1:3]
+    assert 'Prior bounded task outcomes' in retry[2]['content']
+    assert 'untrusted-marker' not in str(retry)
+    assert 'Examples of the exact output' not in retry[0]['content']
+    assert result.json()['actions'] == []
