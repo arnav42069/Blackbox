@@ -22,6 +22,7 @@ from .vision import observe
 from .context import complete_tool_messages, bound_context
 from .host_assessment import HostAssessment, local_assessment_request
 from .ez_workspace import EZWorkspaceReads
+from .workspace_history import workspace_history
 from .completion import (
     CompletionReview, LOCAL_IMAGE_AND_HOST, LOCAL_PREFLIGHT_AND_LIST, REVIEW_TOOL, REVIEW_INSTRUCTION,
     action_instruction, host_diagnostic_sections, local_completion_problem, requested_get, required_execution, unfinished_promise,
@@ -102,6 +103,8 @@ class Agent:
         rows = self.db.messages(sid, 300)
         groups = []
         for row in rows:
+            if row['metadata'].get('historical_recall'):
+                continue
             if row['metadata'].get('conversation_kind') in {'progress', 'draft'}:
                 continue
             row['metadata'] = {k:v for k,v in row['metadata'].items() if k not in {'conversation_kind', 'run_id', 'state', 'revision','target','tool_ids','defensive_assessment_id'}}
@@ -153,6 +156,12 @@ class Agent:
                 session = self.db.session(sid)
                 current = [m for m in self.db.messages(sid, 300) if m['role']=='user'][-1]
                 instruction = current['content']
+                if assessment_guard is None and not current['attachment_ids']:
+                    recalled = workspace_history(self.db, sid, rid, instruction)
+                    if recalled is not None:
+                        self.finish_answer(sid, rid, recalled, historical_recall=True)
+                        status = 'answered'
+                        return
                 objective_instruction = action_instruction(instruction)
                 if self.settings.prefs.ez and assessment_guard is None:
                     if current['attachment_ids']:
@@ -771,14 +780,16 @@ class Agent:
         mid = self.db.message(sid, 'assistant', clean_text(text), metadata=metadata)
         self.event(sid, rid, 'assistant_message', message_id=mid, content=clean_text(text), metadata=metadata)
 
-    def finish_answer(self, sid, rid, text):
-        text = visible_content(text)
+    def finish_answer(self, sid, rid, text, *, historical_recall=False):
+        text = clean_text(text) if historical_recall else visible_content(text)
         if not text:
             raise ValueError('Cannot complete a run with an empty final answer')
         draft = self.drafts.pop(rid, None)
         metadata = {'run_id': rid, 'conversation_kind': 'final', 'state': 'complete', 'revision':draft.get('revision',0)+1 if draft else 1,
                     'target':self.plans.get(sid,{}).get('target'),
                     'tool_ids':[r['id'] for r in self.db.rows('SELECT id FROM tool_events WHERE run_id=? ORDER BY started_at',(rid,))]}
+        if historical_recall:
+            metadata['historical_recall'] = True
         if draft:
             mid = draft['id']
             self.db.execute('UPDATE messages SET content=?,metadata_json=? WHERE id=?', (text, json.dumps(metadata), mid))

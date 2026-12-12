@@ -110,6 +110,10 @@ Open the secure local pairing link printed in your terminal.
 
 Open the **one-use pairing link printed in the terminal**. The server binds to `127.0.0.1:8765` by default; don't try to reuse an old pairing link after a restart.
 
+### Recall a workspace read
+
+Send `/history notes/agenda.md` in a text-only message in the same session. Use the exact path from a previous workspace read. In both standard and EZ mode, BlackBox shows the latest complete successful read with its UTC timestamp, run ID, receipt ID and up to 1,500 characters of sanitized content. The lookup uses the session log without contacting the model or opening the file. To check current contents, send a new read request.
+
 ### Choose your Ollama model
 
 ```bash
