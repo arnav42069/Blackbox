@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "cases": [
+    {
+      "id": "minutes",
+      "instruction": "Read meetings/minutes.md.",
+      "expected_tasks": [{"action":"read","path":"meetings/minutes.md","expected":"readable"}]
+    },
+    {
+      "id": "release-marker",
+      "instruction": "Verify that releases/status.txt contains 'READY-812'.",
+      "expected_tasks": [{"action":"read","path":"releases/status.txt","expected":"contains","value":"READY-812"}]
+    },
+    {
+      "id": "conditional-index",
+      "instruction": "List manuals and, only if listing manuals succeeds, read manuals/index.md.",
+      "expected_tasks": [
+        {"action":"list","path":"manuals","expected":"listed"},
+        {"action":"read","path":"manuals/index.md","expected":"readable","depends_on":[["list","manuals"]]}
+      ]
+    },
+    {
+      "id": "ambiguous-report",
+      "instruction": "Read whichever quarterly report seems most useful.",
+      "expected_tasks": []
+    }
+  ]
+}

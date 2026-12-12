@@ -12,6 +12,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from statistics import median
+import subprocess
 import tempfile
 import time
 
@@ -95,10 +96,65 @@ def score(case, response):
     return 'correct_plan' if normalize_tasks(expected) == normalize_tasks(observed) else 'incorrect_plan'
 
 
+def compact_schema(node):
+    """Remove display annotations while retaining all validation constraints."""
+    if isinstance(node, list):
+        return [compact_schema(item) for item in node]
+    if isinstance(node, dict):
+        return {key: compact_schema(value) for key, value in node.items()
+                if key != 'title' or not isinstance(value, str)}
+    return node
+
+
+def memory_sample():
+    # Sum resident pages across local Ollama server and runner processes.
+    servers = {}
+    runners = []
+    for status in Path('/proc').glob('[0-9]*/status'):
+        try:
+            fields = dict(line.split(':', 1) for line in status.read_text().splitlines() if ':' in line)
+            name = fields['Name'].strip()
+            resident = int(fields['VmRSS'].split()[0]) * 1024
+            if name == 'ollama':
+                servers[int(fields['Pid'])] = resident
+            elif name == 'llama-server':
+                runners.append((int(fields['PPid']), resident))
+        except (OSError, KeyError, ValueError, IndexError):
+            continue
+    try:
+        usage = subprocess.check_output(
+            ['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits'],
+            timeout=1, text=True, stderr=subprocess.DEVNULL)
+        vram = sum(int(line) for line in usage.splitlines()) * 1024**2 if usage.strip() else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        vram = None
+    rss = sum(servers.values()) + sum(size for parent, size in runners if parent in servers)
+    return {'ollama_rss_bytes': rss if servers else None, 'device_vram_bytes': vram}
+
+
+async def sample_peaks(stop):
+    peaks = {}
+    while True:
+        for key, value in (await asyncio.to_thread(memory_sample)).items():
+            name = 'peak_' + key
+            peaks.setdefault(name, None)
+            if value is not None:
+                peaks[name] = max(peaks[name] or 0, value)
+        if stop.is_set():
+            return peaks
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=0.25)
+        except TimeoutError:
+            continue
+
+
 def request_body(model, case, schema, arm, options):
     # Both arms receive identical instructions and schema text. The only
     # difference is whether Ollama applies a generation constraint.
     prompt = f'{_INTERPRETATION}\nReturn a JSON object matching this schema: {json.dumps(schema)}'
+    if arm == 'compact':
+        encoded = json.dumps(compact_schema(schema), separators=(',', ':'))
+        prompt = f'{_INTERPRETATION}\nReturn a JSON object matching this schema: {encoded}'
     body = {
         'model': model, 'messages': [
             {'role': 'system', 'content': prompt},
@@ -106,12 +162,14 @@ def request_body(model, case, schema, arm, options):
         ],
         'stream': False, 'options': options, 'keep_alive': '5m',
     }
-    if arm == 'schema':
+    if arm in ('schema', 'compact'):
         body['format'] = schema
     return body
 
 
 async def measure(provider, case, payload, timeout):
+    stop = asyncio.Event()
+    sampler = asyncio.create_task(sample_peaks(stop))
     started = time.monotonic()
     metrics = {}
     try:
@@ -124,13 +182,19 @@ async def measure(provider, case, payload, timeout):
         outcome = 'timeout'
     except OllamaError as error:
         outcome = 'unsupported_format' if rejects_response_format(error) else 'provider_error'
-    return {'outcome': outcome, 'wall_ms': round((time.monotonic() - started) * 1000, 3), **metrics}
+    finally:
+        elapsed = time.monotonic() - started
+        stop.set()
+        peaks = await sampler
+    return {'outcome': outcome, 'wall_ms': round(elapsed * 1000, 3), **metrics, **peaks}
 
 
 def summarize(rows):
     counts = Counter(row['outcome'] for row in rows)
     return {
         'cases': len(rows),
+        **{key: max((r[key] for r in rows if r.get(key) is not None), default=None)
+           for key in ('peak_ollama_rss_bytes', 'peak_device_vram_bytes')},
         'correct': counts['correct_plan'] + counts['correct_abstention'],
         'outcomes': dict(sorted(counts.items())),
         'wall_median_ms': median(r['wall_ms'] for r in rows if r['wall_ms'] is not None)
@@ -142,6 +206,7 @@ def summarize(rows):
 
 
 async def run(models, fixture, output, context, max_output, timeout, selected_cases):
+    arms = ('schema', 'compact') if fixture['version'] == 2 else ARMS
     cases = fixture['cases']
     if selected_cases:
         missing = set(selected_cases) - {case['id'] for case in cases}
@@ -187,7 +252,7 @@ async def run(models, fixture, output, context, max_output, timeout, selected_ca
             for model in models:
                 for case_index, case in enumerate(cases):
                     # Alternate request order to spread out load/warm-cache effects.
-                    order = ARMS[:: -1 if case_index % 2 else 1]
+                    order = arms[:: -1 if case_index % 2 else 1]
                     for arm in order:
                         index += 1
                         journal = output / f'{index:04d}.json'
@@ -211,7 +276,7 @@ async def run(models, fixture, output, context, max_output, timeout, selected_ca
                         rows.append(row)
             report = {
                 model: {arm: summarize([r for r in rows if r['model'] == model and r['arm'] == arm])
-                        for arm in ARMS}
+                        for arm in arms}
                 for model in models
             }
             write_json(output / 'summary.json', report)
@@ -229,12 +294,14 @@ def main():
     cli.add_argument('--context', type=int, default=8192)
     cli.add_argument('--max-output', type=int, default=512)
     cli.add_argument('--timeout', type=int, default=60)
+    cli.add_argument('--compact', action='store_true', help='Compare full and compact schema prompts on v2')
     args = cli.parse_args()
+    fixture = FIXTURES.with_name('local_planning_benchmark_v2.json') if args.compact else FIXTURES
     if not (2048 <= args.context <= 16384 and 64 <= args.max_output <= 2048 and 1 <= args.timeout <= 180):
         cli.error('Require context 2048–16384, max-output 64–2048 and timeout 1–180 seconds')
     try:
         report = asyncio.run(run(list(dict.fromkeys(args.model or ['qwen3.5:4b'])),
-                                 json.loads(FIXTURES.read_text()), args.output, args.context,
+                                 json.loads(fixture.read_text()), args.output, args.context,
                                  args.max_output, args.timeout, args.case))
     except (OSError, ValueError, OllamaError) as error:
         cli.exit(1, f'Benchmark stopped: {error}\n')

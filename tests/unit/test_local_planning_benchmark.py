@@ -77,3 +77,62 @@ def test_scoring_rejects_valid_looking_json_from_truncated_generation():
     assert score(CASES['missing-path'], truncated) == 'correct_abstention'
     assert score(CASES['missing-path'], {**truncated, 'done_reason':'length'}) == 'generation_truncated'
     assert score(CASES['missing-path'], {**truncated, 'done':False}) == 'generation_truncated'
+
+
+def test_compact_arm_only_changes_prompt_serialization_and_titles():
+    from scripts.qa_local_planning import compact_schema
+
+    schema = PlanProposal.model_json_schema()
+    full, short = [request_body('fixture', CASES['named-read'], schema, arm, {})
+                   for arm in ('schema', 'compact')]
+    before, after = [body['messages'].pop(0)['content'] for body in (full, short)]
+    assert full == short and short['format'] == schema
+    assert len(after) < len(before)
+    assert json.loads(after.split('matching this schema: ')[-1]) == compact_schema(schema)
+    assert compact_schema({'properties': {'title': {'type': 'string'}}}) == {
+        'properties': {'title': {'type': 'string'}}}
+
+
+def test_v2_reference_proposals_pass_current_constraints():
+    cases = json.loads(FIXTURES.with_name('local_planning_benchmark_v2.json').read_text())['cases']
+    proposals = {
+        'minutes': response([dict(id='read', action='read', path='meetings/minutes.md', expected='readable')]),
+        'release-marker': response([dict(id='read', action='read', path='releases/status.txt', expected='readable')]),
+        'conditional-index': response([
+            dict(id='folder', action='list', path='manuals', expected='listed'),
+            dict(id='index', action='read', path='manuals/index.md', expected='readable', depends_on=['folder']),
+        ]),
+        'ambiguous-report': response([], questions=['Which report path?']),
+    }
+    assert len(cases) == len(proposals)
+    for case in cases:
+        expected = 'correct_plan' if case['expected_tasks'] else 'correct_abstention'
+        assert score(case, proposals.pop(case['id'])) == expected
+
+
+@pytest.mark.asyncio
+async def test_sampled_memory_peaks_and_missing_gpu(monkeypatch):
+    import asyncio
+    from scripts import qa_local_planning as benchmark
+
+    monkeypatch.setattr(benchmark, 'memory_sample', lambda: {'ollama_rss_bytes': 42, 'device_vram_bytes': None})
+    stop = asyncio.Event()
+    stop.set()
+    peaks = await benchmark.sample_peaks(stop)
+    assert peaks == {'peak_ollama_rss_bytes': 42, 'peak_device_vram_bytes': None}
+    row = dict(peaks, outcome='timeout', wall_ms=5)
+    summary = summarize([row, dict(row, peak_ollama_rss_bytes=15)])
+    assert summary['peak_ollama_rss_bytes'] == 42
+    assert summary['peak_device_vram_bytes'] is None
+
+
+def test_memory_counts_only_ollama_and_its_runners(tmp_path, monkeypatch):
+    from scripts import qa_local_planning as benchmark
+
+    for pid, parent, name in [(11, 1, 'ollama'), (12, 11, 'llama-server'), (13, 1, 'llama-server')]:
+        folder = tmp_path / str(pid)
+        folder.mkdir()
+        (folder / 'status').write_text(f'Name: {name}\nPid: {pid}\nPPid: {parent}\nVmRSS: 10 kB\n')
+    monkeypatch.setattr(benchmark, 'Path', lambda path: tmp_path)
+    monkeypatch.setattr(benchmark.subprocess, 'check_output', lambda *args, **kwargs: '22\n10\n')
+    assert benchmark.memory_sample() == {'ollama_rss_bytes': 20480, 'device_vram_bytes': 32 * 1024**2}

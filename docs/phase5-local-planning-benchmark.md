@@ -16,7 +16,7 @@ Repeat `--model` to compare installed models. Repeat `--case` to run a frozen su
 - The numbered rows record per-case results, elapsed request time and available provider metrics.
 - `summary.json` reports plans and abstentions scored as correct, failure categories, median wall time, and token counts. The provider-token sample count indicates how many requests returned usage statistics.
 
-One inference request is sent per model, case and arm. The benchmark never sends tools, executes a plan, reads user files, or claims objective completion. The reported rate measures exact plans and correct abstentions. The small fixed suite is suitable for reproducible regression checks. It measures neither time to first token, device memory nor application execution reliability. Alternating arm order reduces ordering bias. Loaded-model state and prefix reuse can still affect timings.
+One inference request is sent per model, case and arm. The benchmark never sends tools, executes a plan, reads user files, or claims objective completion. The reported rate measures exact plans and correct abstentions. The small fixed suite is suitable for reproducible regression checks. It does not measure time to first token or application execution reliability. The original v1 measurements below predate memory sampling. Alternating arm order reduces ordering bias. Loaded-model state and prefix reuse can still affect timings.
 
 ## Initial measurements
 
@@ -30,3 +30,28 @@ Ollama 0.40.8 served the frozen nine-case fixture at temperature 0, seed 73 and 
 | xploiter/pentester:latest | 2048 | Plain | 0/9 | 13032 | 789 | 1.86 s |
 
 Four Qwen responses ended at the generation limit, two per format. The scorer now reports this separately from invalid JSON. The completion-only model produced 17 schema-invalid proposals and one non-JSON reply. Those replies never reached execution. A short local objective can still run through the deterministic EZ read and diagnostic workflows. The planning results do not establish a latency or memory improvement over prior releases.
+
+## Compact schema experiment
+
+Use a separate directory for the four v2 cases. They cover a named read, a literal predicate, a conditional read and a request that needs clarification.
+
+```bash
+PYTHONPATH=backend python -m scripts.qa_local_planning --compact \
+  --model qwen3.5:4b --context 8192 --max-output 512 --timeout 180 \
+  --output "$HOME/.local/state/blackbox/local-planning-v2"
+```
+
+Both arms enforce the full Ollama response schema. The compact arm removes display titles and extra JSON whitespace from the system prompt. The planner instructions, scoring, output contract and budgets stay fixed. Compare the two arms within this run. The v1 and v2 cases differ.
+
+The harness samples memory at roughly 250 ms intervals during requests. On Linux, `peak_ollama_rss_bytes` sums resident memory across processes named `ollama` and their direct `llama-server` children, which can count shared pages twice. `peak_device_vram_bytes` sums device-wide usage across NVIDIA GPUs reported by `nvidia-smi`, including unrelated workloads. Missing measurements appear as null. Short spikes can fall between samples. Use an otherwise idle host and review per-case rows for load time and truncation before interpreting medians.
+
+### CPU pilot on 2026-12-12
+
+Ollama 0.40.22 served qwen3.5:4b (digest prefix `d8b0f5e9760c`) with the v2 command above. The model was loaded before the run. The cloud host had a two-CPU quota and no measurable NVIDIA VRAM.
+
+| Prompt | Correct | Timeouts | Median wall time including timeouts | Peak sampled RSS | Matched input tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full | 1/4 | 2 | 148.73 s | 4,254 MiB | 2,417 |
+| Compact | 3/4 | 0 | 121.43 s | 4,295 MiB | 2,033 |
+
+Only the literal and ambiguous cases returned token counts for both arms. The compact prompt used 15.9% fewer input tokens on those two cases. Both arms satisfied the literal check and incorrectly proposed an action for the ambiguous report. The full prompt timed out on the named and conditional reads. The compact prompt passed both. These four cases cannot establish a general speed or accuracy improvement. Recheck the ambiguous case and repeat with a longer timeout before changing the application prompt.
