@@ -111,6 +111,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On a6f7527 a five-character draft triggered five extra DOMParser calls for one unchanged marked message. Local tests/e2e/message-copy.spec.ts counts only a fixture marker and then replaces content with a bold string and forbidden input. Local frontend/src/components/Messages.tsx memoizes the final sanitized HTML by content. Rebuild and run npm test and npm run test:e2e -- message-copy.
+
 Last verified code a6f7527. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Baseline showed an empty action and stale feedback. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy session-images -g 'blank actions|late copy|saved image' (7 passed) and git diff --cached --check passed.
 
 Previous milestone 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
