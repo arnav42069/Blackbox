@@ -155,6 +155,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On 56ba8cc a delayed model PATCH left the selector enabled and a rejection appeared after navigation. Local frontend/src/app.tsx tracks pending changes by session, gates model, Run, Enter and Retry and isolates change errors. Local tests/e2e/model-selection.spec.ts holds a synthetic PATCH through draft edits or navigation and checks rejection and retry. Rebuild, run unit tests and model-selection.
+
 Last verified code 56ba8cc. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. All four new scenarios failed on d2f011b. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image (31 passed) and git diff --cached --check passed.
 
 Previous milestone d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
