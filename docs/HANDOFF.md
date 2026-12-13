@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 33 — Prevent silent text paste truncation
-Issue: plain-paste-limit
+Phase: 34 — Preserve mixed pastes during active runs
+Issue: busy-mixed-paste
 Consecutive failures: 0
 Lease owner: 31afe266-6240-4ef1-b775-3e751b665146
 Lease expires UTC: 2026-12-13T19:50:16Z
 
 ## Next prompt
 
-In tests/e2e/paste-image.spec.ts dispatch a synthetic text-only ClipboardEvent with replacement text over the remaining message limit. Require preventDefault and an accessible warning. Keep the normal paste path native for valid sizes.
+Inspect existing busy composer tests. In a synthetic running session verify the enabled composer does not accept only the text from a mixed image paste while attachments are unavailable. Preserve plain text editing and do not start any real tools.
 
-## Phase 33 backlog
+## Phase 34 backlog
 
-Goal — users know when a pasted message would be shortened.
+Goal — users editing their next draft during a run should know when an image cannot be attached.
 
-1. The current 16000 limit warning runs only after finding image items. Test plain text with a nonempty selection, preserving selection and draft on overflow.
-2. Verify exact-limit text and CRLF normalization pass through natively. Keep mixed paste checks and avoid real clipboard access.
-3. Build, unit test and run paste-image and mixed paste browser tests.
+1. In app.tsx the textarea remains enabled during a run but canAttach is false. The early return permits the browser default for mixed clipboard items. Reproduce with a synthetic ClipboardEvent and check defaultPrevented.
+2. If confirmed, cancel the mixed batch with a clear warning, preserve text and selection, and check ordinary text paste remains native. Verify retry after idle and session isolation.
+3. Run build, unit and focused paste tests.
+
+## Phase 33 results
+
+Done in 2c86291. Oversized text-only paste previously bypassed validation. The guard now runs before the image branch. Selection and draft survive and exact-limit normalized text stays native.
 
 ## Phase 32 results
 
@@ -143,7 +147,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code d5437b5. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|clipboard image preview|picker, paste" (7 passed) and git diff --cached --check passed.
+Last verified code 2c86291. Changed frontend/src/app.tsx and tests/e2e/paste-image.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- paste-image session-images -g "text-only paste|mixed paste|clipboard image preview" (7 passed) and git diff --cached --check passed.
+
+Previous milestone d5437b5. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|clipboard image preview|picker, paste" (7 passed) and git diff --cached --check passed.
 
 Previous milestone 873adf2. Changed frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll workspace-panels (19 passed), git diff --cached --check passed. Physical Safari remains deferred.
 
