@@ -89,11 +89,11 @@ export function useTranscriptPosition(sid: string | undefined, authenticated: bo
     if (!authenticated || !sid || !el) return;
     let width = el.clientWidth;
     let height = el.clientHeight;
-    let fraction = 0;
+    let fraction = 1;
     const remember = () => {
       if (width !== el.clientWidth || height !== el.clientHeight) return;
       const range = el.scrollHeight - height;
-      if (range > 0) fraction = Math.max(0, Math.min(1, el.scrollTop / range));
+      if (range > 0) fraction = range - el.scrollTop <= 1 ? 1 : Math.max(0, el.scrollTop / range);
     };
     remember();
     const observer = new ResizeObserver(() => {
@@ -101,7 +101,9 @@ export function useTranscriptPosition(sid: string | undefined, authenticated: bo
       const reflow = width !== el.clientWidth;
       width = el.clientWidth;
       height = el.clientHeight;
-      if (reflow) el.scrollTop = fraction * (el.scrollHeight - height);
+      // A keyboard or multiline draft can shrink the pane without reflowing
+      // text. Only keep the bottom pinned if the user was already there.
+      if (reflow || fraction === 1) el.scrollTop = fraction * (el.scrollHeight - height);
       else remember();
     });
     observer.observe(el);

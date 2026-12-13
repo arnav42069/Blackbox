@@ -1,4 +1,4 @@
-import type { CDPSession, Locator } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import { test, expect } from './helpers';
 
 async function swipe(cdp: CDPSession, target: Locator, deltaY: number) {
@@ -180,10 +180,7 @@ for (const { width, height, visibleHeight } of [
   });
 }
 
-test('rotation keeps the reading position and respects a new portrait position', async ({page}) => {
-  const landscape = {width: 844, height: 390};
-  const portrait = {width: 390, height: 844};
-  await page.setViewportSize(landscape);
+async function openLongTranscript(page: Page) {
   await page.route('**/api/sessions/*', async route => {
     const response = await route.fetch();
     const session = await response.json();
@@ -196,6 +193,14 @@ test('rotation keeps the reading position and respects a new portrait position',
   await page.locator('.session-row.active').click();
   const transcript = page.locator('.transcript');
   await expect(transcript.locator('.message.user')).toBeVisible();
+  return transcript;
+}
+
+test('rotation keeps the reading position and respects a new portrait position', async ({page}) => {
+  const landscape = {width: 844, height: 390};
+  const portrait = {width: 390, height: 844};
+  await page.setViewportSize(landscape);
+  const transcript = await openLongTranscript(page);
   const settle = () => page.evaluate(async () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
@@ -219,3 +224,45 @@ test('rotation keeps the reading position and respects a new portrait position',
   await rotate(landscape);
   expect(await offset(transcript)).toBe(0);
 });
+
+for (const [width, height, keyboardHeight] of [[390, 844, 490], [844, 390, 190]]) {
+  test('keyboard preserves latest reply and older reading position at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    const transcript = await openLongTranscript(page);
+    await page.setViewportSize({ width, height });
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('draft in progress');
+    const gap = () => transcript.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+    async function resize(visible: number) {
+      await page.evaluate(size => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', {configurable: true, value: size});
+        viewport.dispatchEvent(new Event('resize'));
+      }, visible);
+      await expect(page.locator('.workbench')).toHaveCSS('height', visible + 'px');
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await resize(height);
+    await transcript.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await resize(keyboardHeight);
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await resize(height);
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await transcript.evaluate(el => { el.scrollTop = 300; });
+    await expect.poll(() => offset(transcript)).toBe(300);
+    await resize(keyboardHeight);
+    expect(await offset(transcript)).toBe(300);
+    await resize(height);
+    expect(await offset(transcript)).toBe(300);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('draft in progress');
+    if (width === 844) {
+      await page.getByRole('button', { name: '+ New session' }).click();
+      await expect(transcript.locator('.message.user')).toHaveCount(0);
+      await expect(input).toHaveValue('');
+      await openLongTranscript(page);
+      await expect.poll(gap).toBeLessThanOrEqual(1);
+    }
+  });
+}
