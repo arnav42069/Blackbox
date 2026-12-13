@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 22 — Recover unreadable saved image previews
 Issue: saved-image-decode-recovery
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 1715e76a-6c3b-4ba1-9dff-da5a0d530b08
+Lease expires UTC: 2026-12-13T14:50:04Z
 
 ## Next prompt
 
