@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 8 — Keyboard access to pending reviews
-Issue: pending-review-focus
-Consecutive failures: 1
+Phase: 9 — Session deletion and interrupted refresh
+Issue: deletion-refresh-failure
+Consecutive failures: 0
 Lease owner: 801bd4a4-0304-45e3-be17-52eefad09eb5
 Lease expires UTC: 2026-12-13T09:10:14Z
 
 ## Next prompt
 
-Resume the failing local test in tests/e2e/workspace-panels.spec.ts or recreate it if absent. In frontend/src/app.tsx and workspace-panels.tsx, identify the remounted review trigger and prefer it on dismissal when it initiated the open. Keep a visible fallback if it disappears. At 390px use the synthetic Playwright fixture to request local memory diagnostics. Verify Activity opens automatically without focusing Close or accepting anything. Dismiss, reopen from Awaiting approval by keyboard, press Escape and check focus returns to that same remounted button. Verify the approval remains pending. Repair only demonstrated focus gaps, then build and run workspace-panels and mobile-scroll tests. Never issue an approval in this new case.
+Use the synthetic Playwright fixture in tests/e2e/session-deletion.spec.ts. Mock DELETE success followed by a 503 on GET /api/sessions. Confirm the deleted session's draft, attachment, activity and sidebar entry disappear immediately. Check a mocked rejected DELETE retains the session and its draft. Repair confirmed gaps in frontend/src/app.tsx, build and test. Do not delete any user data.
 
-## Phase 8 backlog
+## Phase 9 backlog — Session deletion and interrupted refresh
 
-Goal — keyboard users can return to the pending review and keep their place across layout changes.
+Goal — keep the active session and drafts consistent when deletion and navigation overlap or a follow-up refresh fails.
 
-1. Reproduced at e22cec2. Repair the pending review focus sequence above. The existing tests cover ordinary edge and toolbar controls. The review button in frontend/src/app.tsx unmounts on open and lacks the aria-controls attribute used for fallback focus.
-2. Test rotation with an open manual drawer. The resize effect clears drawer state on docking. Verify focus lands on a visible control, text drafts persist, an unrelated focused composer keeps focus and saved desktop widths remain unchanged. Cover both sides in Chromium.
-3. Test Escape with an active dialog and underlying drawer. The current handler checks for a dialog. Verify one Escape only dismisses the top layer and does not accept a pending action. Preserve approval boundaries and review outcomes before choosing the next phase.
+1. Reproduce a successful deletion followed by a failed session list request using Playwright route mocks only. In frontend/src/app.tsx, removeSession clears current but leaves events, draft, images and sidebar entries until another selection succeeds. Assert the confirmed deletion clears that session immediately, including attachments and preview URLs, while a rejected deletion leaves everything intact. Preserve confirmation and existing uncertain-delivery safeguards.
+2. Simulate a delayed deletion response arriving after another session was selected. The current handler unconditionally resets selection. Preserve the chosen session and its draft, prevent stale auto-selection and verify a single simulated DELETE.
+3. Verify list refresh and selection fallback on successful deletion, including the empty list case. Review conflicting responses against session selection ordering. Run mobile-terminal and the delayed-send regression before concluding the phase.
+
+## Phase 8 results
+
+Done in 07620e1. A stable ID and aria-controls in frontend/src/app.tsx and workspace-panels.tsx restore the remounted review opener. The pending review test passed after a baseline failure. Chromium also passed both docking cases with drafts, unrelated focus and adjusted widths preserved, and Settings over Activity dismissed one layer per Escape. Settings disables during review, so pending approval was checked separately without granting it.
 
 ## Phase 6 backlog
 
@@ -43,11 +47,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Recovered the failing test at d357be2. Local changes assign stable IDs to remounted edge and review buttons in frontend/src/app.tsx and workspace-panels.tsx, match the visible opener before falling back and connect review to Activity via aria-controls. Dashboard build and frontend unit tests completed. Regression checks in progress. If interrupted, recreate local tests/e2e/workspace-focus.spec.ts for both sides docking from 390 to 1400px, preserving manually adjusted widths, drafts and unrelated composer focus. Also open Settings over Activity in an idle session and check two Escape presses dismiss one layer each. Settings is disabled during approval. Keep the live pending review test separate.
+Last verified code 07620e1. In frontend, npm run build and npm test passed (14 unit tests). npm run test:e2e -- workspace-panels mobile-scroll passed 14 tests, and npm run test:e2e -- workspace-focus passed 3 tests. Use BLACKBOX_QA_PYTHON pointing at the project interpreter and a private temporary BLACKBOX_QA_REPORT. Physical Safari still unverified.
 
-Phase 8 baseline at e22cec2 — one failure with `npm run test:e2e -- workspace-panels -g 'pending review restores'` in frontend. Automatic reveal, manual reopening and pending visibility passed. After Escape the Awaiting approval button was visible but failed toBeFocused. No approval granted. Only this new test is local and unpublished. No Phase 8 application edits yet. Use the synthetic fixture with BLACKBOX_QA_PYTHON set to the project Python and BLACKBOX_QA_REPORT set to a private temporary directory. Publish test and fix together after regression checks.
-
-Last verified milestone be3f08a. Three history regression cases failed before the fix. All 11 passed after with python -m pytest -q tests/unit/test_receipt_recovery.py tests/integration/test_workspace_history.py tests/unit/test_storage.py. Files changed in backend/blackbox/core/workspace_history.py, README.md and the new recovery test. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement recorded in docs/phase5-local-planning-benchmark.md.
+Previous milestone be3f08a. Three history regression cases failed before the fix. All 11 passed after with python -m pytest -q tests/unit/test_receipt_recovery.py tests/integration/test_workspace_history.py tests/unit/test_storage.py. Files changed in backend/blackbox/core/workspace_history.py, README.md and the new recovery test. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement recorded in docs/phase5-local-planning-benchmark.md.
 
 The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
