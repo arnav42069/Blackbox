@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './helpers';
 
 test('a broken SSH forward exhausts the stream budget and reconnects on demand', async ({page}) => {
@@ -22,7 +23,7 @@ test('a broken SSH forward exhausts the stream budget and reconnects on demand',
   await expect(input).toHaveValue('Keep this unsent draft.');
 });
 
-test('response loss after a committed message warns about uncertain delivery and never resends', async ({page}) => {
+async function loseMessageResponse(page: Page) {
   let posted = 0;
   await page.route('**/api/sessions/*/messages', async route => {
     posted++;
@@ -30,6 +31,11 @@ test('response loss after a committed message warns about uncertain delivery and
     expect(response.ok()).toBeTruthy();
     await route.abort('connectionreset');
   });
+  return () => posted;
+}
+
+test('response loss after a committed message warns about uncertain delivery and never resends', async ({page}) => {
+  const postCount = await loseMessageResponse(page);
   await page.getByLabel('Message',{exact:true}).fill('Hello from the interrupted forward.');
   await page.getByRole('button',{name:'RUN',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('POST /api/sessions/:session/messages');
@@ -37,7 +43,7 @@ test('response loss after a committed message warns about uncertain delivery and
   await page.reload();
   await expect(page.locator('.message.user')).toHaveCount(1);
   await expect(page.locator('.message.assistant').last()).toBeVisible();
-  expect(posted).toBe(1);
+  expect(postCount()).toBe(1);
 });
 
 test('startup connection failure recovers with the existing pairing', async ({page})=>{
@@ -68,15 +74,9 @@ test('a Chromium network disconnect shows a transport warning and restores the s
 
 for (const target of ['session', 'session list']) {
   test('background refresh failure preserves uncertain message delivery for ' + target, async ({ page }) => {
-    let posted = 0;
+    const postCount = await loseMessageResponse(page);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/api/sessions/*/messages', async route => {
-      posted++;
-      const response = await route.fetch();
-      expect(response.ok()).toBeTruthy();
-      await route.abort('connectionreset');
-    });
     const endpoint = target === 'session' ? '**/api/sessions/*' : '**/api/sessions';
     await page.route(endpoint, async route => {
       await gate;
@@ -95,7 +95,7 @@ for (const target of ['session', 'session list']) {
     const diagnostic = alerts.filter({ hasText: 'Background read unavailable' });
     await expect(diagnostic).toBeVisible();
     await expect(uncertain).toBeVisible();
-    expect(posted).toBe(1);
+    expect(postCount()).toBe(1);
     await input.fill('do not overwrite the new draft');
     const recovered = page.waitForResponse(endpoint);
     await diagnostic.getByRole('button', { name: 'Refresh ' + target, exact: true }).click();
@@ -105,6 +105,56 @@ for (const target of ['session', 'session list']) {
     await expect(input).toHaveValue('do not overwrite the new draft');
     await page.reload();
     await expect(page.locator('.message.user')).toHaveCount(1);
-    expect(posted).toBe(1);
+    expect(postCount()).toBe(1);
+  });
+}
+
+for (const destination of ['another session', 'a newer snapshot', 'pairing expiry']) {
+  test('delayed completion read respects ' + destination, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    const postCount = await loseMessageResponse(page);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const expired = destination === 'pairing expiry';
+    await page.route('**/api/sessions/*', async route => {
+      await gate;
+      await route.fulfill({ status: expired ? 401 : 503, json: { detail: 'Old completion read' } });
+    }, { times: 1 });
+    const held = page.waitForRequest('**/api/sessions/*');
+    const alerts = page.getByRole('alert');
+    await input.fill('Hello from the interrupted forward.');
+    try {
+      await page.getByRole('button', { name: 'RUN', exact: true }).click();
+      await expect(alerts.filter({ hasText: 'Delivery is uncertain' })).toBeVisible();
+      await held;
+      if (!expired) {
+        const next = page.waitForResponse('**/api/sessions/*');
+        if (destination === 'another session') {
+          await page.getByRole('button', { name: '+ New session' }).click();
+          await expect(input).toHaveValue('');
+        } else {
+          await page.locator('.session-row.active').click();
+        }
+        expect((await next).ok()).toBeTruthy();
+        await input.fill('new local draft');
+      }
+    } finally {
+      release();
+    }
+    const response = await (await held).response();
+    expect(response?.status()).toBe(expired ? 401 : 503);
+    await response!.finished();
+    if (expired) {
+      await expect(alerts).toContainText('Pairing expired');
+      await expect(page.getByRole('button', { name: 'Pair tab' })).toBeVisible();
+      await expect(input).toHaveCount(0);
+    } else {
+      await page.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(alerts.filter({ hasText: 'Old completion read' })).toHaveCount(0);
+      await expect(alerts.filter({ hasText: 'Delivery is uncertain' })).toBeVisible();
+      await expect(input).toHaveValue('new local draft');
+    }
+    expect(postCount()).toBe(1);
   });
 }
