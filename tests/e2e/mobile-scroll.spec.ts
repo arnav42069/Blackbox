@@ -137,17 +137,29 @@ for (const { width, height, visibleHeight } of [
     await expect(page.getByRole('alert')).toContainText('Maximum four');
     await expect(page.locator('.attachment')).toHaveCount(4);
     await input.focus();
-    await page.evaluate(size => {
-      const viewport = window.visualViewport!;
-      Object.defineProperty(viewport, 'height', { configurable: true, value: size });
-      viewport.dispatchEvent(new Event('resize'));
-    }, visibleHeight);
-    await expect(page.locator('.workbench')).toHaveCSS('height', visibleHeight + 'px');
+    await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, 7));
+    const urls = () => page.locator('.attachment img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src')));
+    const initial = await urls();
     const run = page.getByRole('button', { name: 'RUN', exact: true });
-    for (const control of [input, run]) {
-      const box = (await control.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(visibleHeight);
+    const rotated = width === 844 ? 490 : 190;
+    for (const size of [visibleHeight, rotated, visibleHeight]) {
+      await page.setViewportSize(size === rotated ? { width: height, height: width } : { width, height });
+      await page.evaluate(value => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', { configurable: true, value });
+        viewport.dispatchEvent(new Event('resize'));
+      }, size);
+      await expect(page.locator('.workbench')).toHaveCSS('height', size + 'px');
+      for (const control of [input, run]) {
+        const box = (await control.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(size);
+      }
+      await expect(input).toHaveValue(draft);
+      await expect(input).toBeFocused();
+      expect(await input.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([7, 7]);
+      expect(await urls()).toEqual(initial);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
     }
     await page.getByRole('button', { name: 'Dismiss input error' }).tap();
     await expect(page.getByRole('alert')).toHaveCount(0);
