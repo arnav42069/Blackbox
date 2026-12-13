@@ -79,6 +79,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At 2fd120b three new browser checks reproduced missing and blank run IDs clearing the draft and malformed JSON omitting the delivery warning. Local frontend/src/api.ts and frontend/src/app.tsx edits require a nonblank string run_id in submitMessage before draft deletion and reuse the delivery warning for unreadable successful writes. Reconstruct tests/e2e/session-images.spec.ts from the next prompt. Build, run frontend unit tests and check the three receipt cases, pending submission, clipboard image preview and response loss after commit.
+
 Last verified code 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
 
 Previous milestone d7edb8a. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Both focus assertions and the next typed edit failed before the fix. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images -g 'keyboard removal|pending submission' (2 passed) and git diff --check passed.
