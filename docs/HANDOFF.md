@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 24 — Protect clipboard contents
-Issue: empty-copy
+Phase: 25 — Reduce repeated Markdown work while typing
+Issue: repeated-markdown
 Consecutive failures: 0
 Lease owner: 22f175e8-bc39-4b8b-8bbb-bde44c1d1ebe
 Lease expires UTC: 2026-12-13T19:21:19Z
 
 ## Next prompt
 
-Add tests/e2e/message-copy.spec.ts with synthetic session messages and a stubbed clipboard. Hide blank copy actions in frontend/src/components/Messages.tsx and guard writes. Check exact Markdown and code whitespace, denial and recovery with npm run test:e2e -- message-copy, build and unit tests.
+In tests/e2e/message-copy.spec.ts count DOMParser calls containing a synthetic Markdown marker before and after typing in Message. If repeated, memoize sanitized HTML by content in the mounted Markdown component only. Reopen with changed content under the same message ID and verify fresh sanitized output.
 
-## Phase 24 backlog — Protect clipboard contents
+## Phase 25 backlog — Reduce repeated Markdown work while typing
 
-Goal — users can copy saved text without accidentally clearing their clipboard.
+Goal — typing a draft should avoid parsing unchanged history.
 
-1. Image-only messages and empty code blocks currently render copy buttons. Verify these actions disappear and cannot write blank text.
-2. Verify nonempty Markdown and code retain whitespace and a denied write can be retried. Use synthetic values only.
-3. Check whether late writes overwrite newer feedback since message and code share one status. Reproduce with controlled promises before changing behavior.
+1. App updates text on input and Messages.tsx calls marked and DOMPurify inline. Measure synthetic parser calls and require zero additional calls on typing.
+2. Verify a content change updates the displayed Markdown and strips disallowed elements. Keep sanitization and avoid any shared cache.
+3. Run frontend build, unit tests and message-copy browser checks.
+
+## Phase 24 results
+
+Done in a6f7527. Blank copy controls are omitted. Denial, recovery, exact text and delayed rejection passed against a stub clipboard.
 
 ## Phase 23 results
 
@@ -107,9 +111,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Baseline 10d23e8 showed a Copy message button on an image-only message and a delayed rejection overwrote newer success. Local tests/e2e/message-copy.spec.ts stubs clipboard writes and delays the first rejection until the second write resolves. In frontend/src/components/Messages.tsx hide empty copy actions, guard blank writes and invalidate old notice callbacks on new attempts or content changes. Rebuild before browser tests since they serve built assets.
+Last verified code a6f7527. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Baseline showed an empty action and stale feedback. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy session-images -g 'blank actions|late copy|saved image' (7 passed) and git diff --cached --check passed.
 
-Last verified code 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
+Previous milestone 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
 
 Previous milestone 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
 
