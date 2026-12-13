@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 19 — Keep the mobile composer reachable with pending attachments
 Issue: mobile-draft-rotation
 Consecutive failures: 0
-Lease owner: 5800fb6b-b7e6-4aaa-894f-a904afe86d8f
-Lease expires UTC: 2026-12-13T14:30:45Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
@@ -87,7 +87,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed.
+On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed before the fix and passed on 2a452de.
 
 Last verified code 2a452de. Changed frontend/src/app.tsx, frontend/src/styles/layout.css and tests/e2e/mobile-scroll.spec.ts. In frontend npm run build, npm test (14 passed) and npm run test:e2e -- mobile-scroll session-images -g 'mobile draft controls|focused multiline|picker, paste and drop|keyboard removal' (6 passed). git diff --check passed. These checks use simulated viewport sizes.
 
