@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 23 — Stop downloading images after leaving a session
-Issue: obsolete-image-download
+Phase: 24 — Protect clipboard contents
+Issue: empty-copy
 Consecutive failures: 0
 Lease owner: 22f175e8-bc39-4b8b-8bbb-bde44c1d1ebe
 Lease expires UTC: 2026-12-13T19:21:19Z
 
 ## Next prompt
 
-Update the held attachment GET test in tests/e2e/session-images.spec.ts to capture only the request abort status. Navigate away while the image is pending and require cancellation before releasing the response. Verify no stale image, alert or remaining object URL. Pass an AbortSignal from the Image effect in frontend/src/components/Messages.tsx through attachment in frontend/src/api.ts, retaining authenticated request and pairing checks. Run the saved image suite and build.
+Add tests/e2e/message-copy.spec.ts with synthetic session messages and a stubbed clipboard. Hide blank copy actions in frontend/src/components/Messages.tsx and guard writes. Check exact Markdown and code whitespace, denial and recovery with npm run test:e2e -- message-copy, build and unit tests.
 
-## Phase 23 backlog — Stop downloading images after leaving a session
+## Phase 24 backlog — Protect clipboard contents
 
-Goal — users switching conversations stop unnecessary image transfers and keep the new session isolated.
+Goal — users can copy saved text without accidentally clearing their clipboard.
 
-1. The late navigation case currently allocates and revokes a blob URL after leaving. The effect marks itself disposed but the fetch has no signal. Test cancellation and release on navigation.
-2. Check an interrupted retry. Only the abandoned image request should stop. A later attempt must have a fresh signal and an active 401 must still expire pairing.
-3. Verify normal downloads, malformed image recovery, and multi-image selection. Check the frontend build, unit tests and focused browser suite.
+1. Image-only messages and empty code blocks currently render copy buttons. Verify these actions disappear and cannot write blank text.
+2. Verify nonempty Markdown and code retain whitespace and a denied write can be retried. Use synthetic values only.
+3. Check whether late writes overwrite newer feedback since message and code share one status. Reproduce with controlled promises before changing behavior.
+
+## Phase 23 results
+
+Done in 10d23e8. Navigation cancels both initial and retry downloads. Active pairing expiry and image recovery passed.
 
 ## Phase 22 results
 
@@ -103,9 +107,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Both held initial and retry GETs failed the cancellation check on 168df3b. Local frontend/src/components/Messages.tsx and frontend/src/api.ts changes pass a fresh AbortSignal to each request, abort on disposal and keep pairing checks. Local tests/e2e/session-images.spec.ts observes only abort status. Run all saved image cases including 401 and clipboard delivery.
+Last verified code 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
 
-Last verified code 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
+Previous milestone 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
 
 Previous milestone 2b3acc5. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. The invalid 200 PNG previously had no retry. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'unreadable saved image|clipboard image preview' passed both cases. Verified URL cleanup and two GETs without message replay.
 
