@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 6 — Workspace usability and reliability
 Issue: drawer-keyboard-navigation
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: c195bca2-b97d-44c6-9b2a-a79e9ae423b7
+Lease expires UTC: 2026-12-13T07:50:20Z
 
 ## Next prompt
 
