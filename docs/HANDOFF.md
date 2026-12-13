@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 32 — Atomic clipboard image recovery
-Issue: unreadable-clipboard-item
+Phase: 33 — Prevent silent text paste truncation
+Issue: plain-paste-limit
 Consecutive failures: 0
 Lease owner: 31afe266-6240-4ef1-b775-3e751b665146
 Lease expires UTC: 2026-12-13T19:50:16Z
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts simulate the second image returning null from DataTransferItem.getAsFile during a mixed paste. Preserve text selection and prior previews, reject the whole paste visibly and verify retry.
+In tests/e2e/paste-image.spec.ts dispatch a synthetic text-only ClipboardEvent with replacement text over the remaining message limit. Require preventDefault and an accessible warning. Keep the normal paste path native for valid sizes.
 
-## Phase 32 backlog
+## Phase 33 backlog
 
-Goal — a clipboard failure cannot silently drop part of a draft.
+Goal — users know when a pasted message would be shortened.
 
-1. app.tsx filters out null file reads before batch validation. Check failing second item with a valid sibling and replacement text. Require no changes, no writes and an accessible warning.
-2. Preview URL creation uses map without rollback. Simulate failure on second URL, revoke earlier additions and preserve prior attachments.
-3. Verify retry, build, unit and mixed paste browser checks.
+1. The current 16000 limit warning runs only after finding image items. Test plain text with a nonempty selection, preserving selection and draft on overflow.
+2. Verify exact-limit text and CRLF normalization pass through natively. Keep mixed paste checks and avoid real clipboard access.
+3. Build, unit test and run paste-image and mixed paste browser tests.
+
+## Phase 32 results
+
+Done in d5437b5. A null second clipboard image previously replaced selected text. Preview allocation failure leaked a URL. Both now leave the draft and existing previews intact, with successful retry.
 
 ## Phase 31 results
 
@@ -139,9 +143,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 873adf2 both mixed paste rollback cases failed. Local tests/e2e/session-images.spec.ts simulates a null second image read and a failure allocating the second preview. In frontend/src/app.tsx validate all image reads before applying text, revoke only new temporary URLs on allocation failure, report a generic retry warning and retain prior state. Rebuild, run unit tests and mixed paste cases.
+Last verified code d5437b5. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|clipboard image preview|picker, paste" (7 passed) and git diff --cached --check passed.
 
-Last verified code 873adf2. Changed frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll workspace-panels (19 passed), git diff --cached --check passed. Physical Safari remains deferred.
+Previous milestone 873adf2. Changed frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll workspace-panels (19 passed), git diff --cached --check passed. Physical Safari remains deferred.
 
 Previous milestone 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
 
