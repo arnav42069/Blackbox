@@ -1,22 +1,22 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 12 — Session recovery boundaries
 Issue: confirmed-create-detail-failure
-Consecutive failures: 0
-Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
-Lease expires UTC: 2026-12-13T09:20:01Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-In tests/e2e/session-creation.spec.ts allow a successful synthetic create and list refresh. Fail the first session detail GET with a 503. Check the prior draft remains separate, the warning clearly identifies a confirmed save and failed opening, and clicking the listed row retries only the GET. Verify a single POST, explicit retry and returning to the old draft. Preserve uncertain delivery and pairing behavior. Repair only confirmed failures and run build plus creation and navigation checks.
+Resume the local test named “a saved session with unavailable details” or reconstruct it if absent. In frontend/src/app.tsx distinguish a failed select after a confirmed create from ordinary selection errors. Preserve the original error detail, clarify that the session was created and can be opened from Sessions, and leave pairing expiration and uncertain POST errors unchanged. In tests/e2e/session-creation.spec.ts allow a successful synthetic create and list refresh. Fail the first session detail GET with a 503. Check the prior draft remains separate, the warning clearly identifies a confirmed save and failed opening, and clicking the listed row retries only the GET. Verify a single POST, explicit retry and returning to the old draft. Preserve uncertain delivery and pairing behavior. Repair only confirmed failures and run build plus creation and navigation checks.
 
 ## Phase 12 backlog — Session recovery boundaries
 
 Goal — show which conversation can safely receive the next message after a failed refresh or interrupted selection.
 
 1. Done in 48e1625. Confirmed creation followed by a 401 returned to pairing without another POST or detail request. The existing startup and rejected stream checks also passed.
-2. Confirm creation followed by a failed detail GET. The list can succeed while select fails and leaves the previous composer active. Use distinct drafts. Require a clear saved-but-unopened warning, one creation, explicit selection retry and no transfer of text or images. Repair only demonstrated gaps.
+2. Reproduced at 485ac4a. Confirm creation followed by a failed detail GET. The list can succeed while select fails and leaves the previous composer active. Use distinct drafts. Require a clear saved-but-unopened warning, one creation, explicit selection retry and no transfer of text or images. Repair only demonstrated gaps.
 3. Verify normal navigation after recovery does not leave stale failure messages that imply a successful selection failed. Distinguish superseded selection errors from uncertain write warnings that must remain visible. Inspect app.tsx and tests/e2e/mobile-reconnection.spec.ts. Run the session tests and interrupted-message checks.
 
 ## Phase 11 results
@@ -58,6 +58,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+One failure at 485ac4a in frontend with npm run test:e2e -- session-creation -g 'a saved session with unavailable details'. A mocked 503 after successful save produced only “Details unavailable”. The soft assertion for “Session created” failed. Opening the row manually, returning to the original draft and checking only one POST all passed. The new test is local and unpublished in tests/e2e/session-creation.spec.ts. No application changes pending. Publish the test with the verified fix.
 
 Last verified code 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
 
