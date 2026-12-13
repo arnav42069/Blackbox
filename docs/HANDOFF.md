@@ -139,6 +139,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On 873adf2 both mixed paste rollback cases failed. Local tests/e2e/session-images.spec.ts simulates a null second image read and a failure allocating the second preview. In frontend/src/app.tsx validate all image reads before applying text, revoke only new temporary URLs on allocation failure, report a generic retry warning and retain prior state. Rebuild, run unit tests and mixed paste cases.
+
 Last verified code 873adf2. Changed frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll workspace-panels (19 passed), git diff --cached --check passed. Physical Safari remains deferred.
 
 Previous milestone 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
