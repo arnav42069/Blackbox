@@ -18,7 +18,7 @@ async def main():
             port=sock.getsockname()[1]
         env={**os.environ,'BLACKBOX_DATA_DIR':str(Path(root)/'data'),'BLACKBOX_CONFIG_DIR':str(Path(root)/'config')}
         launcher=Path.home()/'.local/bin/blackbox'
-        process=subprocess.Popen([str(launcher),'--no-browser','--port',str(port)],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True)
+        process=subprocess.Popen([str(launcher),'--no-browser','--port',str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         try:
             url=f'http://127.0.0.1:{port}'
             async with httpx.AsyncClient(base_url=url,trust_env=False,timeout=3) as client:
@@ -33,8 +33,17 @@ async def main():
                 index=await client.get('/')
                 assert index.status_code==200 and 'BLACKBOX' in index.text.upper()
                 assert "default-src 'self'" in index.headers['content-security-policy']
-                lines=[process.stdout.readline() for _ in range(3)]
-                pairing=re.search(r'#pair=([^\s]+)',''.join(lines)).group(1)
+                # Request a fresh ticket for this disposable instance only. Startup
+                # banners and dependency warnings may precede the private link.
+                ticket = subprocess.run(
+                    [str(launcher), 'pair', '--data-dir', env['BLACKBOX_DATA_DIR']],
+                    env=env, capture_output=True, text=True, timeout=10, check=True,
+                )
+                match = re.search(r'^Pairing URL: ' + re.escape(url) + r'/#pair=(\S+)$',
+                                  ticket.stdout, re.MULTILINE)
+                if not match:
+                    raise RuntimeError('No pairing link returned for the disposable backend')
+                pairing = match[1]
                 client.headers['Origin']=url
                 paired=await client.post('/api/pair',json={'token':pairing})
                 assert paired.status_code==200

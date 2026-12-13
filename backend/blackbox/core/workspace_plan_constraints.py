@@ -43,7 +43,12 @@ def _mentions(text, task):
         pattern = r'(?<![\w.])\.(?=\s|[),;]|$)|\b(?:workspace root|top.level)\b'
     else:
         pattern = r'(?<![\w./-])' + re.escape(path) + r'(?![\w/-]|\.[\w.])'
-    return list(re.finditer(pattern, text))
+    # Whitespace and punctuation inside a quoted filename are not path boundaries.
+    quoted = [match.span(2) for match in re.finditer(
+        r"""(?<!\w)(["'`])([^\n]+?)\1(?!\w)""", text)]
+    return [match for match in re.finditer(pattern, text)
+            if all(match.end() <= start or match.start() >= end or match.span() == (start, end)
+                   for start, end in quoted)]
 
 
 def _verified_pair(text, tasks, guard):
@@ -138,7 +143,9 @@ def _named_path(text, task):
         before, after = text[:span.start()], text[span.end():]
         if before.endswith(('"', "'", '`')) and after.startswith(before[-1]):
             return True
-        if (re.search(r'\b(?:read|open|list|inspect|file|directory|folder|path|named)\s+$', before, re.I)
+        # Allow a second explicitly coordinated name, e.g. Read README and LICENSE.
+        if (re.search(r'\b(?:read|open|list|inspect|file|directory|folder|path|named)\s+'
+                      r'(?:[\w./-]+\s+and\s+)?$', before, re.I)
                 and re.match(r'\s*(?:[.,;!?]|$|(?:and|then|if|only|contains?)\b)', after, re.I)):
             return True
     return False
