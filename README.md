@@ -1,226 +1,218 @@
 <div align="center">
-<img src="assets/blackbox-terminal.gif" alt="BlackBox terminal animation" width="850">
-<h1>Local-first AI security workbench for authorized labs</h1>
 
-**Ollama-powered · Scope-enforced · Evidence-driven · Built for Omarchy/Linux**
+<img src="assets/blkboxtitle.svg" alt="BlackBox" width="600">
 
+<h1>Your private, local AI security agent.</h1>
+
+<p><strong>Local models. Real tools. Verifiable results.</strong></p>
+
+<p>
+BlackBox is an Ollama-powered cybersecurity workbench for authorized security research, defensive assessments and hands-on labs. Run AI-assisted security workflows on your own Linux machine, without a cloud API key.
+</p>
+
+[![Platform](https://img.shields.io/badge/Linux-Omarchy%20%2F%20Arch-111827?logo=linux&logoColor=white)](#quick-start)
+[![Ollama](https://img.shields.io/badge/AI-Ollama-111827)](https://ollama.com/)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Preact](https://img.shields.io/badge/UI-Preact-673AB8?logo=preact&logoColor=white)](https://preactjs.com/)
-[![Ollama](https://img.shields.io/badge/Models-Ollama-111111)](https://ollama.com/)
-[![Local-first](https://img.shields.io/badge/Network-loopback%20only-30CBA6)](#security-model)
-[![QA](https://img.shields.io/badge/QA-bounded%20test%20%26%20repair-2E8B57)](#quality-assurance)
+[![GitHub stars](https://img.shields.io/github/stars/arnav42069/Blackbox?style=flat&color=2DD4BF)](https://github.com/arnav42069/Blackbox/stargazers)
 
-**An interactive, locally hosted lab assistant that combines language models with real, explicitly scoped inspection tools — without giving the model an unrestricted shell.**
+[**Get started**](#quick-start) · [Capabilities](#what-blackbox-can-do) · [Benchmarks](#local-model-benchmark) · [Architecture](#how-it-works) · [Contribute](#contribute)
 
-[Quick start](#quick-start) · [Features](#features) · [Security](#security-model) · [QA](#quality-assurance) · [Documentation](#documentation)
+<img src="assets/blackbox-terminal.gif" alt="BlackBox terminal animation" width="850">
 
 </div>
 
 ---
 
-## Overview
+## Why BlackBox?
 
-BlackBox is a local Ollama chat workbench for security testing and **explicitly authorized** testing. It provides a browser interface, durable conversations, live tool evidence, image support and a Python-enforced execution policy. The model can request bounded operations, but authorization is checked independently by the backend. The model can ask to perform an action, but it cannot grant itself permission to perform that action.
+Most AI chat interfaces stop at generating text. BlackBox connects local language models to actual inspection tools, records what they do, and separates observed evidence from model-generated conclusions.
 
-> [!IMPORTANT]
-> BlackBox is not an autonomous exploitation framework. It intentionally does **not** expose arbitrary shell execution, credential attacks, remote writes, password guessing or privilege escalation. Use it only on systems you own or have explicit permission to assess.
+- **Local-first:** use installed Ollama models; no cloud inference subscription or API key required.
+- **Built for real workflows:** inspect authorized services, review web security headers, analyze local files and organize findings.
+- **Evidence-driven:** inspect actual tool results, execution arguments, timestamps, errors and denials.
+- **Controlled execution:** the backend enforces authorization, tool limits and budgets independently of the LLM.
+- **Persistent workspace:** continue a session, review earlier observations and export findings without starting from scratch.
 
-## Features
+## See it in action
 
-| Capability | What it does |
-| --- | --- |
-| **Local model orchestration** | Connect to installed Ollama models; probe model support for tools and vision. |
-| **Session authorization** | Pin exact IPs/CIDRs or hostnames, ports, approved read roots, expiry and request budgets. |
-| **Bounded network inspection** | Scoped HTTP inspection, ping, TCP-connect Nmap scans and curated public-path discovery. |
-| **Read-only SSH/SFTP** | Use local SSH profiles with host-key verification and approved read roots; no remote shell. |
-| **Live evidence journal** | Show actual tool inputs, exit codes, durations, denials and evidence alongside model commentary. |
-| **Image-aware chat** | Paste or attach up to four normalized PNG, JPEG or WebP images per message. |
-| **Durable sessions** | Persist chat history, exports and evidence locally with configurable retention. |
-| **Persistent QA** | Run deterministic checks and optional bounded repair cycles in isolated Git worktrees. |
+<p align="center">
+  <img src="docs/screenshots/blackbox-1440.png" alt="BlackBox desktop interface" width="100%">
+</p>
 
-## Interface
+<p align="center"><em>Repository screenshot: chat, session navigation and live activity. The interface is evolving during development.</em></p>
 
-```text
-┌──────────────────┬────────────────────────────────────────┬─────────────────────┐
-│ SESSIONS         │ TERMINAL / CHAT                        │ LIVE ACTIVITY       │
-│                  │                                        │                     │
-│ + New session    │  TARGET: scope required                │ Tool requests       │
-│                  │  MODEL: local Ollama                   │ Executed arguments  │
-│ Previous runs    │                                        │ Results / denials   │
-│                  │  Ask BlackBox...                       │ Evidence timeline   │
-└──────────────────┴────────────────────────────────────────┴─────────────────────┘
-```
+## Quick start
 
-*Illustrative layout. The local application runs in your browser; it is not a hosted SaaS service.*
+BlackBox is currently developed for Linux, with Omarchy and Arch as the primary targets. You will need Python 3.12+, Node.js, npm, Git and a running [Ollama](https://ollama.com/) instance.
 
-## Architecture
-
-```mermaid
-flowchart LR
-    U[Browser / Preact UI] -->|Loopback + paired session| A[FastAPI backend]
-    A --> O[Local Ollama model]
-    A --> P{Python policy engine}
-    P -->|Approved bounded request| T[Host tools / HTTP / SSH-SFTP]
-    P -->|Denied| D[Visible denial]
-    A --> S[(Local SQLite / evidence)]
-    T --> S
-```
-
-The policy engine enforces scope, budgets and tool limits independently of the model's instructions. Backend restarts revoke active lab scopes.
-## Installation
-
-**BlackBox** is built for Linux, with first-class support for Omarchy.
-
-### One-line install
+### 1. Install
 
 ```bash
 git clone https://github.com/arnav42069/Blackbox.git && cd Blackbox && ./scripts/install_omarchy.sh
 ```
 
-### Launch BlackBox
+The installer builds the frontend, creates a Python virtual environment, installs dependencies and creates the local BlackBox launcher.
+
+### 2. Prepare a local model
+
+With Ollama installed and running:
 
 ```bash
-~/.local/bin/blackbox
+ollama pull qwen3.5:4b
 ```
 
-Open the secure local pairing link printed in your terminal.
+This is an example model, not a requirement. Use `ollama list` to see your installed models. If the Ollama server is not already running, start it with `ollama serve` in a separate terminal.
 
-**Requirements:** Linux, Python 3.12+, Node.js, npm, Git and a running [Ollama](https://ollama.com/) instance.
-
-> BlackBox runs locally. No cloud API key is required when using locally installed Ollama models.
-## Quick start
-
-**Prerequisites:** Linux (Omarchy/Arch is the primary target), Python 3.12+, Node.js/npm and an installed Ollama service.
+For the full baseline network toolset on Arch:
 
 ```bash
-# Clone the actual application branch
- git clone --branch qa/orchestrator https://github.com/arnav42069/Blackbox.git
- cd Blackbox
+sudo pacman -S --needed iputils nmap openssh
+```
 
-# Install dependencies, build UI and create local launcher
-./scripts/install_omarchy.sh
+### 3. Launch BlackBox
 
-# Confirm environment and tool availability
+```bash
 ~/.local/bin/blackbox doctor
-
-# Launch
-~/.local/bin/blackbox
+~/.local/bin/blackbox --model qwen3.5:4b
 ```
 
-Open the **one-use pairing link printed in the terminal**. The server binds to `127.0.0.1:8765` by default; don't try to reuse an old pairing link after a restart.
+Open the one-use pairing URL printed in your terminal. BlackBox listens on `127.0.0.1:8765` by default. The model runs through your local Ollama installation.
 
-### Choose your Ollama model
+To begin a security assessment, configure and attest the scope for a system you own or are explicitly authorized to test. Approve the applicable hosts, ports, expiry and execution limits before running target tools.
 
-```bash
-ollama list
-# If Ollama isn't already running: ollama serve
-blackbox --model qwen3.5:4b
+> [!NOTE]
+> BlackBox is under active development. Install from source for now; there are no published stable release packages. Other Linux distributions have not been independently validated for this README.
+
+## What BlackBox can do
+
+| Capability | What you get |
+| :--- | :--- |
+| **Local LLM orchestration** | Choose installed Ollama models and probe tool-calling and vision support. |
+| **Network and web inspection** | Authorized port and service inspection, HTTP headers, TLS checks and bounded public-path discovery. |
+| **Evidence-aware planning** | Reuse relevant, fresh scan results and resolve service endpoints without unnecessarily repeating completed work. |
+| **Goal-based workflows** | Track subtasks, hypotheses, observations and checkpoints; explicitly continue a bounded run when needed. |
+| **Visual context** | Paste or attach screenshots for analysis with a compatible installed vision model. |
+| **Workspace analysis** | Read and search approved local files and save session artifacts. |
+| **Read-only remote access** | Inspect approved SFTP paths using existing SSH profiles and verified host keys. |
+| **Live activity** | Review tool arguments, results, durations, errors, policy denials and evidence provenance. |
+| **Durable sessions** | Persist conversation history, tool observations and checkpoints locally. |
+
+### Try it with an authorized lab
+
+Once you have configured the appropriate scope, try a focused request:
+
+- “Review the HTTP response headers for my local training application and explain the defensive findings.”
+- “Summarize the existing scan evidence and identify what has not been verified.”
+- “Analyze this screenshot of my lab and distinguish visible facts from assumptions.”
+- “Create a concise assessment summary citing the observed tool results.”
+
+BlackBox is designed to report limitations rather than invent successful actions or findings.
+
+## Local model benchmark
+
+**Can a small local model produce reliable structured plans?**
+
+The repository includes a reproducible nine-case workspace planning benchmark comparing schema-constrained generation against plain JSON generation.
+
+| Model | Schema-constrained | Plain JSON |
+| :--- | ---: | ---: |
+| qwen3.5:4b | **7/9** | 3/9 |
+| xploiter/pentester:latest | 0/9 | 0/9 |
+
+The Qwen schema-constrained arm recorded a median request time of 7.48 seconds in the documented test environment.
+
+These are historical results from a small, fixed planning suite, not an end-to-end penetration-testing success rate, hardware compatibility guarantee or independent benchmark. The test includes correct abstentions as successful outcomes and does not execute tools.
+
+[Read the benchmark methodology, limitations and reproduction command →](docs/phase5-local-planning-benchmark.md)
+
+## How it works
+
+```mermaid
+flowchart LR
+    U["Browser UI · Preact"] --> A["Local API · FastAPI"]
+    A <--> M["Local models · Ollama"]
+    A --> P{"Authorization and policy"}
+    P -->|Approved| T["Bounded inspection tools"]
+    P -->|Denied| D["Visible denial"]
+    T --> E[("SQLite · Evidence journal")]
+    D --> E
+    A <--> E
 ```
 
-You can select other installed models from the app's model menu. Verify vision and tool capability in **Settings → Probe vision + tools** before relying on either capability. BlackBox never silently downloads a model.
+Model requests are treated as proposals, not authorization. A typed backend validates scope and tool arguments, executes allowed operations and records the results. Deterministic planning and evidence reuse reduce unnecessary model calls for supported workflows.
 
-### Development server
+**Stack:** Python · FastAPI · Preact · TypeScript · SQLite · Ollama
+
+## Security and privacy
+
+BlackBox binds to loopback by default. Sessions use local pairing and model inference is handled by Ollama. Target inspection still makes network requests to authorized destinations.
+
+Authorization, expiry, scope, rate limits and execution budgets are enforced outside the model. The application does not expose arbitrary shell execution, credential guessing, remote writes, exploitation or privilege escalation. Backend restarts invalidate active target authorization.
+
+BlackBox is not an operating-system sandbox, and an LLM can still misinterpret evidence. Review results before relying on them. Use the software only on systems you own or have explicit permission to assess.
+
+[Security model](docs/security.md) · [Implemented tools](docs/tools.md) · [Architecture](docs/architecture.md)
+
+## Roadmap
+
+The following are development goals, not claims of shipped functionality:
+
+- [ ] Further simplify onboarding and everyday security workflows.
+- [ ] Expand local-model evaluation with reproducible hardware and execution benchmarks.
+- [ ] Validate installation across additional Linux distributions.
+- [ ] Package and publish versioned releases.
+- [ ] Publish real lab walkthroughs and updated interface demonstrations.
+- [ ] Establish clear contribution and licensing terms.
+
+Follow [development activity](https://github.com/arnav42069/Blackbox/commits/dev/blackbox-continuous) for work in progress.
+
+## Development
+
+Start the watched frontend and backend development server:
 
 ```bash
 ./scripts/dev.sh
 ```
 
-The development script runs the watched frontend build and reloadable FastAPI backend. A backend restart requires a fresh pairing link.
-
-## Authorize a lab
-
-1. Open **Scope** in the application.
-2. Specify only approved target IPs, CIDRs or hostnames, TCP ports and read-only SSH roots.
-3. Choose an expiry, HTTP budget and whether bounded active scanning is permitted.
-4. Confirm the explicit authorization attestation and save.
-5. Run a focused inspection task and review its evidence in **Live Activity**.
-
-**Safety defaults:** scope is not inferred from a lab-like IP or a prompt; browser-visible actions never bypass backend enforcement; network tools do not expand their own targets. The model cannot edit scope.
-
-## Security model
-
-- **Loopback-only UI:** paired access to the locally hosted backend; one-use pairing URL and short-lived pairing flow.
-- **Independent authorization:** server-side enforcement of targets, ports, time limits and request budgets.
-- **Read-only SSH:** local named profiles, strict host-key checking and SFTP-only file reads within allowed roots.
-- **Bounded execution:** server-generated tool arguments, process cancellation and no unrestricted command executor.
-- **Local persistence:** configuration under `~/.config/blackbox` and private data under `~/.local/share/blackbox`.
-- **Evidence separation:** actual tool observations remain distinguishable from model-generated narrative.
-
-See [`docs/security.md`](docs/security.md) and [`docs/tools.md`](docs/tools.md) for the detailed enforcement rules.
-
-## Quality assurance
-
-The `qa/orchestrator` branch includes a deterministic QA workflow and an optional bounded repair loop.
-
-```bash
-# Test-only run: no source modification
-./scripts/qa-loop.sh --report-only
-
-# One bounded run (may invoke a configured repair worker)
-./scripts/qa-loop.sh --once
-
-# Controlled demo in an isolated worktree
-./scripts/qa-loop.sh --demo --once --budget-seconds 600
-
-# Stop a running QA loop
-./scripts/qa-loop.sh --stop
-```
-
-Focused application checks:
+After installing the required development and test dependencies, run the application checks from the repository root:
 
 ```bash
 .venv/bin/python -m pytest -q
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-(cd frontend && npm run test:e2e)
-./scripts/smoke_test.sh
 ```
 
-Reports and locally collected evidence are written under `qa-reports/` (ignored by Git). **Test success is not proof of safety against every target or network environment.** See [`docs/qa-workflow.md`](docs/qa-workflow.md) for safeguards, checkpoints and workflow options.
-
-## Troubleshooting
-
-| Symptom | First check |
-| --- | --- |
-| Browser says *Failed to fetch* | Is BlackBox still listening on port 8765? Run `ss -ltnp \| grep 8765`. |
-| Browser says *401* after restart | Open the newly printed one-time pairing URL. |
-| Ollama offline | Check `curl -fsS http://127.0.0.1:11434/api/tags`. |
-| Scope denied | Confirm authorized targets, allowed ports, budget and scope expiry. |
-| SSH read denied | Check the named profile, SSH host-key trust, path root and current scope. |
-| Missing tool | Run `blackbox doctor` and install the reported package. |
+See the [QA workflow](docs/qa-workflow.md) for isolated test runs and bounded repair procedures. A passing test suite is not proof that every real-world environment is safe or supported.
 
 ## Documentation
 
-- [Security boundaries](docs/security.md)
-- [Tool contracts](docs/tools.md)
-- [Design and architecture](docs/design.md)
-- [QA workflow](docs/qa-workflow.md)
-- [Implementation report](docs/implementation-report.md)
+| Resource | Description |
+| :--- | :--- |
+| [Architecture](docs/architecture.md) | Backend, frontend, planning and evidence storage |
+| [Tool contracts](docs/tools.md) | Supported tools and execution limits |
+| [Security boundaries](docs/security.md) | Authorization and privacy design |
+| [Goal orchestration](docs/goal-orchestration.md) | Persistent goals and bounded continuation |
+| [Local model benchmark](docs/phase5-local-planning-benchmark.md) | Methodology and recorded measurements |
+| [CLI management](docs/cli-process-management.md) | Status, restart and troubleshooting |
+
+## Contribute
+
+BlackBox is being developed in public. Bug reports, reproducible model failures, usability feedback and benchmark ideas are welcome.
+
+Open an [issue](https://github.com/arnav42069/Blackbox/issues) with your Linux distribution, model tag, relevant logs and reproducible steps. Remove credentials, private URLs and other sensitive information before sharing diagnostic data.
+
+**License status:** A software license has not yet been published in this repository. Public visibility alone does not grant open-source redistribution or modification rights. Licensing terms are a roadmap item.
 
 ---
 
 <div align="center">
 
-**BLACKBOX** · Local control. Explicit scope. Verifiable evidence.
+<h3>Local control. Real execution. Evidence over assumptions.</h3>
 
-Built for authorized research, practice environments and repeatable testing.
+If you want to see capable, private AI security tooling running on local hardware, consider giving BlackBox a star.
+
+[**Star BlackBox on GitHub**](https://github.com/arnav42069/Blackbox) · [Report an issue](https://github.com/arnav42069/Blackbox/issues)
+
+Built by [Arnav Singh](https://github.com/arnav42069).
 
 </div>
-
-### Report browser
-
-On Arch Linux with Chromium and Bubblewrap installed, switch the session to Manual
-mode and attest the exact loopback port of a local training report. Open **Report
-browser**, enter the report URLs, describe the task, and enter the visible text
-that would verify completion. Use **Propose next action** and review each action
-before approval. The selected Ollama model plans from rendered text, DOM,
-accessibility snapshots and tables. The operator can capture a screenshot during
-review and use a model with verified vision to describe it.
-
-This workflow renders self-contained HTML reports from `127.0.0.1`. Inline report
-controls can change the local display. Each new document is a separately approved
-GET. Chromium has an isolated profile and no network access. Applications that
-require authentication, server-side forms, external assets or background API
-requests are outside this workflow. After restart, recorded evidence remains
-available and a new review requires fresh scope and approval.
