@@ -127,6 +127,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On 32da4bb desktop expansion lacked aria-expanded. Touch output unexpectedly clipped because the later collapsed rule overrides coarse pointer styling. Local tests/e2e/activity-copy.spec.ts exercises both. In frontend/src/styles/components.css limit collapsed height to non-coarse pointers. In frontend/src/components/Activity.tsx measure visible output on resize and content change, scope state to card and session, and associate the toggle with its pre. Run build, unit, activity-copy and mobile-scroll.
+
 Last verified code 32da4bb. Changed frontend/src/components/Activity.tsx, Messages.tsx, useClipboard.ts and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy message-copy (7 passed), then activity-copy including late feedback (2 passed), git diff --cached --check passed.
 
 Previous milestone 1094078. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g 'wide tables' passed once and git diff --check passed.
