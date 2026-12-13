@@ -4,8 +4,8 @@ State: active
 Phase: 6 — Workspace usability and reliability
 Issue: drawer-keyboard-navigation
 Consecutive failures: 0
-Lease owner: c195bca2-b97d-44c6-9b2a-a79e9ae423b7
-Lease expires UTC: 2026-12-13T07:50:20Z
+Lease owner: ac0013b2-aa40-41d9-b939-817f4724a364
+Lease expires UTC: 2026-12-13T09:00:35Z
 
 ## Next prompt
 
@@ -27,7 +27,9 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 ## Recovery
 
-The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested. No pending code edits.
+Recovered the expired lease at 85c6a67. Local test edits from the interrupted run cover keyboard focus (390 Sessions and Activity, 844 Activity) and exact history index commands (Unicode and double spaces). Three browser cases failed on focus entering the drawer. Recreate these tests if absent. Rerun both groups before publishing.
+
+The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
 ## Verified milestones
 
