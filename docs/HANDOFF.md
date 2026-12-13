@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 15 — Preserve the draft during mixed clipboard edits
-Issue: mixed-paste-regression-suite
+Phase: 16 — Resume keyboard editing after removing draft controls
+Issue: composer-keyboard-return
 Consecutive failures: 0
 Lease owner: d87d3ac1-cdb8-41ee-95a0-e850799ae4fe
 Lease expires UTC: 2026-12-13T14:12:06Z
 
 ## Next prompt
 
-In frontend run npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste' to complete Phase 15. Check same-session draft retention, navigation, ordinary text, picker and drop corrections. Then check keyboard focus when removing attachments and dismissing input errors.
+In tests/e2e/session-images.spec.ts place the caret at offset 5 in "left right". Attach draft.png, focus Remove and press Enter. Then attempt a GIF, focus Dismiss input error and press Space. After each action check the Message textarea is focused at offset 5. Typing "and " must produce "left and right" without a POST. If focus drops to the page, restore it on keyboard activation in frontend/src/app.tsx. Preserve pointer behavior and disabled controls. Run build, unit tests and the targeted keyboard removal case.
 
-## Phase 15 backlog — Preserve the draft during mixed clipboard edits
+## Phase 16 backlog — Resume keyboard editing after removing draft controls
 
-Goal — users can paste text and images together in the middle of a message and continue typing without losing their selection or draft.
+Goal — keyboard users can keep typing at the same insertion point after cleaning up a draft.
 
-1. Done in 6ec4b1c. Checked caret placement. The original handler replaced the entire controlled value and the existing exact-fit test selects only the end. Verify selection collapse immediately after the inserted text and the next keystroke with Unicode and line breaks.
-2. Done in 6ec4b1c. Text previously changed before file validation. For invalid format, excessive size and too many images, keep the original text, selection and previews intact, create no URLs and send nothing. Allow valid retries and retain existing picker and drop semantics.
-3. Verify plain text behavior, existing session draft isolation and validation corrections with the build, unit tests and clipboard and session image suites.
+1. Test the last Remove button and input error dismissal. Both handlers remove the activated control without an explicit focus destination, unlike the session tools menu. Check Enter and Space separately, unchanged caret, no unexpected submit and no movement on unrelated renders.
+2. Check keyboard removal with several previews and repeated filenames. Preserve the other previews and their URLs, keep an accessible focus destination after each removal and confirm typing still edits the original draft.
+3. Verify pointer activation does not force focus into the textarea. Check in-flight removal stays disabled, then run the session-images suite. Physical Safari remains separate.
+
+## Phase 15 results
+
+Done in 6ec4b1c. Mixed paste validates the entire batch before replacing selected text. Rejections preserve the draft, selection and preview URLs. Normalizing line endings allows exact-fit text. The caret and following keystroke stay after inserted Unicode text. File-only picker and drop behavior remain unchanged.
 
 ## Phase 14 results
 
@@ -71,7 +75,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The wider regression batch remains pending.
+Last verified code 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The other 9 browser tests passed with npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste', including draft isolation, image preview delivery, ordinary text, picker and drop corrections.
 
 At 5a3b390 all three mixed paste regressions reproduced. The caret landed at 14 instead of 8. A valid PNG followed by a GIF replaced selected text and created a partial preview. An exact-fit CRLF replacement was rejected. Committed frontend/src/app.tsx and tests/e2e/session-images.spec.ts edits normalize line endings before measuring UTF-16 offsets, validate the file batch before any change, use setRangeText with end selection and call changeText with the resulting value.
 
