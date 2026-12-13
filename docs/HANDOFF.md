@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 10 — Reliable navigation under delayed responses
 Issue: overlapping-session-selection
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
+Lease expires UTC: 2026-12-13T09:20:01Z
 
 ## Next prompt
 
