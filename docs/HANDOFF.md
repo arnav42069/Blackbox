@@ -2,20 +2,20 @@
 
 State: active
 Phase: 12 — Session recovery boundaries
-Issue: pairing-expiration-during-refresh
+Issue: confirmed-create-detail-failure
 Consecutive failures: 0
 Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
 Lease expires UTC: 2026-12-13T09:20:01Z
 
 ## Next prompt
 
-In tests/e2e/session-creation.spec.ts simulate a 401 on GET /api/sessions immediately after a confirmed synthetic session POST. Require a pairing warning and no detail load, visible conversation or second POST. Run with the existing stream-rejection and outdated-token tests in chat-tool-loop. Keep all real access unchanged.
+In tests/e2e/session-creation.spec.ts allow a successful synthetic create and list refresh. Fail the first session detail GET with a 503. Check the prior draft remains separate, the warning clearly identifies a confirmed save and failed opening, and clicking the listed row retries only the GET. Verify a single POST, explicit retry and returning to the old draft. Preserve uncertain delivery and pairing behavior. Repair only confirmed failures and run build plus creation and navigation checks.
 
 ## Phase 12 backlog — Session recovery boundaries
 
 Goal — show which conversation can safely receive the next message after a failed refresh or interrupted selection.
 
-1. Verify pairing expiration takes precedence over creation recovery. The Phase 11 fallback checks paired() because a 401 must return to pairing. Mock one list GET rejection after a confirmed synthetic creation. Expect the pairing screen, no session content, no detail fetch and no repeated POST. Also run the existing rejected stream and outdated startup cases.
+1. Done in 48e1625. Confirmed creation followed by a 401 returned to pairing without another POST or detail request. The existing startup and rejected stream checks also passed.
 2. Confirm creation followed by a failed detail GET. The list can succeed while select fails and leaves the previous composer active. Use distinct drafts. Require a clear saved-but-unopened warning, one creation, explicit selection retry and no transfer of text or images. Repair only demonstrated gaps.
 3. Verify normal navigation after recovery does not leave stale failure messages that imply a successful selection failed. Distinguish superseded selection errors from uncertain write warnings that must remain visible. Inspect app.tsx and tests/e2e/mobile-reconnection.spec.ts. Run the session tests and interrupted-message checks.
 
@@ -59,7 +59,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code b56e747. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion (13 passed) verified Phase 11.
+Last verified code 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
+
+Previous milestone b56e747. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion (13 passed) verified Phase 11.
 
 Previous milestone 0622895. Three regressions failed before the fix. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-selection session-deletion chat-tool-loop -g 'selection|deletion|delayed send' (11 passed) verified frontend/src/app.tsx and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and BLACKBOX_QA_PYTHON set to the project interpreter.
 
