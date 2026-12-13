@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 12 — Session recovery boundaries
-Issue: confirmed-create-detail-failure
-Consecutive failures: 1
+Phase: 13 — Unsent image safety
+Issue: unsent-image-lifecycle
+Consecutive failures: 0
 Lease owner: 63588b06-3d12-4d3f-8d21-c55a17647e0c
 Lease expires UTC: 2026-12-13T09:30:10Z
 
 ## Next prompt
 
-Resume the local test named “a saved session with unavailable details” or reconstruct it if absent. In frontend/src/app.tsx distinguish a failed select after a confirmed create from ordinary selection errors. Preserve the original error detail, clarify that the session was created and can be opened from Sessions, and leave pairing expiration and uncertain POST errors unchanged. In tests/e2e/session-creation.spec.ts allow a successful synthetic create and list refresh. Fail the first session detail GET with a 503. Check the prior draft remains separate, the warning clearly identifies a confirmed save and failed opening, and clicking the listed row retries only the GET. Verify a single POST, explicit retry and returning to the old draft. Preserve uncertain delivery and pairing behavior. Repair only confirmed failures and run build plus creation and navigation checks.
+Reproduce unsent attachment loss in tests/e2e/session-images.spec.ts. At 390px open Sessions and click the active row with a pending PNG and draft. Wait for its GET and drawer dismissal. Assert the same preview URL and text survive without a message POST, then switch sessions and confirm cleanup. Check startup drop and in-flight removal separately. Repair demonstrated gaps in frontend/src/app.tsx and verify build, unit, image and session tests.
 
-## Phase 12 backlog — Session recovery boundaries
+## Phase 13 backlog — Unsent image safety
 
-Goal — show which conversation can safely receive the next message after a failed refresh or interrupted selection.
+Goal — keep preview images attached to the intended conversation until the user removes them, changes sessions or a send succeeds.
 
-1. Done in 48e1625. Confirmed creation followed by a 401 returned to pairing without another POST or detail request. The existing startup and rejected stream checks also passed.
-2. Reproduced at 485ac4a. Confirm creation followed by a failed detail GET. The list can succeed while select fails and leaves the previous composer active. Use distinct drafts. Require a clear saved-but-unopened warning, one creation, explicit selection retry and no transfer of text or images. Repair only demonstrated gaps.
-3. Verify normal navigation after recovery does not leave stale failure messages that imply a successful selection failed. Distinguish superseded selection errors from uncertain write warnings that must remain visible. Inspect app.tsx and tests/e2e/mobile-reconnection.spec.ts. Run the session tests and interrupted-message checks.
+1. In frontend/src/app.tsx, select clears previews on every successful detail GET, even for the active row. Reselect a session with an unsent PNG and text. Verify the GET still refreshes the snapshot, the same preview URL and draft survive and no message is sent. Check switching to a different session clears the preview.
+2. The composer disables text before initial selection, but Attach images and the drop handler only check busy. Hold startup config and try a synthetic drop. Verify no preview can accumulate before a session is selected. Ensure normal attachment works once ready.
+3. Send builds FormData immediately but leaves Remove enabled until the request returns. Delay a mocked rejection. Verify that controls cannot imply an in-flight upload was removed, that the draft and preview remain after rejection, and that explicit removal works again. Run the existing clipboard image and session-deletion checks. No upload to external systems.
+
+## Phase 12 results
+
+Done in 48e1625 and b5939ac. Pairing expiration takes precedence. Confirmed creation with a failed opening now explains how to retry. Selection errors clear on successful navigation while uncertain delivery warnings persist. Tests cover separate drafts, no image transfer and no repeated writes.
 
 ## Phase 11 results
 
@@ -59,11 +63,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At cb4999a two additional browser regressions reproduced stale selection errors after successful retry, including after an uncertain POST. Local edits to frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts separate selection errors from write warnings, label confirmed saves on failed opening, and check draft and attachment isolation. Rebuild and verify with npm test and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection in frontend. If interrupted, reconstruct the edits from the prompt and verify before publication.
+Last verified code b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
 
-One failure at 485ac4a in frontend with npm run test:e2e -- session-creation -g 'a saved session with unavailable details'. A mocked 503 after successful save produced only “Details unavailable”. The soft assertion for “Session created” failed. Opening the row manually, returning to the original draft and checking only one POST all passed. The new test is local and unpublished in tests/e2e/session-creation.spec.ts. No application changes pending. Publish the test with the verified fix.
-
-Last verified code 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
+Previous milestone 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
 
 Previous milestone b56e747. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion (13 passed) verified Phase 11.
 
