@@ -55,6 +55,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Reproduced the missing row at adc3581. A confirmed POST and 503 list refresh showed two rows instead of three. Lost POST response correctly warned about uncertainty and did not resend. Local edits to frontend/src/app.tsx and tests/e2e/session-creation.spec.ts are under test. On list failure after a confirmed save, retain a deduplicated row capped at 200, warn and only select if the create still owns navigation. Preserve pairing expiration. Run npm run build, npm test and npm run test:e2e -- session-creation session-selection session-deletion. Recreate local changes if absent.
+
 Last verified code 0622895. Three regressions failed before the fix. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-selection session-deletion chat-tool-loop -g 'selection|deletion|delayed send' (11 passed) verified frontend/src/app.tsx and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and BLACKBOX_QA_PYTHON set to the project interpreter.
 
 Previous milestone 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
