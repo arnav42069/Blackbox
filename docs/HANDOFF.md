@@ -123,7 +123,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 1094078. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g wide-tables (filter used a space) passed once and git diff --check passed.
+On 1094078 missing clipboard caused an uncaught browser error. Local tests/e2e/activity-copy.spec.ts injects two synthetic finished events and tries missing API, rejection and successful retry. Extract the existing Messages.tsx copy logic into frontend/src/components/useClipboard.ts and use it in Activity.tsx per session, tool and latest event. Keep revision metadata out of clipboard JSON. Rebuild before running both copy suites.
+
+Last verified code 1094078. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g 'wide tables' passed once and git diff --check passed.
 
 Previous milestone a88d543. Only tests/e2e/message-copy.spec.ts changed. Initial setup timed out on the hidden mobile sessions drawer. Opening the fixture before resizing corrected setup. Frontend npm run test:e2e -- message-copy -g 'wide code' passed (1), git diff --check passed. Physical Safari remains deferred.
 
