@@ -67,6 +67,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Mixed paste reproduced at 249b675. The draft grew to 16001 characters and accepted an extra preview. Local changes under verification in frontend/src/app.tsx and tests/e2e/session-images.spec.ts validate the proposed text before changing either text or files. Run npm run build, npm test and npm run test:e2e -- session-images paste-image -g 'mixed paste|ordinary clipboard text|clipboard image preview' in frontend.
+
 Last verified code 4d56ddf. In frontend, npm run build and npm test (14 passed) verified frontend/src/app.tsx. npm run test:e2e -- session-images session-creation session-deletion paste-image chat-tool-loop -g 'session-images|session-creation|session-deletion|clipboard image preview|ordinary clipboard text|rejected stream credentials|outdated token at startup' passed 17 checks including the new tests/e2e/session-images.spec.ts.
 
 Previous milestone b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
