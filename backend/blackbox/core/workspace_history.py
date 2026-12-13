@@ -6,12 +6,22 @@ from ..storage.files import clean_text
 from ..tools.base import ToolResult
 
 
+# A receipt offered by the index must be within reach of exact lookup.
+_RECEIPT_WINDOW = 40
+
+
+def _command_path(path):
+    return (isinstance(path, str) and 0 < len(path) <= 512 and path == path.strip()
+            and len(path.splitlines()) == 1 and not any(ord(c) < 32 for c in path)
+            and clean_text(path) == path)
+
+
 def workspace_history(db, sid, rid, instruction):
     match = re.fullmatch(r'/history(?:[ \t]+(.*))?', instruction.strip(), re.DOTALL)
     if not match:
         return None
     path = (match[1] or '').strip()
-    if len(path) > 512 or any(ord(c) < 32 for c in path):
+    if path and not _command_path(path):
         return 'Usage: /history <exact workspace path>'
     # Filter by validated path before applying the bounded fallback for bad records.
     rows = db.rows("""
@@ -24,7 +34,7 @@ def workspace_history(db, sid, rid, instruction):
               AND json_type(t.output_json, '$.ok') = 'true'
               AND json_type(t.output_json, '$.truncated') = 'false' END
         ORDER BY t.ended_at DESC, t.rowid DESC LIMIT ?
-    """, (sid, rid, path, path, 8 if path else 40))
+    """, (sid, rid, path, path, _RECEIPT_WINDOW))
     recent = {}
     for row in rows:
         try:
@@ -33,8 +43,7 @@ def workspace_history(db, sid, rid, instruction):
         except (ValueError, TypeError, OverflowError, OSError):
             continue
         recorded = (result.validated_arguments or {}).get('path')
-        if (not isinstance(recorded, str) or not recorded or len(recorded) > 512
-                or any(ord(c) < 32 for c in recorded)):
+        if not _command_path(recorded):
             continue
         if (not result.ok or result.truncated or result.error or result.denied_reason
                 or (path and recorded != path)):

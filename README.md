@@ -112,7 +112,7 @@ Open the **one-use pairing link printed in the terminal**. The server binds to `
 
 ### Recall a workspace read
 
-Send `/history` for up to five distinct paths from the last 40 eligible reads in this session, with timestamps and receipt IDs. The index omits file contents.
+Send `/history` for up to five distinct paths from the last 40 eligible reads in this session, with timestamps and receipt IDs. The index omits file contents and paths that cannot be displayed as an exact single-line command, including names with leading or trailing whitespace. Exact lookup checks up to 40 matching candidate receipts and skips damaged records. Receipts survive restarts and expire with their session.
 
 Send `/history notes/agenda.md` in a text-only message in the same session. Use the exact path from a previous workspace read. In both standard and EZ mode, BlackBox shows the latest complete successful read with its UTC timestamp, run ID, receipt ID and up to 1,500 characters of sanitized content. The lookup uses the session log without contacting the model or opening the file. To check current contents, send a new read request.
 
