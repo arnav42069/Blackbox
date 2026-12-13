@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 34 — Preserve mixed pastes during active runs
 Issue: busy-mixed-paste
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
+Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
