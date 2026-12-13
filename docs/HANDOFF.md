@@ -20,6 +20,16 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 3. Instrumented in b52ff85. Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
 4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
 
+## Phase 7 backlog — Reliable receipt recovery
+
+Goal — make every command listed by /history resolve to its displayed session receipt even after interruptions or damaged records, without reading files or replaying actions.
+
+1. Align bounded fallback. The index inspects 40 candidate receipts but exact recall inspects only eight, so a valid receipt behind eight newer malformed ones may be advertised and then missed. Reproduce with strict validation failures in SQLite. Verify the last eligible slot, the first slot outside the bound and equal-time ordering. Keep path filtering before the limit and run unit plus integration history tests.
+2. Check commands that cannot round-trip. The parser strips outer whitespace while the index prints it and permits Unicode line separators. Use synthetic near-matching names. Omit ambiguous index entries if reproduced, preserve ordinary Unicode and internal spaces and ensure sanitized output cannot point at a different receipt.
+3. Verify recovery after reopening the database and applying retention. Existing storage tests cover generic messages. Check historical lookup across restart, a separate session and deletion, require no stale results or orphaned receipts, and document observed limits in README.md.
+
+First prompt — seed a local test database with one valid workspace.read followed by eight and then 39 newer candidates with the same path but invalid strict output. Compare /history with /history note.txt. Repair any divergence in backend/blackbox/core/workspace_history.py with a shared finite window and rerun tests/integration/test_workspace_history.py and the new unit cases.
+
 ## Deferred decisions and evidence
 
 - Physical iPhone Safari acceptance for candidate 557b793 requires real device observations. Follow docs/phase5-release-review.md when evidence is available. Emulation cannot close this item.
