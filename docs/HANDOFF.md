@@ -1,18 +1,18 @@
 # BlackBox continuous development
 
 State: active
-Issue: workspace-ambiguity
+Issue: ez-resume-diagnosis
 Consecutive failures: 0
 Lease owner: 149e54c4-c823-4eef-8934-48d44923dd29
 Lease expires UTC: 2026-12-13T04:58:20Z
 
 ## Next prompt
 
-Reproduce the ambiguous-report case from tests/fixtures/local_planning_benchmark_v2.json using a simulated valid-looking file read for an unspecified path. Ensure an ambiguous request yields a clarification and no guessed read. Preserve explicit filenames, literal checks, dependencies and revision approval. Add positive and negative API tests. Run the focused planner and benchmark tests. Review the diff, document results, then select the next unfinished item.
+Run the isolated EZ workspace resume test and the separate host assessment resume test. Record why their results differ. Preserve approval and completion checks.
 
 ## Recovery
 
-Use dev/blackbox-continuous. The original laptop notes remain in handoff.md. Read git log, status and the working diff before editing. The last verified code milestone is 698e125. No pending edits at initialization. Do not replay a completed step. If interrupted, record the exact remaining test or edit here before continuing.
+Last verified commit 51c80b2. No pending edits. Run python -m pytest with PYTHONPATH=backend in the project environment. Keep private receipts outside Git.
 
 ## Verified milestones
 
@@ -22,7 +22,7 @@ Use dev/blackbox-continuous. The original laptop notes remain in handoff.md. Rea
 
 ## Backlog
 
-1. Clarification for ambiguous workspace paths.
+1. Done in 51c80b2. Initial unnamed paths require clarification. Replanning checks new paths too. Four API failures reproduced before the fix. Focused pytest across workspace structured proposals, constraints, benchmark, local automation and EZ passed 78 tests with the host resume test deselected.
 2. Diagnose EZ read resume failures using isolated file fixtures. Separate environment failures from application defects.
 3. Profile local inference latency and test context reliability with reproducible synthetic inputs.
 4. Improve historical evidence navigation and freshness labels.
