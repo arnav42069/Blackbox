@@ -1,8 +1,18 @@
 import { useState } from 'preact/hooks';
+import { useClipboard } from './useClipboard';
 import { api } from '../api';
+
+function CopyEvidence({tool, revision}: {tool: object, revision: number}) {
+  const { copy, notice } = useClipboard(revision, 'Evidence copied');
+  return <>
+    <button class="copy" type="button" onClick={() => copy(JSON.stringify(tool, null, 2))}>Copy evidence</button>
+    <small role="status">{notice}</small>
+  </>;
+}
 
 export function Activity({events, sid, onError, hostAssessment}: {events:any[],sid:string,onError:(v:string)=>void,hostAssessment?: any}) {
   const [expanded, setExpanded] = useState<Record<string,boolean>>({});
+  const revisions = new Map<string, number>();
   const tools = new Map<string,any>();
   const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
   const ezWorkspace = events.findLast(event => event.type === 'ez_workspace_progress');
@@ -23,6 +33,7 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
     if (event.type==='tool_output') tool.chunks += event.chunk;
     if (event.type==='tool_finished') Object.assign(tool,event);
     if (event.type==='tool_denied') {tool.status='denied';tool.summary=event.reason;}
+    revisions.set(event.tool_id, event.event_id);
     tools.set(event.tool_id,tool);
   }
   async function approve(id:string, value:boolean) {
@@ -66,7 +77,7 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
       <small>Exit {tool.exit_code ?? '—'} · {tool.elapsed_ms ?? 0} ms{tool.truncated ? ' · TRUNCATED' : ''}</small>
       {(tool.stdout || tool.stderr || tool.chunks || tool.evidence?.length>0) && <>
         <pre class={expanded[tool.id] ? '' : 'collapsed'}>{[tool.stdout || tool.chunks,tool.stderr,tool.evidence?.length ? JSON.stringify(tool.evidence,null,2) : ''].filter(Boolean).join('\n')}</pre>
-        <div class="row"><button class="copy" onClick={()=>setExpanded({...expanded,[tool.id]:!expanded[tool.id]})}>{expanded[tool.id]?'Collapse':'Expand'}</button><button class="copy" onClick={()=>navigator.clipboard.writeText(JSON.stringify(tool,null,2)).catch(e=>onError(String(e)))}>Copy evidence</button></div>
+        <div class="row"><button class="copy" onClick={()=>setExpanded({...expanded,[tool.id]:!expanded[tool.id]})}>{expanded[tool.id]?'Collapse':'Expand'}</button><CopyEvidence key={sid} tool={tool} revision={revisions.get(tool.id)!}/></div>
       </>}
     </article>)}
     {events.filter(e=>['run_started','assistant_status','assistant_progress','run_finished','run_failed','run_cancelled','scope_required','completion_review','metrics','execution_plan','image_observations','scan_reused','goal_plan','goal_observation','goal_checkpoint','goal_state','target_preflight','target_context_changed'].includes(e.type)).slice(-30).map(e=><div key={e.event_id} class={`log-entry ${e.type==='run_failed'?'error':''}`}><time>{new Date(e.ts*1000).toLocaleTimeString()}</time> {e.type.replaceAll('_',' ')}<div>{e.message || e.text || e.value || e.reason || e.phase || (e.type==='image_observations'?'Visual transcription; not independently verified':'') || (e.type==='metrics'?`${e.tool_calls} tools · ${e.http_requests} HTTP requests`:'')}</div>{e.goal && <details><summary>Inspect goal checkpoint</summary><pre>{JSON.stringify(e.goal,null,2)}</pre></details>}{e.action && <pre>{JSON.stringify(e.action,null,2)}</pre>}{e.observation && <pre>{JSON.stringify(e.observation,null,2)}</pre>}{e.plan && <details><summary>Inspect execution plan</summary><pre>{JSON.stringify(e.plan,null,2)}</pre></details>}{e.observations && <details><summary>Inspect image observations</summary><pre>{JSON.stringify({observations:e.observations,findings:e.findings},null,2)}</pre></details>}</div>)}

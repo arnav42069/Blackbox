@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useClipboard } from './useClipboard';
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { attachment } from '../api';
@@ -68,28 +69,12 @@ function messageRenderer() {
 }
 
 function Markdown({content}:{content:string}) {
-  const [notice,setNotice]=useState('');
-  const latestCopy = useRef(0);
-  useLayoutEffect(() => {
-    setNotice('');
-    return () => { latestCopy.current++; };
-  }, [content]);
+  const { copy, notice } = useClipboard(content, 'Copied');
   const html = useMemo(() => {
     if (!content?.trim()) return null;
     return DOMPurify.sanitize(marked.parse(content,{async:false,renderer:messageRenderer()}) as string,{FORBID_TAGS:['img','style','iframe','form','input','video','audio'],FORBID_ATTR:['style']});
   }, [content]);
   if (html === null) return null;
-  async function copy(text:string){
-    if (!text.trim()) return;
-    const attempt = ++latestCopy.current;
-    setNotice('');
-    try {
-      await navigator.clipboard.writeText(text);
-      if (attempt === latestCopy.current) setNotice('Copied');
-    } catch {
-      if (attempt === latestCopy.current) setNotice('Copy failed');
-    }
-  }
   return <><div class="markdown" onClick={e=>{
     const button=(e.target as HTMLElement).closest('.copy-code');
     if(button)copy(button.parentElement?.querySelector('code')?.textContent || '');
