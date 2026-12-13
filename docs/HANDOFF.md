@@ -1,14 +1,29 @@
 # BlackBox continuous development
 
-State: paused
-Issue: physical-device-and-human-review
+State: ready
+Phase: 6 — Workspace usability and reliability
+Issue: drawer-keyboard-navigation
 Consecutive failures: 0
 Lease owner: none
 Lease expires UTC: none
 
 ## Next prompt
 
-Resume only on user direction. Review the physical iPhone Safari results for candidate 557b793 against the checklist in docs/phase5-release-review.md. Record sanitized device and OS details, browser version, candidate commit and outcomes. Reproduce reported problems with synthetic fixtures where possible. Leave unobserved checks pending. Human review is required before release. Do not merge or deploy.
+Check keyboard focus in the Sessions and Activity drawers using the synthetic Playwright fixture at 390 and 844 CSS pixels. Inspect frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts. Test opening by keyboard, reaching drawer controls, dismissing with Escape or Close and returning focus to a visible trigger. Check the focused element after the edge trigger unmounts. Fix verified gaps only. Preserve touch scrolling, automatic approval visibility and pending drafts. Build the dashboard and run focused panel and mobile regression tests. If already correct, record evidence and proceed to the next item.
+
+## Phase 6 backlog
+
+Goal — make common workspace interactions reliable across keyboard, touch and interrupted sessions.
+
+1. Verify and repair responsive drawer focus as described above. Existing mobile checks cover gestures and visibility.
+2. Check exact historical recall for filenames containing spaces, punctuation and Unicode. Use synthetic sessions and verify that index entries resolve to the intended receipt without a new read, cross-session disclosure or a current-state claim.
+3. Separate prompt reuse from model residency in the local latency probe. Compare identical and changed synthetic prompts under matching budgets, if supported. Preserve missing metrics and timeouts, never execute a proposal, and report limits of the comparison.
+4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
+
+## Deferred decisions and evidence
+
+- Physical iPhone Safari acceptance for candidate 557b793 requires real device observations. Follow docs/phase5-release-review.md when evidence is available. Emulation cannot close this item.
+- Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
 
@@ -23,14 +38,14 @@ The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle 
 - 77b1446 added historical workspace reads by exact path with session isolation.
 - 698e125 bounded planner recovery and retained revision-specific approvals. The backend baseline was 665 passed, 4 skipped and 10 existing failures. See docs/phase5-planner-recovery.md. Frontend build and 14 tests passed.
 
-## Backlog
+## Phase 5 record
 
 1. Done in 51c80b2. Initial unnamed paths require clarification. Replanning checks new paths too. Four API failures reproduced before the fix. Focused pytest across workspace structured proposals, constraints, benchmark, local automation and EZ passed 78 tests with the host resume test deselected.
 2. Done in 29cf2f5. The isolated file resume test passed. Host receipt tests required utilities absent here. Added a test-only runner in tests/conftest.py and verified a missing GPU check still stops with partial status. All 15 tests passed with python -m pytest -q tests/integration/test_{ez_local,host_assessment,local_diagnostic_consent}.py. Full suite not rerun. Seven prior planning failures remain outside this milestone.
 3. Done in ebc2d2f. See docs/phase5-local-planning-benchmark.md for cold and warm results and cache limitations.
 4. Done in d404ec3. /history lists up to five distinct recent paths with UTC receipt metadata and no excerpts. Both tests in tests/integration/test_workspace_history.py passed, including cross-session isolation and malformed receipt fallback.
 5. Simulated keyboard, landscape and Activity regression checks passed in 912ab9b. Physical iPhone acceptance remains pending.
-6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Isolated lifecycle rerun passed. Paused for human review. Physical acceptance and seven historical planning failures remain open.
+6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Isolated lifecycle rerun passed. Release held for human review. Physical acceptance and seven historical planning failures remain open.
 
 ## Checkpoint protocol
 
