@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 30 — Isolate browser test runs
-Issue: rotation-offset
+Phase: 31 — Keep the latest message visible when composing
+Issue: keyboard-bottom-follow
 Consecutive failures: 0
 Lease owner: 31afe266-6240-4ef1-b775-3e751b665146
 Lease expires UTC: 2026-12-13T19:50:16Z
 
 ## Next prompt
 
-Run mobile-scroll with the landscape swipes filter in isolated Chromium repetitions. Measure numeric transcript offsets before and after rotation and drawer close. Distinguish ongoing inertial scroll from layout shifts. Preserve assertions and fix only a demonstrated cause.
+Add a synthetic long saved session in tests/e2e/mobile-scroll.spec.ts. Start at bottom, shrink visualViewport height without changing width, and measure bottom gap. Verify an older reading position remains still and focus and draft survive. Fix observed drift only.
 
-## Phase 30 backlog
+## Phase 31 backlog
 
-Goal — reliable browser checks for users of parallel local workspaces without sharing pairing files.
+Goal — users following the latest reply can still see it when the keyboard opens.
 
-1. Done in 67ded03. Parallel Playwright ports now use separate runtime directories by default.
-2. Both parallel checks passed and removed pairing files. Explicit QA paths and port 8876 defaults are unchanged.
-3. Investigate intermittent mobile-scroll rotation offset with isolated repetitions and numeric scroll measurements. Keep assertions intact.
+1. The resize hook only restores width changes. Height changes can expose a gap below the last visible line. Check bottom gap in portrait and landscape.
+2. Preserve an intentional scroll into history. Verify restoring height and a session switch never reuse stale offsets.
+3. Run frontend build, units, mobile-scroll and panel regression checks. Physical keyboard acceptance remains separate.
+
+## Phase 30 results
+
+Done in 3c11c5c. Three isolated rotation and swipe repetitions passed after preserving session-scoped scroll fraction on width changes and waiting for swipe scrollend before drawer taps. The no-gesture case previously lost 778px. Both tests require round-trip error within 2px.
 
 ## Phase 29 results
 
@@ -131,9 +135,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 67ded03 three Chromium landscape round trips shifted from 2378 to 1902 px with no movement while the drawer was open. Two other repetitions missed drawer taps following touch swipes. Local tests/e2e/mobile-scroll.spec.ts adds a lower bound to the existing assertion and a synthetic long paragraph without gestures. Starting 180 px above bottom at 844x390, rotating to 390x844 and back lost 778 px. Require within 2 px and honor a subsequent portrait scroll to top. Keep session and keyboard behavior isolated.
+Last verified code 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
 
-Last verified code 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
+Previous milestone 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
 
 Previous milestone 310c896. Changed frontend/src/components/Activity.tsx, frontend/src/styles/components.css and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy (5 passed in combined run), mobile-scroll (5 passed with isolated runtime), git diff --cached --check passed. Initial rotation offset failed once and passed targeted retry. Concurrent comparison had drawer and fixture failures. Isolated 32da4bb rotation passed twice. Physical Safari still deferred.
 
