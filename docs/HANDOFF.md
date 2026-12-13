@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 39 — Isolate retry feedback after navigation
-Issue: retry-navigation
+Phase: 40 — Verify retry receipts
+Issue: retry-receipt
 Consecutive failures: 0
 Lease owner: c353e23a-5fcc-45ce-bead-52e1899c70f9
 Lease expires UTC: 2026-12-13T20:10:09Z
 
 ## Next prompt
 
-Add a synthetic held retry POST test to tests/e2e/chat-tool-loop.spec.ts, navigate to a second session, then return a 409 and verify no stale error in the second session. Never forward the POST to tools.
+Extend the intercepted retry tests in tests/e2e/chat-tool-loop.spec.ts with missing, blank and non-string run_id responses. Share frontend/src/api.ts message receipt validation with retry. Check uncertain delivery, no duplicate write, pairing expiry and draft retention.
 
-## Phase 39 backlog
+## Phase 40 backlog
 
-Goal — a failed retry in a previous conversation cannot interrupt the current one.
+Goal — users can distinguish an unconfirmed retry from a successful retry with a failed refresh.
 
-1. retry() uses the global error banner on failure without checking currentID. Reproduce with a mocked delayed response and retain same-session error reporting.
-2. Verify a confirmed retry followed by a failed detail refresh never repeats the POST. Use refreshBackground for session and list reads with its existing active-session checks and refresh buttons. Preserve the current draft.
-3. Build, run unit tests and targeted synthetic browser cases.
+1. The retry endpoint returns run_id but retry accepts any HTTP success. Reject incomplete receipts with the existing sanitized delivery warning.
+2. Verify authentication expiry and that failed confirmation never triggers automatic replay or reads that imply success. Preserve regular submission checks.
+3. Build, unit test and run synthetic retry and message refresh checks.
+
+## Phase 39 results
+
+Done in aa83370. Three baseline failures reproduced. Current-session errors remain visible, late failures stay isolated and both read recovery paths preserve drafts with one POST.
 
 ## Phase 38 results
 
@@ -167,7 +171,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 92c4837. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "unconfirmed model|pending model" (3 passed), git diff --cached --check passed.
+Last verified code aa83370. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry" (4 passed) and git diff --cached --check passed.
+
+Previous milestone 92c4837. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "unconfirmed model|pending model" (3 passed), git diff --cached --check passed.
 
 Previous milestone e8fff84. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Unconfirmed response test failed on 1f1bf22. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed) and git diff --cached --check passed.
 
