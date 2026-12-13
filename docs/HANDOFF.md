@@ -1,10 +1,10 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Issue: release-lifecycle-verification
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 44919e07-a2ce-4bdb-ad50-49883b770a24
+Lease expires UTC: 2026-12-13T05:10:20Z
 
 ## Next prompt
 
