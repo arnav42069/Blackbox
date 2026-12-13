@@ -16,7 +16,7 @@ Check keyboard focus in the Sessions and Activity drawers using the synthetic Pl
 Goal — make common workspace interactions reliable across keyboard, touch and interrupted sessions.
 
 1. Verify and repair responsive drawer focus as described above. Existing mobile checks cover gestures and visibility.
-2. Check exact historical recall for filenames containing spaces, punctuation and Unicode. Use synthetic sessions and verify that index entries resolve to the intended receipt without a new read, cross-session disclosure or a current-state claim.
+2. Done in fbf3819. Three tests passed with `python -m pytest -q tests/integration/test_workspace_history.py`. Index commands distinguish punctuation, Unicode and repeated spaces, recover the correct session receipt, disclaim freshness and issue no new tool calls.
 3. Separate prompt reuse from model residency in the local latency probe. Compare identical and changed synthetic prompts under matching budgets, if supported. Preserve missing metrics and timeouts, never execute a proposal, and report limits of the comparison.
 4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
 
@@ -27,7 +27,7 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 ## Recovery
 
-Recovered the expired lease at 85c6a67. Local test edits from the interrupted run cover keyboard focus (390 Sessions and Activity, 844 Activity) and exact history index commands (Unicode and double spaces). Three browser cases failed on focus entering the drawer. Recreate these tests if absent. Rerun both groups before publishing.
+Last verified milestone fbf3819. Keyboard work in frontend/src/app.tsx, frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts remains local. Reproduce the three failing keyboard cases by pressing Enter to open each drawer at the specified widths and asserting focus on Close. Track the manual opener, restore it or a visible remounted trigger on dismissal, and leave automatic reveals alone. Updated divider callers after the initial type check. Run npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll in frontend.
 
 The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
