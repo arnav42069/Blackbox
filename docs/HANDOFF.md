@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 16 — Resume keyboard editing after removing draft controls
 Issue: multiple-preview-focus
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: e607fe75-2f88-48cc-92ae-ec936c158284
+Lease expires UTC: 2026-12-13T14:20:44Z
 
 ## Next prompt
 
