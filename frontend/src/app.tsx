@@ -169,8 +169,14 @@ export function App() {
     selectionRequest.current=request;
     try {
       const session=await api('/sessions',{method:'POST',body:JSON.stringify({})});
-      // Always list the created session, even if the user moved elsewhere.
-      await refreshSessions();
+      try {
+        await refreshSessions();
+      }catch(e){
+        // The POST succeeded. Keep its saved row reachable without retrying the write.
+        if(!paired())throw e;
+        setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
+        setError(`Session created. Could not refresh the session list. ${String(e)}`);
+      }
       if(selectionRequest.current===request)await select(session.id,propagate);
     }catch(e){
       if(propagate)throw e;
