@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 13 — Unsent image safety
-Issue: unsent-image-lifecycle
+Phase: 14 — Predictable clipboard and attachment validation
+Issue: mixed-paste-message-limit
 Consecutive failures: 0
 Lease owner: 63588b06-3d12-4d3f-8d21-c55a17647e0c
 Lease expires UTC: 2026-12-13T09:30:10Z
 
 ## Next prompt
 
-Reproduce unsent attachment loss in tests/e2e/session-images.spec.ts. At 390px open Sessions and click the active row with a pending PNG and draft. Wait for its GET and drawer dismissal. Assert the same preview URL and text survive without a message POST, then switch sessions and confirm cleanup. Check startup drop and in-flight removal separately. Repair demonstrated gaps in frontend/src/app.tsx and verify build, unit, image and session tests.
+Extend tests/e2e/session-images.spec.ts with a mixed paste test using the synthetic PNG and a full 16000-character draft. Select the final four characters and paste five characters plus an image. Verify an informative warning, unchanged draft, selection and existing preview, no new preview and zero message POSTs. Then verify a four-character replacement plus image succeeds. Fix only reproduced gaps in frontend/src/app.tsx. Run build, unit and paste regression checks.
 
-## Phase 13 backlog — Unsent image safety
+## Phase 14 backlog — Predictable clipboard and attachment validation
 
-Goal — keep preview images attached to the intended conversation until the user removes them, changes sessions or a send succeeds.
+Goal — keep text and previews intact when a paste exceeds the limits of a local message, with clear feedback before the user sends it.
 
-1. In frontend/src/app.tsx, select clears previews on every successful detail GET, even for the active row. Reselect a session with an unsent PNG and text. Verify the GET still refreshes the snapshot, the same preview URL and draft survive and no message is sent. Check switching to a different session clears the preview.
-2. The composer disables text before initial selection, but Attach images and the drop handler only check busy. Hold startup config and try a synthetic drop. Verify no preview can accumulate before a session is selected. Ensure normal attachment works once ready.
-3. Send builds FormData immediately but leaves Remove enabled until the request returns. Delay a mocked rejection. Verify that controls cannot imply an in-flight upload was removed, that the draft and preview remain after rejection, and that explicit removal works again. Run the existing clipboard image and session-deletion checks. No upload to external systems.
+1. Investigate mixed text and image pastes. The composer has maxLength 16000, but its paste handler calls changeText directly for image-bearing clipboard data. The backend rejects oversized text. Use a local DataTransfer with a synthetic PNG and text that would exceed the limit by one after replacing selected text. If reproduced, reject that paste as a unit with an actionable warning. Preserve the prior text, selection, and attachments without clipping. Verify an exact-fit replacement succeeds, ordinary text paste remains native and nothing is sent.
+2. Verify attachment limits across picker, paste and drop. README describes up to four images. The UI caps each at 8 MiB and the backend checks count and size. Test a fifth image, a rejected format and an oversized file without sending them. Ensure rejected files create no preview URL and existing previews remain removable. Preserve valid input under the existing limits.
+3. Check correction after validation errors. addFiles currently uses the shared error banner, which can also carry an uncertain write warning. Keep delivery warnings visible when an input error occurs. Clear only resolved input errors and test that a failed write is never silently retried.
+
+## Phase 13 results
+
+Done in 4d56ddf. All three attachment issues reproduced. Same-session refresh now retains the pending preview without sending. Actual navigation clears it. Attach and drop require an idle selected session, and in-flight submissions lock Remove until the response. A mocked rejection preserved the editable draft. Pairing expiration invalidates previous selection identity.
 
 ## Phase 12 results
 
@@ -63,9 +67,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At f635e56 all three new session-images cases failed. Refreshing the active row discarded a preview, startup accepted a drop with no selected session, and Remove stayed enabled after submission. Local edits to frontend/src/app.tsx and tests/e2e/session-images.spec.ts are under verification. Recreate if absent. Preserve images only on same-session refresh, retain cleanup on switch, deletion and send, prevent additions without an idle session, and lock removal while sending. Verify with the browser fixture, build and unit tests.
+Last verified code 4d56ddf. In frontend, npm run build and npm test (14 passed) verified frontend/src/app.tsx. npm run test:e2e -- session-images session-creation session-deletion paste-image chat-tool-loop -g 'session-images|session-creation|session-deletion|clipboard image preview|ordinary clipboard text|rejected stream credentials|outdated token at startup' passed 17 checks including the new tests/e2e/session-images.spec.ts.
 
-Last verified code b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
+Previous milestone b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
 
 Previous milestone 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
 
