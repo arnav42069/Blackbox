@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, events as streamEvents, pair, paired, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -509,7 +509,7 @@ export function App() {
     const sid=current.id;
     setSending(true);setError('');
     try {
-      await api(`/sessions/${sid}/retry`,{method:'POST'});
+      await retryMessage(sid);
       await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
     } catch (e) {
       if (paired() && currentID.current === sid) setError(String(e));

@@ -380,3 +380,40 @@ for (const list of [false, true]) {
     expect(writes).toBe(1);
   });
 }
+
+test('synthetic retry treats invalid receipts as uncertain delivery without replay', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep this draft');
+  const receipts = [{}, { run_id: '  ' }, { run_id: 42 }];
+  let writes = 0;
+  let reads = 0;
+  await page.route('**/api/sessions/*/retry', route =>
+    route.fulfill({ json: receipts[writes++] }));
+  await page.route('**/api/sessions/*', route => {
+    if (route.request().method() === 'GET') reads++;
+    return route.continue();
+  });
+  for (let i = 1; i <= receipts.length; i++) {
+    await requestRetry(page);
+    const alert = page.getByRole('alert').filter({ hasText: 'Delivery is uncertain' });
+    await expect(alert).toContainText('POST /api/sessions/:session/retry');
+    await expect(input).toBeEditable();
+    await expect(input).toHaveValue('keep this draft');
+    expect(writes).toBe(i);
+    expect(reads).toBe(0);
+    await alert.getByRole('button', { name: 'Dismiss error' }).click();
+  }
+});
+
+test('synthetic retry pairing expiry takes precedence over server errors', async ({ page }) => {
+  let writes = 0;
+  await page.route('**/api/sessions/*/retry', route => {
+    writes++;
+    return route.fulfill({ status: 401, json: { detail: 'Synthetic response detail' } });
+  });
+  await requestRetry(page);
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+  await expect(page.getByText('Synthetic response detail', { exact: false })).toHaveCount(0);
+  await expect(page.getByLabel('Message', { exact: true })).toHaveCount(0);
+  expect(writes).toBe(1);
+});

@@ -69,8 +69,13 @@ export async function api(path: string, init: RequestInit = {}) {
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
 }
-export async function submitMessage(sid: string, form: FormData) {
-  const path = `/sessions/${sid}/messages`;
+export function submitMessage(sid: string, form: FormData) {
+  return submitRun(`/sessions/${sid}/messages`, form);
+}
+export function retryMessage(sid: string) {
+  return submitRun(`/sessions/${sid}/retry`);
+}
+async function submitRun(path: string, form?: FormData) {
   const receipt = await api(path, { method: 'POST', body: form });
   if (typeof receipt?.run_id !== 'string' || !receipt.run_id.trim()) {
     throw new Error(`Invalid receipt from POST ${routeLabel(path)}. ${uncertainDelivery}`);
