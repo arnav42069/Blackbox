@@ -2,20 +2,20 @@
 
 State: active
 Phase: 17 — Reliable message delivery feedback
-Issue: message-receipt-validation
+Issue: confirmed-message-refresh
 Consecutive failures: 0
 Lease owner: e607fe75-2f88-48cc-92ae-ec936c158284
 Lease expires UTC: 2026-12-13T14:20:44Z
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts intercept a message POST with a synthetic 200 response missing run_id, a blank run_id and malformed JSON. Keep the text and preview URL intact, allow editing, warn that delivery is uncertain and advise checking the saved session before retrying. Assert one POST and no raw response content in the alert. Verify a normal receipt and explicit 409 rejection still work. Build and run focused browser and frontend unit tests.
+Add tests/e2e/message-refresh.spec.ts with stubbed successful message receipt followed by a 503 on either the session detail or list GET. Assert the submitted draft clears once, the alert says Message saved with a specific diagnostic and a Refresh session button retries reads only. Preserve a new draft and one message POST. Check a delayed response after navigation and a 401. Use frontend/src/app.tsx and preserve lost-response warnings.
 
 ## Phase 17 backlog — Reliable message delivery feedback
 
 Goal — protect unsent drafts and help users avoid duplicate submissions when the network or a refresh fails.
 
-1. Validate receipts. backend/blackbox/app.py returns a run_id after saving a message. frontend/src/app.tsx currently clears the draft on any parsed successful JSON. frontend/src/api.ts handles malformed JSON differently from a lost response. Check the cases above before making a targeted correction.
+1. Done in d900312. Missing or blank run IDs no longer clear the draft. Unreadable successful writes display uncertain delivery guidance. Explicit rejection and real image receipt checks passed.
 2. Distinguish confirmed writes from refresh failures. The same catch handles the message POST, detail GET and list GET. Simulate a valid receipt then a 503 on each read. State that the message was saved, preserve the underlying diagnostic, clear the submitted draft only once and allow read recovery without another POST.
 3. Check session and pairing boundaries. Hold the follow-up read across navigation, fail it and verify the new session keeps its draft with no stale warning. A 401 must still show pairing expiration. Check existing response-loss and real image submission tests.
 
@@ -79,9 +79,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At 2fd120b three new browser checks reproduced missing and blank run IDs clearing the draft and malformed JSON omitting the delivery warning. Local frontend/src/api.ts and frontend/src/app.tsx edits require a nonblank string run_id in submitMessage before draft deletion and reuse the delivery warning for unreadable successful writes. Reconstruct tests/e2e/session-images.spec.ts from the next prompt. Build, run frontend unit tests and check the three receipt cases, pending submission, clipboard image preview and response loss after commit.
+Last verified code d900312. Three cases reproduced before the fix in frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image mobile-reconnection -g 'unconfirmed message receipt|pending submission|clipboard image preview|response loss after' (6 passed). git diff --check passed.
 
-Last verified code 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
+Previous milestone 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
 
 Previous milestone d7edb8a. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Both focus assertions and the next typed edit failed before the fix. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images -g 'keyboard removal|pending submission' (2 passed) and git diff --check passed.
 
