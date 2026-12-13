@@ -68,3 +68,9 @@ On 2026-12-13 Ollama 0.40.22 served qwen2.5:0.5b (a8b0c5157701) on CPU at 4096 c
 | Warm | 0.02 | 1.20 | 12.81 | 14.14 | 14.15 |
 
 Prompt processing accounted for about 41 seconds of the 51-second difference. The runner reused 1185 cached tokens on the repeated request. This single pair cannot separate model residency from prefix reuse or predict latency for different objectives. Provider totals include overhead beyond the three reported phases.
+
+### Changed filename comparison
+
+Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` to append a third request. It changes only the user instruction from `Read planning/agenda.md.` to `Read planning/budget.md.` and scores the new path independently. Each sample includes a variant, a request fingerprint and a fresh residency observation. The top-level fingerprint still identifies the initial request. The default invocation still sends at most two requests. A timeout, provider error or unsupported response format ends the sequence.
+
+Compare prompt evaluation times for the repeat and changed path only when both are warm and the timings are present. Check plan correctness and token counts separately. The system prompt and part of the user message remain identical, so the provider may still reuse most of the prefix. The fixed order and single sample per variant cannot establish a causal cache benefit or predict performance for unrelated requests.

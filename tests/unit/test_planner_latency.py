@@ -34,3 +34,39 @@ async def test_timeout_never_implies_a_warm_sample():
     assert sample['outcome'] == 'timeout' and sample['residency'] == 'unknown'
     assert sample['load_ms'] is None and sample['generation_ms'] is None
     assert provider.request.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('path,correct', [('budget', True), ('agenda', False)])
+async def test_changed_path_is_scored_separately_with_matching_budgets(path, correct):
+    def reply(stem):
+        return {'message': {'content': '{"intent":"read","tasks":[{"id":"a","action":"read",'
+                                       '"path":"planning/' + stem + '.md","expected":"readable"}]}'}}
+
+    provider = AsyncMock()
+    warm = {'models': [{'digest': 'abc'}]}
+    provider.request.side_effect = [
+        {'models': []}, reply('agenda'), warm, reply('agenda'), warm, reply(path)]
+    result = await pair(provider, 'fixture', 'abc', 4096, compare_path=True)
+    first, repeat, changed = result['samples']
+    assert [row['variant'] for row in result['samples']] == ['initial', 'repeat', 'changed_path']
+    assert first['request_sha256'] == repeat['request_sha256'] == result['request_sha256']
+    assert changed['request_sha256'] != first['request_sha256']
+    assert repeat['residency'] == changed['residency'] == 'warm'
+    assert changed['prompt_ms'] is None and changed['generated_tokens'] is None
+    assert (changed['outcome'] == 'correct_plan') is correct
+    calls = provider.request.await_args_list
+    original, repeated, altered = (c.kwargs['json'] for c in calls[1::2])
+    assert original == repeated and 'tools' not in original
+    assert altered == {**original, 'messages': [
+        original['messages'][0], {'role': 'user', 'content': 'Read planning/budget.md.'}]}
+
+
+@pytest.mark.asyncio
+async def test_timeout_on_repeat_stops_before_changed_path():
+    provider = AsyncMock()
+    provider.request.side_effect = [{'models': []}, {}, {'models': [{'digest': 'abc'}]}, TimeoutError()]
+    initial, repeated = (await pair(provider, 'fixture', 'abc', 4096, compare_path=True))['samples']
+    assert initial['outcome'] == 'malformed_response'
+    assert repeated['outcome'] == 'timeout' and repeated['prompt_ms'] is None
+    assert provider.request.await_count == 4

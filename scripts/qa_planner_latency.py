@@ -1,4 +1,4 @@
-"""Compare two identical synthetic planner requests without executing proposals."""
+"""Time repeated and optionally changed synthetic planner requests without executing proposals."""
 import argparse
 import asyncio
 import json
@@ -22,29 +22,37 @@ def timings(row):
     return result
 
 
-async def pair(provider, model, digest, context):
+async def pair(provider, model, digest, context, *, compare_path=False):
     case = next(c for c in json.loads(FIXTURES.read_text())['cases'] if c['id'] == 'named-read')
     options = {'num_ctx': context, 'num_predict': 256, 'temperature': 0, 'seed': 73}
-    payload = request_body(model, case, PlanProposal.model_json_schema(), 'schema', options)
+    requests = [('initial', case), ('repeat', case)]
+    if compare_path:
+        requests.append(('changed_path', {
+            'instruction': 'Read planning/budget.md.',
+            'expected_tasks': [{'action': 'read', 'path': 'planning/budget.md', 'expected': 'readable'}],
+        }))
+    schema = PlanProposal.model_json_schema()
     rows = []
-    for _ in range(2):
+    for variant, objective in requests:
+        payload = request_body(model, objective, schema, 'schema', options)
         # Inspect residency independently. An earlier request may have timed out or been evicted.
         active = (await provider.request('GET', '/api/ps')).get('models')
         if isinstance(active, list) and all(isinstance(m, dict) and m.get('digest') for m in active):
             residency = 'warm' if any(m['digest'] == digest for m in active) else 'cold'
         else:
             residency = 'unknown'
-        row = await measure(provider, case, payload, 150)
-        rows.append({'residency': residency, 'outcome': row['outcome'], 'wall_ms': row['wall_ms'],
+        row = await measure(provider, objective, payload, 150)
+        rows.append({'variant': variant, 'request_sha256': fingerprint(payload),
+                     'residency': residency, 'outcome': row['outcome'], 'wall_ms': row['wall_ms'],
                      'prompt_tokens': row.get('prompt_eval_count'), 'generated_tokens': row.get('eval_count'),
                      **timings(row)})
         if row['outcome'] in ('timeout', 'provider_error', 'unsupported_format'):
             break
-    return {'model': model, 'digest': digest, 'options': options, 'request_sha256': fingerprint(payload),
+    return {'model': model, 'digest': digest, 'options': options, 'request_sha256': rows[0]['request_sha256'],
             'samples': rows}
 
 
-async def profile(model):
+async def profile(model, *, compare_path=False):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         db = Database(root / 'probe.db')
@@ -56,7 +64,8 @@ async def profile(model):
                 raise ValueError('Choose an installed model by exact tag')
             version = (await provider.request('GET', '/api/version'))['version']
             context = min(4096, catalog[model].get('context_max_advertised') or 4096)
-            return {'ollama_version': version, **await pair(provider, model, catalog[model]['digest'], context)}
+            result = await pair(provider, model, catalog[model]['digest'], context, compare_path=compare_path)
+            return {'ollama_version': version, **result}
         finally:
             await provider.close()
             db.close()
@@ -65,4 +74,7 @@ async def profile(model):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model')
-    print(json.dumps(asyncio.run(profile(parser.parse_args().model)), indent=2))
+    parser.add_argument('--compare-path', action='store_true',
+                        help='Add a third request with a different filename and the same inference settings.')
+    args = parser.parse_args()
+    print(json.dumps(asyncio.run(profile(args.model, compare_path=args.compare_path)), indent=2))
