@@ -91,6 +91,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At f931c9e the desktop textarea reached 578.7px in a 480px window. Local frontend/src/styles/layout.css changes extend the scrollable preview area to desktop pointers. In tests/e2e/session-images.spec.ts exercise the three window sizes, Tab through all four Remove buttons and press Enter on the last. Check viewport containment, focus restoration, no POST and retained URLs. Verify build, unit tests, desktop, touch and panel regressions before publishing.
+
 On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed before the fix and passed on 2a452de.
 
 Last verified code 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
