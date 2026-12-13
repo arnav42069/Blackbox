@@ -63,6 +63,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At f635e56 all three new session-images cases failed. Refreshing the active row discarded a preview, startup accepted a drop with no selected session, and Remove stayed enabled after submission. Local edits to frontend/src/app.tsx and tests/e2e/session-images.spec.ts are under verification. Recreate if absent. Preserve images only on same-session refresh, retain cleanup on switch, deletion and send, prevent additions without an idle session, and lock removal while sending. Verify with the browser fixture, build and unit tests.
+
 Last verified code b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
 
 Previous milestone 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
