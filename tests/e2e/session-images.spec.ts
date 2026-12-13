@@ -265,3 +265,31 @@ test('correcting an attachment preserves an uncertain delivery warning', async (
   await expect(uncertain).toBeVisible();
   expect(writes).toBe(1);
 });
+
+test('keyboard removal and input error dismissal restore editing at the caret', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  await input.fill('left right');
+  await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 5));
+  const preview = await attach(page);
+  const remove = page.getByRole('button', { name: 'Remove draft.png' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveCount(0);
+  await expect.soft(input).toBeFocused({ timeout: 1000 });
+  expect(await selection(input)).toEqual([5, 5]);
+
+  await page.locator('input[type=file]').setInputFiles({ ...image, name: 'invalid.gif', mimeType: 'image/gif' });
+  const dismiss = page.getByRole('button', { name: 'Dismiss input error' });
+  await dismiss.focus();
+  await page.keyboard.press('Space');
+  await expect(dismiss).toHaveCount(0);
+  await expect.soft(input).toBeFocused({ timeout: 1000 });
+  expect(await selection(input)).toEqual([5, 5]);
+  await page.keyboard.type('and ');
+  expect(await input.inputValue()).toBe('left and right');
+  expect(sends).toBe(0);
+});

@@ -299,6 +299,10 @@ export function App() {
       return [];
     });
   }
+  function resumeEditing(event:MouseEvent) {
+    // Keyboard and assistive clicks have no pointer click count.
+    if(event.detail===0)composer.current?.focus();
+  }
   function removeImage(image:DraftImage) {
     URL.revokeObjectURL(image.url);
     setImages(old=>old.filter(item=>item!==image));
@@ -505,10 +509,10 @@ export function App() {
           </div>}
           {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
           {inputError&&<div class="banner error" role="alert">{inputError.message}
-            <button class="dismiss" onClick={()=>setInputError(null)} aria-label="Dismiss input error">×</button>
+            <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
           </div>}
           <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
-            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map(image=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={()=>removeImage(image)}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map(image=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
               <DiagnosticConsent key={current?.id} sid={current?.id} enabled={current?.yolo_enabled}
                 onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}
