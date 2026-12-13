@@ -151,6 +151,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 35 local work in frontend/src/app.tsx and tests/e2e/session-images.spec.ts adds zero-byte validation, mixed paste rollback checks, picker and drop sibling preservation and a busy-drop retry warning. Run npm run build, npm test and npm run test:e2e -- session-images paste-image before publishing.
+
 Last verified code d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
 
 Previous milestone 2c86291. Changed frontend/src/app.tsx and tests/e2e/paste-image.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- paste-image session-images -g "text-only paste|mixed paste|clipboard image preview" (7 passed) and git diff --cached --check passed.
