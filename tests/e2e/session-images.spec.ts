@@ -320,7 +320,13 @@ test('removing one of two equally named images keeps the other previews and care
   });
 
   const remove = page.getByRole('button', { name: 'Remove draft.png' });
-  await remove.nth(1).press('Space');
+  for (const position of [1, 2]) {
+    const label = 'draft.png, attachment ' + position + ' of 3';
+    await expect(page.getByRole('img', { name: 'Preview ' + label, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove ' + label, exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Remove draft.png, attachment 2 of 3', exact: true }).press('Space');
+  await expect(page.getByRole('button', { name: 'Remove draft.png', exact: true })).toBeVisible();
   await expect(previews).toHaveCount(2);
   expect(await urls()).toEqual([first, third]);
   expect(await revoked.jsonValue()).toEqual([second]);
@@ -417,4 +423,21 @@ test('short desktop windows keep draft controls reachable with wrapped previews'
   await expect(input).toHaveValue(draft);
   expect(await urls()).toEqual(original.slice(0, 3));
   expect(posts).toBe(0);
+});
+
+test('duplicate attachment names track the remaining preview order', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([{ ...image, name: 'first.png' }, image, image]);
+  const previews = page.locator('.attachment img');
+  await expect(previews).toHaveCount(3);
+  const [, second, third] = await previews.evaluateAll(nodes => nodes.map(n => n.getAttribute('src')));
+  const preview = (name: string) => page.getByRole('img', { name: 'Preview ' + name, exact: true });
+  const remove = (name: string) => page.getByRole('button', { name: 'Remove ' + name, exact: true });
+  await expect(preview('draft.png, attachment 3 of 3')).toHaveAttribute('src', third!);
+  await remove('first.png').click();
+  await expect(preview('draft.png, attachment 1 of 2')).toHaveAttribute('src', second!);
+  await expect(preview('draft.png, attachment 2 of 2')).toHaveAttribute('src', third!);
+  await remove('draft.png, attachment 1 of 2').press('Enter');
+  await expect(preview('draft.png')).toHaveAttribute('src', third!);
+  await expect(remove('draft.png')).toBeEnabled();
+  await expect(page.getByLabel('Message', { exact: true })).toBeFocused();
 });

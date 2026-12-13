@@ -589,7 +589,21 @@ export function App() {
             {inputError&&<div class="banner error" role="alert">{inputError.message}
               <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
             </div>}
-            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map(image=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>
+              {images.map((image,index)=>{
+                const name=image.file.name;
+                const duplicate=images.some(other=>other!==image && other.file.name===name);
+                const label=duplicate ? `${name}, attachment ${index+1} of ${images.length}` : name;
+                return <div class="attachment" key={image.url}>
+                  <img src={image.url} alt={`Preview ${label}`}/>
+                  <small>{name}</small>
+                  <small>{Math.ceil(image.file.size/1024)} KiB</small>
+                  <button type="button" disabled={sending} aria-label={`Remove ${label}`}
+                    onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button>
+                </div>;
+              })}
+              <small class="attachment-count">{images.length}/4</small>
+            </div>}
           </div>
           <form class="composer" onSubmit={send}>
             <div class="composer-row">
