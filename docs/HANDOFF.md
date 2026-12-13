@@ -59,6 +59,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At cb4999a two additional browser regressions reproduced stale selection errors after successful retry, including after an uncertain POST. Local edits to frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts separate selection errors from write warnings, label confirmed saves on failed opening, and check draft and attachment isolation. Rebuild and verify with npm test and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection in frontend. If interrupted, reconstruct the edits from the prompt and verify before publication.
+
 One failure at 485ac4a in frontend with npm run test:e2e -- session-creation -g 'a saved session with unavailable details'. A mocked 503 after successful save produced only “Details unavailable”. The soft assertion for “Session created” failed. Opening the row manually, returning to the original draft and checking only one POST all passed. The new test is local and unpublished in tests/e2e/session-creation.spec.ts. No application changes pending. Publish the test with the verified fix.
 
 Last verified code 48e1625. Three Playwright tests passed in frontend with npm run test:e2e -- session-creation chat-tool-loop -g 'pairing expiration during creation|rejected stream credentials|outdated token at startup'. No real credentials changed.
