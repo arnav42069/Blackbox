@@ -2,21 +2,21 @@
 
 State: active
 Phase: 19 — Keep the mobile composer reachable with pending attachments
-Issue: mobile-draft-rotation
+Issue: mobile-warning-recovery
 Consecutive failures: 0
 Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
 Lease expires UTC: 2026-12-13T14:40:44Z
 
 ## Next prompt
 
-Extend tests/e2e/mobile-scroll.spec.ts to rotate the same unsent multiline draft with four previews and a count warning between simulated touch viewport heights 490px and 190px. Check preview URLs, text, focused caret, no page scroll, no POST and access to Remove after rotation. Then verify overlapping uncertain delivery and background read alerts leave the textarea and read recovery reachable. Run the mobile-scroll and relevant mobile-reconnection cases, keeping physical Safari evidence separate.
+Run the mobile warning recovery case in tests/e2e/mobile-reconnection.spec.ts. If missing, drop a committed message response, fail the following detail GET with 503, simulate a 190px landscape keyboard viewport with a 12-line new draft and both warnings, then tap Refresh session and Dismiss error. Check one POST, no page scroll, draft preserved and controls reachable. Run mobile-scroll and relevant reconnection regressions.
 
 ## Phase 19 backlog — Keep the mobile composer reachable with pending attachments
 
 Goal — let touch users edit an attachment draft and recover from warnings without losing access to the message controls.
 
 1. Done in 2a452de. Both simulated sizes previously clipped the textarea. Warnings and previews now scroll above the editable row on touch screens. Dismiss and Remove remained usable in both orientations, the draft survived and no message was sent.
-2. Check independent access to attachment removal and warnings when the visual viewport shrinks. Verify controls remain reachable, the draft survives rotation and the page stays stationary. Keep physical Safari acceptance separate.
+2. Done in 29e6e6d. Checked independent access to attachment removal and warnings when the visual viewport shrinks. Verify controls remain reachable, the draft survives rotation and the page stays stationary. Keep physical Safari acceptance separate.
 3. Check overlapping delivery and read warnings with the keyboard visible. Retain access to the warning text, read recovery and the draft. Verify against the existing mobile regression tests.
 
 ## Phase 18 results
@@ -89,7 +89,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed before the fix and passed on 2a452de.
 
-Last verified code 2a452de. Changed frontend/src/app.tsx, frontend/src/styles/layout.css and tests/e2e/mobile-scroll.spec.ts. In frontend npm run build, npm test (14 passed) and npm run test:e2e -- mobile-scroll session-images -g 'mobile draft controls|focused multiline|picker, paste and drop|keyboard removal' (6 passed). git diff --check passed. These checks use simulated viewport sizes.
+Last verified code 29e6e6d. tests/e2e/mobile-scroll.spec.ts rotated from both orientations and back, retaining all preview URLs, focus and caret. npm run test:e2e -- mobile-scroll -g 'mobile draft controls' passed both cases. git diff --check passed.
+
+Previous milestone 2a452de. Changed frontend/src/app.tsx, frontend/src/styles/layout.css and tests/e2e/mobile-scroll.spec.ts. In frontend npm run build, npm test (14 passed) and npm run test:e2e -- mobile-scroll session-images -g 'mobile draft controls|focused multiline|picker, paste and drop|keyboard removal' (6 passed). git diff --check passed. These checks use simulated viewport sizes.
 
 Previous milestone 1bf874e. In frontend, npm run test:e2e -- mobile-reconnection -g 'delayed completion read|background refresh failure|response loss after' passed all 6 in tests/e2e/mobile-reconnection.spec.ts. An initial shell reported nonzero after six passes. The standalone rerun confirmed success. git diff --check passed.
 
