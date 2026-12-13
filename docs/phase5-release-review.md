@@ -1,6 +1,6 @@
 # BlackBox Phase 5 candidate review
 
-**Status — development branch only.** Review the changes from `67e27c4` through `912ab9b` on `dev/blackbox-continuous`. The branch has no release tag or production deployment from this cycle.
+**Status — development branch only.** Review the changes from `67e27c4` through `557b793` on `dev/blackbox-continuous`. The branch has no release tag or production deployment from this cycle.
 
 ## What changed
 
@@ -30,6 +30,38 @@ PYTHONPATH=backend python -m pytest -q tests/unit
 PYTHONPATH=backend python -m pytest -q tests/qa/test_workspace_runner.py
 PYTHONPATH=backend python -m pytest -q tests/integration/test_capability_verification.py
 PYTHONPATH=backend python -m pytest -q tests/unit/test_{local_planning_benchmark,planner_latency,workspace_plan_constraints}.py tests/integration/test_{workspace_history,workspace_structured_proposals,ez_local,host_assessment,local_diagnostic_consent,local_automation}.py
+```
+
+## Lifecycle and installed launcher verification
+
+Run after `make build` from the checkout root. The tests launch disposable processes from outside the project directory. Use an absolute import path to prevent an editable installation in a different checkout from taking precedence.
+
+```bash
+(
+  set -e
+  umask 077
+  scratch=$(mktemp -d /tmp/blackbox-lifecycle.XXXXXXXX)
+  export HOME="$scratch/home" TMPDIR="$scratch" PYTHONPATH="$PWD/backend"
+  mkdir "$HOME"
+  python -m blackbox.release_assets
+  python -m pytest -q tests/integration/test_cli_lifecycle.py
+)
+```
+
+On 2026-12-13 the initial run passed 25 of 26 cases. A concurrent stop reached the five-second lock timeout while restart was still active. The same case failed again in isolation. The candidate change extends only the stop controller's lock wait to 30 seconds. The identity, process handle and escalation checks remain unchanged.
+
+With the lock change in `557b793`, the queued stop passed. The full rerun passed 24 of 26 tests. Two fixtures timed out during initial startup before the escalation and concurrent restart assertions. Both passed when repeated together using the same temporary environment. A clean single run remains outstanding.
+
+```bash
+PYTHONPATH="$PWD/backend" python -m pytest -q tests/integration/test_cli_lifecycle.py -k 'real_sigkill_escalation or concurrent_restart_does_not_duplicate'
+```
+
+Separately, a temporary Python 3.12 installation of the wheel built from `912ab9b` passed revision and dashboard asset checks. The launcher smoke test originally assumed the pairing link appeared in the first three startup lines. With the revised smoke script in `f871cba`, pairing, authentication, local Ollama discovery and session creation passed from a temporary home. A second offline wheel built from the `557b793` Git archive and the same frontend bundle also passed installed revision, packaged asset, health, pairing, authentication, discovery and session creation checks in a separate temporary home. Neither wheel was published.
+
+Review of workspace filenames exposed two regressions. Four new tests reproduced them before the fix. The planner now matches a quoted name as a whole and accepts a second extensionless name in requests such as “Read README and LICENSE.” All 75 cases in the following selection passed at `f871cba`.
+
+```bash
+PYTHONPATH="$PWD/backend" python -m pytest -q tests/unit/test_{workspace_plan_constraints,local_planning_benchmark}.py tests/integration/test_{workspace_structured_proposals,local_automation}.py
 ```
 
 ## Physical iPhone acceptance still required

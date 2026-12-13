@@ -1,20 +1,18 @@
 # BlackBox continuous development
 
-State: active
-Issue: release-lifecycle-verification
+State: ready
+Issue: lifecycle-startup-variance
 Consecutive failures: 0
-Lease owner: 44919e07-a2ce-4bdb-ad50-49883b770a24
-Lease expires UTC: 2026-12-13T05:10:20Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Verify candidate startup and restart handling with the isolated tests/integration/test_cli_lifecycle.py suite. Build the frontend first. Ensure subprocesses resolve the candidate backend and its assets using the absolute checkout backend on PYTHONPATH. Verify disposable test directories only. Review any failures against baseline and record commands and results in docs/phase5-release-review.md. Do not merge, publish a release, or claim physical iPhone acceptance.
+Recheck all 26 tests in tests/integration/test_cli_lifecycle.py on 557b793 with a fresh build, private temporary HOME and TMPDIR, absolute checkout backend PYTHONPATH and no concurrent workloads. Record pytest durations and investigate any fixture startup timeout using sanitized evidence. Do not relax assertions or change process identity checks. Update docs/phase5-release-review.md. If clean, complete the release review and pause for physical iPhone and human acceptance. Do not work on offensive tooling or publish a release.
 
 ## Recovery
 
-Verified f871cba. CLI smoke passed on an isolated wheel built from 912ab9b using the scoped pairing command. Both review findings fixed, 75 focused tests passed. Initial lifecycle run passed 25 of 26. Concurrent stop during restart exceeded a five-second controller lock wait again on isolated replay. In backend/blackbox/cli.py allow 30 seconds only for the queued stop, preserve owner verification and rerun all 26 lifecycle tests before committing that edit.
-
-Last verified code 912ab9b. Build and release assets passed. All 17 Playwright checks for mobile-scroll, mobile-terminal and workspace-panels passed. Counts and exact commands for frontend and Python verification are in docs/phase5-release-review.md. Full integration suite has not been rerun. No pending code edits.
+Latest tested code 557b793. Smoke verification passed on wheels from 912ab9b and 557b793. Scoped pairing smoke fix and workspace filename corrections in f871cba passed 75 focused tests. Initial CLI lifecycle result 25/26 with a reproducible queued-stop timeout. After the lock wait fix the queued stop passed, but two fixtures missed the eight-second startup deadline. Both passed in an isolated repeat. Exact commands and evidence in docs/phase5-release-review.md. No pending code edits.
 
 ## Verified milestones
 
@@ -29,7 +27,7 @@ Last verified code 912ab9b. Build and release assets passed. All 17 Playwright c
 3. Done in ebc2d2f. See docs/phase5-local-planning-benchmark.md for cold and warm results and cache limitations.
 4. Done in d404ec3. /history lists up to five distinct recent paths with UTC receipt metadata and no excerpts. Both tests in tests/integration/test_workspace_history.py passed, including cross-session isolation and malformed receipt fallback.
 5. Simulated keyboard, landscape and Activity regression checks passed in 912ab9b. Physical iPhone acceptance remains pending.
-6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Complete isolated CLI lifecycle validation before human review. Physical acceptance and seven historical planning failures remain open.
+6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Recheck intermittent startup timeouts before human review. Physical acceptance and seven historical planning failures remain open.
 
 ## Checkpoint protocol
 
