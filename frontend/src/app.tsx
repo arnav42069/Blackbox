@@ -19,6 +19,7 @@ type InputError={kind:'file'|'count'|'paste',message:string};
 function attachmentError(file: File, count: number): InputError | null {
   if(!['image/png','image/jpeg','image/webp'].includes(file.type))
     return {kind:'file',message:'Only PNG, JPEG and WebP images are accepted'};
+  if(file.size===0) return {kind:'file',message:'Cannot attach an empty image. Choose a file with image data.'};
   if(file.size>8*1024*1024) return {kind:'file',message:'Each image must be at most 8 MiB'};
   if(count>=4) return {kind:'count',message:'Maximum four images per message'};
   return null;
@@ -350,8 +351,15 @@ export function App() {
     setImages(old=>old.filter(item=>item!==image));
     setInputError(issue=>issue?.kind==='count'?null:issue);
   }
+  function checkAttachmentAvailability(action: 'paste' | 'attach') {
+    if (!canAttach && current && !sending) {
+      const reason = action === 'paste' ? 'Paste cancelled.' : 'Images were not attached.';
+      setInputError({kind:'file', message:reason + ' Try again after the run finishes.'});
+    }
+    return canAttach;
+  }
   function addFiles(files:File[], requireAll=false) {
-    if(!canAttach || !files.length)return false;
+    if (!files.length || !checkAttachmentAvailability('attach')) return false;
     // A mixed paste must succeed as a whole before we create URLs or replace selected text.
     const accepted:File[]=[];
     let warning:InputError|null=null;
@@ -637,10 +645,7 @@ export function App() {
                 }
                 if(!items.length)return;
                 e.preventDefault();
-                if(!canAttach){
-                  if(current && !sending)setInputError({kind:'file', message:'Paste cancelled. Paste images after the run finishes.'});
-                  return;
-                }
+                if (!checkAttachmentAvailability('paste')) return;
                 const files: File[] = [];
                 try {
                   for (const item of items) {

@@ -104,7 +104,7 @@ function trackPreviews(page: Page) {
   });
 }
 
-async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'large'|'png')[] = []) {
+async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'large'|'png'|'empty')[] = []) {
   return input.evaluate((element, { replacement, png, extras }) => {
     const data = new DataTransfer();
     data.setData('text/plain', replacement);
@@ -112,7 +112,7 @@ async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'
     data.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
     for (const extra of extras) {
       const type = extra === 'gif' ? 'image/gif' : 'image/png';
-      const content = extra === 'large' ? new Uint8Array(8 * 1024 * 1024 + 1) : bytes;
+      const content = extra === 'empty' ? new Uint8Array(0) : extra === 'large' ? new Uint8Array(8 * 1024 * 1024 + 1) : bytes;
       data.items.add(new File([content], 'extra.' + type.slice(6), { type }));
     }
     return !element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
@@ -157,6 +157,7 @@ test('mixed paste rejects a whole batch before changing selection or previews', 
   await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 8));
   const created = await trackPreviews(page);
   for (const [extras, warning] of [
+    [['empty'], 'empty'],
     [['gif'], 'Only PNG'], [['large'], '8 MiB'], [['png', 'png', 'png'], 'Maximum four'],
   ] as const) {
     await pasteImages(input, 'NEW', [...extras]);
@@ -680,4 +681,52 @@ test('mixed paste during a run preserves the draft and allows retry when idle', 
   await expect(input).toHaveValue('');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('.attachment')).toHaveCount(0);
+});
+
+async function dropImages(input: Locator, includeEmpty = false) {
+  return input.evaluate((el, { png, includeEmpty }) => {
+    const data = new DataTransfer();
+    if (includeEmpty) data.items.add(new File([], 'empty.png', { type: 'image/png' }));
+    const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
+    data.items.add(new File([bytes], 'good.png', { type: 'image/png' }));
+    return !el.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, { png: image.buffer.toString('base64'), includeEmpty });
+}
+
+for (const source of ['picker', 'drop']) {
+  test(source + ' skips empty files while keeping usable images', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('draft');
+    const previews = await trackPreviews(page);
+    if (source === 'picker') {
+      await page.locator('input[type=file]').setInputFiles([
+        { ...image, name: 'empty.png', buffer: Buffer.alloc(0) },
+        { ...image, name: 'good.png' },
+      ]);
+    } else {
+      expect(await dropImages(input, true)).toBe(true);
+    }
+    expect(await previews.jsonValue()).toEqual(['good.png']);
+    await expect(page.getByRole('alert')).toContainText('empty');
+    await expect(page.getByAltText('Preview good.png')).toBeVisible();
+    await expect(input).toHaveValue('draft');
+  });
+}
+
+test('drop during a run explains how to retry without replacing the draft', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const prior = await attach(page);
+  await showRunningSession(page);
+  await input.fill('keep this draft');
+  const previews = await trackPreviews(page);
+  expect(await dropImages(input)).toBe(true);
+  await expect(page.getByRole('alert')).toContainText('after the run');
+  expect(await previews.jsonValue()).toEqual([]);
+  await expect(prior).toBeVisible();
+  await page.locator('.session-row.active').click();
+  await expect(page.getByRole('button', { name: 'Attach images' })).toBeEnabled();
+  expect(await dropImages(input)).toBe(true);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.attachment')).toHaveCount(2);
+  await expect(input).toHaveValue('keep this draft');
 });
