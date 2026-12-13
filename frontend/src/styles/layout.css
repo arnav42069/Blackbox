@@ -58,6 +58,10 @@
 .transcript { flex:1; min-height:0; overflow:auto; padding:24px; }
 .message,.empty { max-width:850px; margin:0 auto 24px; overflow-wrap:anywhere; }
 .composer-area { margin:0 auto; padding:12px 24px 16px; width:100%; max-width:898px; }
+/* Let warnings and previews scroll together above the editable row. */
+.composer-area { display:flex; flex-direction:column; min-height:0; }
+.draft-extras { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.composer-area .composer { flex:none; }
 .empty { padding-top:12vh; }
 .drawer-close { display:none; }
 .modal-shade { position:fixed; inset:0; z-index:30; background:var(--accent-soft); display:grid; place-items:center; padding:16px; overflow:auto; }
@@ -117,10 +121,6 @@
 /* The keyboard can shrink the chat pane without changing dvh or orientation. */
 @media (pointer:coarse) {
   .chat { container: chat / size; }
-  /* Let warnings and previews scroll together above the editable row. */
-  .composer-area { display:flex; flex-direction:column; min-height:0; }
-  .draft-extras { min-height:0; overflow:auto; overscroll-behavior:contain; }
-  .composer-area .composer { flex:none; }
   @container chat (max-height: 220px) {
     .transcript { padding-block: 0; }
     .composer-area { padding-top: 4px; }

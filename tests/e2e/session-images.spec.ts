@@ -373,3 +373,48 @@ for (const [name, body] of [
     expect(posts).toBe(1);
   });
 }
+
+test('short desktop windows keep draft controls reachable with wrapped previews', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 480 });
+  const input = page.getByLabel('Message', { exact: true });
+  const run = page.getByRole('button', { name: 'RUN', exact: true });
+  const draft = 'Unsent draft line\n'.repeat(12);
+  await input.fill(draft);
+  let posts = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) posts++;
+  });
+  await page.locator('input[type=file]').setInputFiles(
+    [1, 2, 3, 4, 5].map(n => ({ ...image, name: 'draft-' + n + '.png' })));
+  await expect(page.getByRole('alert')).toContainText('Maximum four');
+  await expect(page.locator('.attachment')).toHaveCount(4);
+  const urls = () => page.locator('.attachment img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src')));
+  const original = await urls();
+  await input.focus();
+  await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, 7));
+  for (const [width, height] of [[1100, 480], [1440, 900], [800, 400]]) {
+    await page.setViewportSize({ width, height });
+    await expect(input).toBeFocused();
+    expect(await input.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([7, 7]);
+    for (const control of [input, run]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    expect(await urls()).toEqual(original);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  await page.getByRole('button', { name: 'Dismiss input error' }).click();
+  const remove = page.getByRole('button', { name: /^Remove draft-/ });
+  await remove.first().focus();
+  for (let i = 0; i < 4; i++) {
+    if (i) await page.keyboard.press('Tab');
+    await expect(remove.nth(i)).toBeFocused();
+    await expect(remove.nth(i)).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(draft);
+  expect(await urls()).toEqual(original.slice(0, 3));
+  expect(posts).toBe(0);
+});
