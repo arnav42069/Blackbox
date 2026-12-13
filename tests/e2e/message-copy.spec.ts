@@ -135,3 +135,27 @@ test('wide code scrolls with the keyboard inside a narrow message', async ({ pag
   await expect.poll(() => pre.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('wide tables scroll by keyboard and short tables add no tab stop', async ({ page }) => {
+  const content = [
+    '[Before](#before)', '', '| Item '.repeat(24) + '|', '| --- '.repeat(24) + '|',
+    '| value '.repeat(24) + '|', '',
+    '[Between](#between)', '', '| Short |', '| --- |', '| ok |',
+  ].join('\n');
+  const message = (await openMessages(page, content)).last();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tables = message.getByRole('table');
+  await expect(tables).toHaveCount(2);
+  const wide = tables.first();
+  expect(await wide.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await message.getByRole('link', { name: 'Before' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(wide).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => wide.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(message.getByRole('link', { name: 'Between' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(message.getByRole('button', { name: 'Copy message' })).toBeFocused();
+});
