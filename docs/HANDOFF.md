@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 40 — Verify retry receipts
-Issue: retry-receipt
+Phase: 41 — Keep pending composer state in its own session
+Issue: pending-composer-scope
 Consecutive failures: 0
 Lease owner: c353e23a-5fcc-45ce-bead-52e1899c70f9
 Lease expires UTC: 2026-12-13T20:10:09Z
 
 ## Next prompt
 
-Extend the intercepted retry tests in tests/e2e/chat-tool-loop.spec.ts with missing, blank and non-string run_id responses. Share frontend/src/api.ts message receipt validation with retry. Check uncertain delivery, no duplicate write, pairing expiry and draft retention.
+Extend the synthetic held retry test and add held message tests in tests/e2e/message-refresh.spec.ts. Switch to a second idle session and require its draft editable with no STOP. Revisit the first while pending and require the original lock. Mock all writes.
 
-## Phase 40 backlog
+## Phase 41 backlog
 
-Goal — users can distinguish an unconfirmed retry from a successful retry with a failed refresh.
+Goal — an unanswered submission in another conversation cannot display a misleading STOP control or block local draft editing.
 
-1. The retry endpoint returns run_id but retry accepts any HTTP success. Reject incomplete receipts with the existing sanitized delivery warning.
-2. Verify authentication expiry and that failed confirmation never triggers automatic replay or reads that imply success. Preserve regular submission checks.
-3. Build, unit test and run synthetic retry and message refresh checks.
+1. app.tsx uses a global sending flag for busy, STOP and disabled fields. Verify navigation in both directions and protect pending sessions.
+2. Track pending sends and retries per session. Check overlapping requests settling out of order do not unlock each other. Preserve approval and session isolation.
+3. Run build, unit tests, draft and synthetic receipt regressions.
+
+## Phase 40 results
+
+Done in a99a7f5. Missing, blank and non-string retry run IDs now report uncertain delivery without assuming success. One intercepted POST per explicit click. Pairing expiry retains priority.
 
 ## Phase 39 results
 
@@ -171,7 +175,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code aa83370. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry" (4 passed) and git diff --cached --check passed.
+Last verified code a99a7f5. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Baseline invalid receipt test failed. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop message-refresh session-images -g "synthetic retry|unconfirmed message receipt|confirmed message|delayed refresh failure" (13 passed) and git diff --cached --check passed.
+
+Previous milestone aa83370. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry" (4 passed) and git diff --cached --check passed.
 
 Previous milestone 92c4837. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "unconfirmed model|pending model" (3 passed), git diff --cached --check passed.
 
