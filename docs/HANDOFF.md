@@ -4,8 +4,8 @@ State: active
 Phase: 14 — Predictable clipboard and attachment validation
 Issue: attachment-limit-coverage
 Consecutive failures: 0
-Lease owner: 88dab189-79b7-40db-9fb1-dd2555254a56
-Lease expires UTC: 2026-12-13T09:40:04Z
+Lease owner: d87d3ac1-cdb8-41ee-95a0-e850799ae4fe
+Lease expires UTC: 2026-12-13T14:12:06Z
 
 ## Next prompt
 
