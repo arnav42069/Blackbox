@@ -135,6 +135,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On 3c11c5c the simulated keyboard left 354px portrait and 144px landscape below the visible transcript. In frontend/src/terminal-controls.tsx pin only previously bottom-aligned content during height changes. Local tests/e2e/mobile-scroll.spec.ts uses the long transcript, asserts a gap of at most 1px when pinned, 300px scrollTop when reading history and independent new-session position. Rebuild and run unit and browser suites.
+
 Last verified code 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
 
 Previous milestone 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
