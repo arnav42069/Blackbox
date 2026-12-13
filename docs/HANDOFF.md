@@ -1,18 +1,18 @@
 # BlackBox continuous development
 
-State: active
-Issue: historical-navigation
+State: ready
+Issue: mobile-layout
 Consecutive failures: 0
-Lease owner: 676e64e9-4acb-4385-be07-9c89ac30814d
-Lease expires UTC: 2026-12-13T05:28:30Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Add a bounded /history index of recent successful file reads for this session. Show provenance and historical status without excerpts, new tool calls or model requests. Keep exact path recall intact. Test isolation, repeated paths and malformed receipts.
+Inspect the existing frontend Playwright setup and Activity drawer gesture coverage. Reproduce scrolling, composer focus and drawer interactions in simulated portrait and landscape mobile viewports with synthetic fixtures. Fix verified regressions and add focused tests. Keep physical iPhone keyboard and gesture acceptance explicitly pending without real device evidence.
 
 ## Recovery
 
-Last tested code ebc2d2f. The paired probe and benchmark unit tests passed (17). No pending edits. Keep private receipts outside Git.
+Last verified code d404ec3. No pending edits. Run tests with PYTHONPATH=backend. Private latency receipts remain outside Git.
 
 ## Verified milestones
 
@@ -25,7 +25,7 @@ Last tested code ebc2d2f. The paired probe and benchmark unit tests passed (17).
 1. Done in 51c80b2. Initial unnamed paths require clarification. Replanning checks new paths too. Four API failures reproduced before the fix. Focused pytest across workspace structured proposals, constraints, benchmark, local automation and EZ passed 78 tests with the host resume test deselected.
 2. Done in 29cf2f5. The isolated file resume test passed. Host receipt tests required utilities absent here. Added a test-only runner in tests/conftest.py and verified a missing GPU check still stops with partial status. All 15 tests passed with python -m pytest -q tests/integration/test_{ez_local,host_assessment,local_diagnostic_consent}.py. Full suite not rerun. Seven prior planning failures remain outside this milestone.
 3. Done in ebc2d2f. See docs/phase5-local-planning-benchmark.md for cold and warm results and cache limitations.
-4. Improve historical evidence navigation and freshness labels.
+4. Done in d404ec3. /history lists up to five distinct recent paths with UTC receipt metadata and no excerpts. Both tests in tests/integration/test_workspace_history.py passed, including cross-session isolation and malformed receipt fallback.
 5. Test mobile layout, keyboard and Activity drawer. Mark physical device checks pending until real device evidence exists.
 6. Prepare release candidate notes and test evidence for human review.
 
