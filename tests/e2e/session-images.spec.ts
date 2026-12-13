@@ -91,3 +91,47 @@ test('pending submission locks removal and a rejected send restores editing', as
   await remove.click();
   await expect(preview).toHaveCount(0);
 });
+
+test('mixed paste respects the message limit without partially changing a draft', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const limit = await input.evaluate(element => (element as HTMLTextAreaElement).maxLength);
+  expect(limit).toBe(16000);
+  const prefix = 'x'.repeat(limit - 4);
+  await input.fill(prefix + 'ABCD');
+  const prior = await attach(page);
+  const priorURL = await prior.getAttribute('src');
+  let submitted = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) submitted++;
+  });
+  async function paste(replacement: string) {
+    await input.evaluate((element, { replacement, png }) => {
+      const textarea = element as HTMLTextAreaElement;
+      textarea.setSelectionRange(textarea.value.length - 4, textarea.value.length);
+      const data = new DataTransfer();
+      data.setData('text/plain', replacement);
+      const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
+      data.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
+      textarea.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, { replacement, png: image.buffer.toString('base64') });
+  }
+
+  await paste('12345');
+  const pasted = page.getByAltText('Preview pasted.png');
+  await expect.soft(page.getByRole('alert')).toContainText(/16,?000/);
+  expect.soft((await input.inputValue()).length).toBe(limit);
+  expect.soft(await pasted.count()).toBe(0);
+  expect((await input.inputValue()) === prefix + 'ABCD').toBe(true);
+  expect(await input.evaluate(element => {
+    const textarea = element as HTMLTextAreaElement;
+    return [textarea.selectionStart, textarea.selectionEnd];
+  })).toEqual([limit - 4, limit]);
+  await expect(prior).toHaveAttribute('src', priorURL!);
+  await expect(pasted).toHaveCount(0);
+
+  await paste('1234');
+  await expect(pasted).toBeVisible();
+  expect((await input.inputValue()) === prefix + '1234').toBe(true);
+  await expect(prior).toHaveAttribute('src', priorURL!);
+  expect(submitted).toBe(0);
+});

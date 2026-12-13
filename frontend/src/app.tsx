@@ -492,7 +492,25 @@ export function App() {
                   {secondaryActions.map(item=><button key={item.label} type="button" disabled={!current || item.disabled} onClick={()=>{tools.setOpen(false); tools.trigger.current?.focus(); item.action();}}>{item.label}</button>)}
                 </div>}
               </div>
-            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&canAttach){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
+            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}}
+              onPaste={e=>{
+                const files=Array.from(e.clipboardData?.items || [])
+                  .filter(item=>item.kind==='file'&&item.type.startsWith('image/'))
+                  .map(item=>item.getAsFile()).filter((file):file is File=>!!file);
+                if(!files.length || !canAttach)return;
+                e.preventDefault();
+                const input=e.currentTarget;
+                const pasted=e.clipboardData?.getData('text/plain');
+                if(pasted){
+                  const next=text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd);
+                  if(next.length>input.maxLength){
+                    setError(`Paste cancelled. Keep the message within ${input.maxLength} characters.`);
+                    return;
+                  }
+                  changeText(next);
+                }
+                addFiles(files);
+              }}/>
               <input ref={fileInput} disabled={!canAttach} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/>
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
