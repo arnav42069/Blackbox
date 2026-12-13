@@ -460,6 +460,22 @@ async function trackImageURLs(page: Page) {
   });
 }
 
+async function openSavedImages(page: Page, ids = ['fixture']) {
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    session.messages = [{
+      id: 'fixture-message', role: 'user', content: 'Saved screenshot',
+      attachment_ids: ids, metadata: {}, created_at: 1,
+    }];
+    await route.fulfill({ response, json: session });
+  }, { times: 1 });
+  await page.locator('.session-row.active').click();
+  const message = page.locator('.message.user').filter({ hasText: 'Saved screenshot' });
+  await expect(message).toBeVisible();
+  return message;
+}
+
 test('unreadable saved image can be retried without sending a message', async ({ page }) => {
   const input = page.getByLabel('Message', { exact: true });
   await input.fill('keep this draft');
@@ -476,18 +492,7 @@ test('unreadable saved image can be retried without sending a message', async ({
       body: reads === 1 ? Buffer.from('invalid PNG') : image.buffer,
     });
   });
-  await page.route('**/api/sessions/*', async route => {
-    const response = await route.fetch();
-    const session = await response.json();
-    session.messages = [{
-      id: 'fixture-message', role: 'user', content: 'Saved screenshot',
-      attachment_ids: ['fixture'], metadata: {}, created_at: 1,
-    }];
-    await route.fulfill({ response, json: session });
-  }, { times: 1 });
-  await page.locator('.session-row.active').click();
-  const message = page.locator('.message.user').filter({ hasText: 'Saved screenshot' });
-  await expect(message).toBeVisible();
+  const message = await openSavedImages(page);
   const retry = message.getByRole('button', { name: 'Retry image' });
   await expect(retry).toBeVisible();
   const failed = await urls.jsonValue();
@@ -507,4 +512,68 @@ test('unreadable saved image can be retried without sending a message', async ({
   await expect.poll(async () => (await urls.jsonValue()).revoked).toEqual(recovered.created);
   expect(reads).toBe(2);
   expect(posts).toBe(0);
+});
+
+test('a saved image arriving after navigation is revoked without changing the next draft', async ({ page }) => {
+  const urls = await trackImageURLs(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const endpoint = '**/api/sessions/*/attachments/fixture';
+  await page.route(endpoint, async route => {
+    await gate;
+    await route.fulfill({ contentType: 'image/png', body: image.buffer });
+  });
+  const held = page.waitForRequest(endpoint);
+  const input = page.getByLabel('Message', { exact: true });
+  try {
+    const message = await openSavedImages(page);
+    await held;
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(message).toHaveCount(0);
+    await input.fill('second session draft');
+  } finally {
+    release();
+  }
+  await expect.poll(async () => (await urls.jsonValue()).revoked.length).toBe(1);
+  const result = await urls.jsonValue();
+  expect(result.revoked).toEqual(result.created);
+  await expect(input).toHaveValue('second session draft');
+  await expect(page.getByRole('img', { name: 'Attached screenshot' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('saved image retry respects pairing expiry', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/sessions/*/attachments/fixture', route => {
+    reads++;
+    return route.fulfill({ status: reads === 1 ? 503 : 401, json: {} });
+  });
+  const message = await openSavedImages(page);
+  await message.getByRole('button', { name: 'Retry image' }).click();
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+  await expect(page.getByRole('button', { name: 'Pair tab' })).toBeVisible();
+  await expect(message).toHaveCount(0);
+  expect(reads).toBe(2);
+});
+
+test('multiple saved images identify the attachment being retried', async ({ page }) => {
+  const reads = [0, 0];
+  await page.route('**/api/sessions/*/attachments/*', route => {
+    const index = route.request().url().endsWith('/first') ? 0 : 1;
+    reads[index]++;
+    return reads[index] === 1
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ contentType: 'image/png', body: image.buffer });
+  });
+  const message = await openSavedImages(page, ['first', 'second']);
+  await expect(message.getByRole('button', { name: /^Retry image/ })).toHaveCount(2);
+  const retry = (n: number) => message.getByRole('button', { name: 'Retry image ' + n + ' of 2', exact: true });
+  const preview = (n: number) => message.getByRole('img', { name: 'Attached screenshot ' + n + ' of 2', exact: true });
+  await expect(retry(2)).toBeVisible();
+  await retry(2).click();
+  await expect(preview(2)).toBeVisible();
+  expect(reads).toEqual([1, 2]);
+  await retry(1).click();
+  await expect(preview(1)).toBeVisible();
+  expect(reads).toEqual([2, 2]);
 });

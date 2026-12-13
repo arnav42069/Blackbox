@@ -3,7 +3,8 @@ import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { attachment } from '../api';
 
-function Image({sid, id}: {sid: string, id: string}) {
+function Image({sid, id, position, total}: {sid: string, id: string, position: number, total: number}) {
+  const suffix = total > 1 ? ` ${position} of ${total}` : '';
   const [result, setResult] = useState<{url: string, release: () => void} | {error: string} | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -31,7 +32,7 @@ function Image({sid, id}: {sid: string, id: string}) {
   }, [sid, id, attempt]);
 
   if (!result) return <small>Loading attachment…</small>;
-  if ('url' in result) return <img src={result.url} alt="Attached screenshot" loading="lazy"
+  if ('url' in result) return <img src={result.url} alt={`Attached screenshot${suffix}`} loading="lazy"
     onError={() => {
       result.release();
       setResult({error: 'This image could not be displayed.'});
@@ -44,7 +45,7 @@ function Image({sid, id}: {sid: string, id: string}) {
 
   return <div>
     <p role="alert" class="error">{result.error}</p>
-    <button type="button" onClick={retry}>Retry image</button>
+    <button type="button" onClick={retry}>Retry image{suffix}</button>
   </div>;
 }
 
@@ -84,6 +85,9 @@ export function Messages({messages,sid,events=[]}:{messages:any[],sid:string,eve
       <Markdown content={m.content}/>
       <ToolSummaries ids={m.metadata?.tool_ids || []} events={events}/>
       {m.metadata?.state==='streaming'&&<span class="stream-cursor" aria-label="Generating response">▍</span>}
-      <div class="attachments" key={sid}>{(m.attachment_ids || []).map((id:string)=><Image key={id} sid={sid} id={id}/>)}</div>
+      <div class="attachments" key={sid}>
+        {(m.attachment_ids || []).map((id:string, index:number)=>
+          <Image key={id} sid={sid} id={id} position={index+1} total={m.attachment_ids.length}/>)}
+      </div>
     </article>)}</>;
 }
