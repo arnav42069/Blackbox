@@ -93,7 +93,10 @@ def lifecycle(args, settings, selector):
             return
         settings.prepare()
     data=private_directory(data)
-    with file_lock(data/'lifecycle.lock',timeout=5), ExitStack() as references:
+    # A stop queued behind restart must allow shutdown plus the replacement's
+    # 20-second startup window. Re-select and verify the owner under the lock.
+    lock_timeout = 30 if args.command == 'kill' else 5
+    with file_lock(data/'lifecycle.lock', timeout=lock_timeout), ExitStack() as references:
         instance=select_instance(data)
         from .processes import wait_legacy_operation
         wait_legacy_operation(data,instance)

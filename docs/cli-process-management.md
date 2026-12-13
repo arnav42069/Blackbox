@@ -50,6 +50,10 @@ actual flock remains insufficient proof.
 
 `server.lock` remains locked throughout backend lifetime and is never unlinked.
 `lifecycle.lock` serializes start/kill/restart operations with bounded contention.
+A queued `kill` waits up to 30 seconds for this lock so an in-progress restart
+can finish stopping the old instance and checking its replacement. The controller
+then selects the instance again under the lock. The other controllers retain a
+five-second wait. These limits govern lock acquisition, not signal escalation.
 A service-managed or privately launched replacement acquires the lifetime lock
 while its controller retains the operation lock. Startup publishes identity before
 slow app initialization, so starting backends remain stoppable. Stale registrations
