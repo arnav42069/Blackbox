@@ -1,23 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 25 — Reduce repeated Markdown work while typing
-Issue: repeated-markdown
+Phase: 26 — Distinguish code copy actions
+Issue: code-copy-context
 Consecutive failures: 0
 Lease owner: 22f175e8-bc39-4b8b-8bbb-bde44c1d1ebe
 Lease expires UTC: 2026-12-13T19:21:19Z
 
 ## Next prompt
 
-In tests/e2e/message-copy.spec.ts count DOMParser calls containing a synthetic Markdown marker before and after typing in Message. If repeated, memoize sanitized HTML by content in the mounted Markdown component only. Reopen with changed content under the same message ID and verify fresh sanitized output.
+Test two same-language code blocks with stubbed writes in message-copy.spec.ts. Add per-message block positions as accessible descriptions in Messages.tsx. Preserve Copy code names, verify keyboard activation and focus.
 
-## Phase 25 backlog — Reduce repeated Markdown work while typing
+## Phase 26 backlog
 
-Goal — typing a draft should avoid parsing unchanged history.
+Goal — keyboard and screen reader users can identify which code block they copy.
 
-1. App updates text on input and Messages.tsx calls marked and DOMPurify inline. Measure synthetic parser calls and require zero additional calls on typing.
-2. Verify a content change updates the displayed Markdown and strips disallowed elements. Keep sanitization and avoid any shared cache.
-3. Run frontend build, unit tests and message-copy browser checks.
+1. All code actions have identical labels with no description. Add a position scoped to one message.
+2. Check Enter and Space copy only the selected code and leave focus intact. Run build, unit and message-copy tests.
+
+## Phase 25 results
+
+Done in 2adb5a3. Five typed characters produced five additional parses before and zero after. Changed content rendered and remained sanitized.
 
 ## Phase 24 results
 
@@ -111,9 +114,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On a6f7527 a five-character draft triggered five extra DOMParser calls for one unchanged marked message. Local tests/e2e/message-copy.spec.ts counts only a fixture marker and then replaces content with a bold string and forbidden input. Local frontend/src/components/Messages.tsx memoizes the final sanitized HTML by content. Rebuild and run npm test and npm run test:e2e -- message-copy.
+Last verified code 2adb5a3. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy (3 passed) and git diff --check passed.
 
-Last verified code a6f7527. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Baseline showed an empty action and stale feedback. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy session-images -g 'blank actions|late copy|saved image' (7 passed) and git diff --cached --check passed.
+Previous milestone a6f7527. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Baseline showed an empty action and stale feedback. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy session-images -g 'blank actions|late copy|saved image' (7 passed) and git diff --cached --check passed.
 
 Previous milestone 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
 
