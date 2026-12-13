@@ -74,3 +74,13 @@ Prompt processing accounted for about 41 seconds of the 51-second difference. Th
 Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` to append a third request. It changes only the user instruction from `Read planning/agenda.md.` to `Read planning/budget.md.` and scores the new path independently. Each sample includes a variant, a request fingerprint and a fresh residency observation. The top-level fingerprint still identifies the initial request. The default invocation still sends at most two requests. A timeout, provider error or unsupported response format ends the sequence.
 
 Compare prompt evaluation times for the repeat and changed path only when both are warm and the timings are present. Check plan correctness and token counts separately. The system prompt and part of the user message remain identical, so the provider may still reuse most of the prefix. The fixed order and single sample per variant cannot establish a causal cache benefit or predict performance for unrelated requests.
+
+On 2026-12-13 Ollama 0.40.22 served qwen2.5:0.5b (a8b0c5157701) on CPU with 4096 context, a 256-token cap, temperature 0 and seed 73. Each sample produced the correct plan with 1186 input and 42 output tokens. The probe executed no actions.
+
+| Request | Residency | Load (s) | Prompt (s) | Generation (s) | Wall (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Initial | Cold | 13.136 | 44.754 | 24.719 | 82.928 |
+| Repeat | Warm | 0.007 | 0.466 | 55.814 | 56.387 |
+| Changed filename | Warm | 0.003 | 1.994 | 7.673 | 9.767 |
+
+With the model resident, the changed filename took 1.528 seconds longer to process as input. Generation varied substantially and a local test run overlapped the measurement. Wall time here cannot establish a speedup.
