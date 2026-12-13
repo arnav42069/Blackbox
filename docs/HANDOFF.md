@@ -12,7 +12,7 @@ Inspect the existing frontend Playwright setup and Activity drawer gesture cover
 
 ## Recovery
 
-Last verified code d404ec3. No pending edits. Run tests with PYTHONPATH=backend. Private latency receipts remain outside Git.
+Baseline combined landscape gesture passed. In tests/e2e/mobile-scroll.spec.ts simulate visualViewport.height = 190 at 844x390 after focusing a 12-line draft. Input bottom reached 255.59px. Portrait 390x844 with 490 visible passed. Next constrain transcript padding and textarea to visible height, rebuild then run mobile-scroll. Run tests with PYTHONPATH=backend. Private latency receipts remain outside Git.
 
 ## Verified milestones
 
