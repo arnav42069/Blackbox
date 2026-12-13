@@ -2,20 +2,20 @@
 
 State: active
 Phase: 6 — Workspace usability and reliability
-Issue: drawer-keyboard-navigation
+Issue: planner-path-measurement
 Consecutive failures: 0
 Lease owner: ac0013b2-aa40-41d9-b939-817f4724a364
 Lease expires UTC: 2026-12-13T09:00:35Z
 
 ## Next prompt
 
-Check keyboard focus in the Sessions and Activity drawers using the synthetic Playwright fixture at 390 and 844 CSS pixels. Inspect frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts. Test opening by keyboard, reaching drawer controls, dismissing with Escape or Close and returning focus to a visible trigger. Check the focused element after the edge trigger unmounts. Fix verified gaps only. Preserve touch scrolling, automatic approval visibility and pending drafts. Build the dashboard and run focused panel and mobile regression tests. If already correct, record evidence and proceed to the next item.
+Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
 
 ## Phase 6 backlog
 
 Goal — make common workspace interactions reliable across keyboard, touch and interrupted sessions.
 
-1. Verify and repair responsive drawer focus as described above. Existing mobile checks cover gestures and visibility.
+1. Done in 4c6f9dd. Three focus cases failed before the fix. All 13 Playwright panel and mobile-scroll tests passed after it, including Escape, Close, draft retention and pending approval. Frontend build and 14 unit tests passed.
 2. Done in fbf3819. Three tests passed with `python -m pytest -q tests/integration/test_workspace_history.py`. Index commands distinguish punctuation, Unicode and repeated spaces, recover the correct session receipt, disclaim freshness and issue no new tool calls.
 3. Instrumented in b52ff85. Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
 4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
@@ -27,7 +27,7 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 ## Recovery
 
-Last verified milestone b52ff85. All 20 tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. The optional third request in scripts/qa_planner_latency.py checks a different path without changing the budget. Build and 14 frontend unit tests passed. Browser regression run underway. Keyboard work in frontend/src/app.tsx, frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts remains local. Reproduce the three failing keyboard cases by pressing Enter to open each drawer at the specified widths and asserting focus on Close. Track the manual opener, restore it or a visible remounted trigger on dismissal, and leave automatic reveals alone. Updated divider callers after the initial type check. Run npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll in frontend.
+Last verified milestone 4c6f9dd. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement pending.
 
 The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
