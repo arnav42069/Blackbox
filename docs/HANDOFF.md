@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 19 — Keep the mobile composer reachable with pending attachments
-Issue: mobile-warning-recovery
+Phase: 20 — Keep desktop drafts usable in short windows
+Issue: short-desktop-preview-overflow
 Consecutive failures: 0
 Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
 Lease expires UTC: 2026-12-13T14:40:44Z
 
 ## Next prompt
 
-Run the mobile warning recovery case in tests/e2e/mobile-reconnection.spec.ts. If missing, drop a committed message response, fail the following detail GET with 503, simulate a 190px landscape keyboard viewport with a 12-line new draft and both warnings, then tap Refresh session and Dismiss error. Check one POST, no page scroll, draft preserved and controls reachable. Run mobile-scroll and relevant reconnection regressions.
+In tests/e2e/session-images.spec.ts check a 12-line unsent draft with four previews and a fifth-image warning at 1100x480, 1440x900 and 800x400 with a desktop pointer. Verify Message and RUN stay within the viewport across resizes, URLs and caret survive, and dismissing and removing one preview sends nothing. If clipping reproduces, adjust frontend/src/styles/layout.css and run the build, unit tests and desktop and mobile viewport regressions.
 
-## Phase 19 backlog — Keep the mobile composer reachable with pending attachments
+## Phase 20 backlog — Keep desktop drafts usable in short windows
 
-Goal — let touch users edit an attachment draft and recover from warnings without losing access to the message controls.
+Goal — users can edit and send attachment drafts in a short desktop window without losing controls below the fold.
 
-1. Done in 2a452de. Both simulated sizes previously clipped the textarea. Warnings and previews now scroll above the editable row on touch screens. Dismiss and Remove remained usable in both orientations, the draft survived and no message was sent.
-2. Done in 29e6e6d. Checked independent access to attachment removal and warnings when the visual viewport shrinks. Verify controls remain reachable, the draft survives rotation and the page stays stationary. Keep physical Safari acceptance separate.
-3. Check overlapping delivery and read warnings with the keyboard visible. Retain access to the warning text, read recovery and the draft. Verify against the existing mobile regression tests.
+1. Verify desktop overflow. The workbench clips overflow and the scrollable draft area currently applies only to coarse pointers. Test wrapped previews, multiline text, focus and alert controls across resizes.
+2. Check keyboard access when preview rows overflow. Tab through the removal controls and back to Message. Verify focused buttons are inside the visible area, no page scroll and no lost draft.
+3. Verify short-window behavior with existing workspace panels and touch recovery tests, preserving access to session tools.
+
+## Phase 19 results
+
+Done in 2a452de, 29e6e6d and 9e33b40. Simulated touch rotations retained previews, caret and draft. A 190px keyboard viewport allowed read recovery and delivery warning dismissal without repeating the POST. Physical Safari is still deferred.
 
 ## Phase 18 results
 
@@ -89,7 +93,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed before the fix and passed on 2a452de.
 
-Last verified code 29e6e6d. tests/e2e/mobile-scroll.spec.ts rotated from both orientations and back, retaining all preview URLs, focus and caret. npm run test:e2e -- mobile-scroll -g 'mobile draft controls' passed both cases. git diff --check passed.
+Last verified code 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
+
+Previous milestone 29e6e6d. tests/e2e/mobile-scroll.spec.ts rotated from both orientations and back, retaining all preview URLs, focus and caret. npm run test:e2e -- mobile-scroll -g 'mobile draft controls' passed both cases. git diff --check passed.
 
 Previous milestone 2a452de. Changed frontend/src/app.tsx, frontend/src/styles/layout.css and tests/e2e/mobile-scroll.spec.ts. In frontend npm run build, npm test (14 passed) and npm run test:e2e -- mobile-scroll session-images -g 'mobile draft controls|focused multiline|picker, paste and drop|keyboard removal' (6 passed). git diff --check passed. These checks use simulated viewport sizes.
 
