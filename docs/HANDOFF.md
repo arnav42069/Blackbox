@@ -1,22 +1,22 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 39 — Isolate retry feedback after navigation
 Issue: retry-navigation
 Consecutive failures: 0
-Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
-Lease expires UTC: 2026-12-13T20:00:55Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Inspect retry() and refreshCurrent in frontend/src/app.tsx. Add a synthetic held retry POST test to tests/e2e/chat-tool-loop.spec.ts, navigate to a second session, then return a 409 and verify no stale error in the second session. Never forward the POST to tools.
+Add a synthetic held retry POST test to tests/e2e/chat-tool-loop.spec.ts, navigate to a second session, then return a 409 and verify no stale error in the second session. Never forward the POST to tools.
 
 ## Phase 39 backlog
 
 Goal — a failed retry in a previous conversation cannot interrupt the current one.
 
 1. retry() uses the global error banner on failure without checking currentID. Reproduce with a mocked delayed response and retain same-session error reporting.
-2. Verify a confirmed retry followed by a failed detail refresh never repeats the POST. Offer read-only recovery and preserve the current draft.
+2. Verify a confirmed retry followed by a failed detail refresh never repeats the POST. Use refreshBackground for session and list reads with its existing active-session checks and refresh buttons. Preserve the current draft.
 3. Build, run unit tests and targeted synthetic browser cases.
 
 ## Phase 38 results
