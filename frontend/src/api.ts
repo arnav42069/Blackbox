@@ -22,12 +22,14 @@ const forwardingHelp = 'Check the Termius SSH connection and local port forward,
 function routeLabel(path: string) {
   return '/api' + path.split('?')[0].replace(/(\/sessions\/)[^/]+/, '$1:session').replace(/(\/attachments\/)[^/]+/, '$1:file');
 }
+const uncertainDelivery = 'Delivery is uncertain. Check the saved session before repeating the action.';
+function deliveryWarning(method: string) {
+  return ['GET', 'HEAD'].includes(method) ? '' : ' ' + uncertainDelivery;
+}
 export class ApiConnectionError extends Error {
   constructor(path: string, method: string, responseStarted = false) {
     const action = responseStarted ? 'lost the response from' : 'could not reach';
-    const delivery = !['GET','HEAD'].includes(method)
-      ? ' Delivery is uncertain. Check the saved session before repeating the action.' : '';
-    super(`BlackBox ${action} ${method} ${routeLabel(path)}. ${forwardingHelp}${delivery}`);
+    super(`BlackBox ${action} ${method} ${routeLabel(path)}. ${forwardingHelp}${deliveryWarning(method)}`);
   }
   toString() { return this.message; }
 }
@@ -58,11 +60,21 @@ export async function api(path: string, init: RequestInit = {}) {
     body = await res.json();
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    if (error instanceof SyntaxError) throw new Error(`Unexpected response from ${method} ${routeLabel(path)} (HTTP ${res.status}). Check the forwarded port.`);
+    if (error instanceof SyntaxError) {
+      const warning = res.ok ? deliveryWarning(method) : '';
+      throw new Error(`Unexpected response from ${method} ${routeLabel(path)} (HTTP ${res.status}). Check the forwarded port.${warning}`);
+    }
     throw new ApiConnectionError(path, method, true);
   }
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
+}
+export async function submitMessage(sid: string, form: FormData) {
+  const path = `/sessions/${sid}/messages`;
+  const receipt = await api(path, { method: 'POST', body: form });
+  if (typeof receipt?.run_id !== 'string' || !receipt.run_id.trim()) {
+    throw new Error(`Invalid receipt from POST ${routeLabel(path)}. ${uncertainDelivery}`);
+  }
 }
 export async function events(sid: string, after: number, onEvent: (event:any)=>void, signal: AbortSignal, onConnection: (message:string)=>void, onRecovered: (signal: AbortSignal)=>Promise<void>, refreshOnOpen = false) {
   let cursor = after;

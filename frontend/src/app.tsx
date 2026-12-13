@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, events as streamEvents, pair, paired, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, events as streamEvents, pair, paired, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -340,7 +340,7 @@ export function App() {
     if (fromComposer && assessmentDraft.current[sid]) form.append('assessment_id', assessmentDraft.current[sid]);
     attachments.forEach(image=>form.append('images',image.file));
     try {
-      await api(`/sessions/${sid}/messages`,{method:'POST',body:form});
+      await submitMessage(sid,form);
       if(fromComposer){
         delete draft.current[sid];
         delete assessmentDraft.current[sid];

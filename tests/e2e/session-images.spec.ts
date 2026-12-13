@@ -342,3 +342,34 @@ test('removing one of two equally named images keeps the other previews and care
   await expect(input).toHaveValue('left and right');
   expect(sends).toBe(0);
 });
+
+for (const [name, body] of [
+  ['missing run ID', '{"note":"fixture-private-value"}'],
+  ['blank run ID', '{"run_id":"  "}'],
+  ['malformed JSON', '{"run_id":"fixture-private-value'],
+]) {
+  test('unconfirmed message receipt keeps the draft and preview for ' + name, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('check the session before retrying');
+    const preview = await attach(page);
+    const url = await preview.getAttribute('src');
+    let posts = 0;
+    await page.route('**/api/sessions/*/messages', route => {
+      posts++;
+      return route.fulfill({ status: 200, contentType: 'application/json', body });
+    });
+
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    await expect(input).toBeEditable();
+    expect.soft(await input.inputValue()).toBe('check the session before retrying');
+    const warning = page.getByRole('alert');
+    await expect(warning).toContainText('Delivery is uncertain');
+    await expect(warning).toContainText('Check the saved session');
+    await expect(warning).not.toContainText('fixture-private-value');
+    await expect(preview).toHaveAttribute('src', url!);
+    await page.getByRole('button', { name: 'Remove draft.png' }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(warning).toBeVisible();
+    expect(posts).toBe(1);
+  });
+}
