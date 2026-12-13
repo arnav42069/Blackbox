@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 8 — Keyboard access to pending reviews
 Issue: pending-review-focus
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 801bd4a4-0304-45e3-be17-52eefad09eb5
+Lease expires UTC: 2026-12-13T09:10:14Z
 
 ## Next prompt
 
