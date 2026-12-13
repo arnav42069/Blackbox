@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 10 — Reliable navigation under delayed responses
-Issue: stale-session-list
+Phase: 11 — Recovery after interrupted session creation
+Issue: confirmed-create-refresh-failure
 Consecutive failures: 0
 Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
 Lease expires UTC: 2026-12-13T09:20:01Z
 
 ## Next prompt
 
-Extend tests/e2e/session-selection.spec.ts. Stop a synthetic slow request after the send finishes to capture a background GET /api/sessions. Hold that snapshot, create a session or mock a confirmed deletion and filtered list, then release it. Check the count, active row and draft. Also delay a synthetic create POST response across a manual choice. Reproduce first and fix verified races in frontend/src/app.tsx. Build and run selection, deletion and delayed-send checks.
+In tests/e2e/session-creation.spec.ts use the local Playwright fixture. Allow one synthetic session POST, fail its following list GET with 503, and check that the saved session is listed and selected while the previous draft remains separate. Compare with response loss after a successful POST. Repair only demonstrated failures in frontend/src/app.tsx. Do not retry writes. Run the dashboard build, unit and navigation checks.
 
-## Phase 10 backlog — Reliable navigation under delayed responses
+## Phase 11 backlog — Recovery after interrupted session creation
 
-Goal — keep the selected conversation, list of sessions and visible errors consistent when requests finish out of order.
+Goal — keep a confirmed new conversation reachable when the follow-up refresh fails, preserve other drafts and prevent accidental duplicate requests.
 
-1. Done in 1567f97. Delayed success and failure preserved the selected draft, activity and row. Current errors remained visible. No application change needed.
-2. Check stale sidebar refreshes. In frontend/src/app.tsx refreshSessions assigns the result of each list request without ordering checks. Hold an earlier list snapshot from a completed synthetic chat, add a new session and release the stale response. Verify the selected session stays listed exactly once. If reproduced, use a bounded request guard and cover stale responses across confirmed removal as well.
-3. Test delayed new-session creation followed by an explicit selection. create currently calls select after refreshSessions resolves. Verify the new session remains accessible without displacing the user's later choice or losing either draft. Keep synthetic browser tests separate from physical release review.
+1. The POST /api/sessions response contains the saved session, but frontend/src/app.tsx waits for a list refresh before selection. Mock a 503 on the following list GET only. Expect one POST, a visible selected new session, no copied draft and a truthful refresh warning. Verify the old draft by switching back. Preserve the 200-row limit and avoid duplicates.
+2. Drop the response to a committed synthetic POST. Existing mobile-reconnection coverage checks messages. Verify the creation warning indicates uncertain delivery, no automatic retry occurs and the original draft survives. Confirm a normal reload shows the saved session only once.
+3. Delay the failed refresh across a later manual selection. Keep the later draft and selection, expose the confirmed new session, and avoid reviving stale sidebar entries. Rerun session-selection and session-deletion with the new tests.
+
+## Phase 10 results
+
+Done in 1567f97 and 0622895. Selection tests preserved the latest row, draft and activity for delayed success and failure. Stale sidebar reads previously hid a new session or restored a deleted row. A delayed create also navigated over an explicit selection. The dashboard now discards obsolete list responses and selects a created session only while its request owns navigation.
 
 ## Phase 9 results
 
@@ -51,9 +55,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Reproduced three defects at 3002dd1 with npm run test:e2e -- session-selection -g 'stale list|delayed creation'. The old list hid a new row (3 instead of 4) and restored a mocked deletion (6 instead of 5). A delayed create initiated a detail fetch after a manual choice. Changes under verification in frontend/src/app.tsx and tests/e2e/session-selection.spec.ts remain local. Invalidate older list reads using one revision guard across startup, refresh and deletion. Reserve the selection request slot for a pending create and only auto-select if it still owns the slot. Never retry a POST automatically. Rebuild, run frontend unit tests and repeat selection, deletion and delayed-send cases.
+Last verified code 0622895. Three regressions failed before the fix. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-selection session-deletion chat-tool-loop -g 'selection|deletion|delayed send' (11 passed) verified frontend/src/app.tsx and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and BLACKBOX_QA_PYTHON set to the project interpreter.
 
-Last verified code 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
+Previous milestone 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
 
 Previous milestone 80d75c7. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
 
