@@ -107,6 +107,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Baseline 10d23e8 showed a Copy message button on an image-only message and a delayed rejection overwrote newer success. Local tests/e2e/message-copy.spec.ts stubs clipboard writes and delays the first rejection until the second write resolves. In frontend/src/components/Messages.tsx hide empty copy actions, guard blank writes and invalidate old notice callbacks on new attempts or content changes. Rebuild before browser tests since they serve built assets.
+
 Last verified code 10d23e8. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (6 passed), git diff --check passed. Both cancellation cases failed before adding per-effect abort signals in frontend/src/components/Messages.tsx and frontend/src/api.ts. Tests in tests/e2e/session-images.spec.ts.
 
 Previous milestone 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
