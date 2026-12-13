@@ -12,7 +12,7 @@ Verify candidate startup and restart handling with the isolated tests/integratio
 
 ## Recovery
 
-Candidate wheel from 912ab9b validated in a temporary home. scripts/cli_smoke.py failed because the pairing URL is printed after line three. Use the scoped pair subcommand and rerun against the temporary installation. Lifecycle suite underway. Review also reproduced a guessed suffix inside a quoted filename and rejection of the second name in Read README and LICENSE. Add regression tests and fix these before sign-off.
+Verified f871cba. CLI smoke passed on an isolated wheel built from 912ab9b using the scoped pairing command. Both review findings fixed, 75 focused tests passed. Initial lifecycle run passed 25 of 26. Concurrent stop during restart exceeded a five-second controller lock wait again on isolated replay. In backend/blackbox/cli.py allow 30 seconds only for the queued stop, preserve owner verification and rerun all 26 lifecycle tests before committing that edit.
 
 Last verified code 912ab9b. Build and release assets passed. All 17 Playwright checks for mobile-scroll, mobile-terminal and workspace-panels passed. Counts and exact commands for frontend and Python verification are in docs/phase5-release-review.md. Full integration suite has not been rerun. No pending code edits.
 
