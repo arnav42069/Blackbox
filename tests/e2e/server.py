@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 import uvicorn
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / 'tests'), str(ROOT)]
+sys.path[:0] = [str(ROOT / 'backend'), str(ROOT / 'tests'), str(ROOT)]
 from conftest import MockOllama, call
 from blackbox.app import create_app
 from blackbox.settings import Settings

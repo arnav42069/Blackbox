@@ -48,13 +48,72 @@ test('landscape swipes scroll each pane independently and retain the transcript 
   const activity=page.locator('.activity-log');
   if (!(await activity.isVisible())) await page.getByRole('button',{name:'Activity',exact:true}).tap();
   await expect(activity).toBeVisible();
-  await swipe(cdp,activity,-100);
-  await expect.poll(()=>offset(activity)).toBeGreaterThan(0);
+  await expect.poll(()=>activity.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(50);
+  const behindDrawer=await offset(transcript);
+  const listPosition=await offset(sessions.locator('.session-list'));
+  const initialActivity=await offset(activity);
+  const direction=initialActivity>50 ? 100 : -100;
+  await swipe(cdp,activity,direction);
+  await expect.poll(async()=>((await offset(activity))-initialActivity)*-Math.sign(direction)).toBeGreaterThan(30);
+  expect(await offset(transcript)).toBe(behindDrawer);
+  expect(await offset(sessions.locator('.session-list'))).toBe(listPosition);
   await page.locator('.activity').getByRole('button',{name:'Close'}).tap();
+  await expect(activity).toBeHidden();
   const position=await offset(transcript);
   await page.setViewportSize({width:390,height:844});
+  await expect(sessions).toBeHidden();
+  await expect(page.locator('.workbench')).toHaveCSS('height','844px');
+  await page.getByRole('button',{name:'Open Live Activity'}).tap();
+  await expect(activity).toBeInViewport();
+  await page.locator('.activity').getByRole('button',{name:'Close'}).tap();
+  await expect(activity).toBeHidden();
   await page.setViewportSize({width:844,height:390});
+  await expect(sessions).toBeVisible();
+  await expect(page.locator('.workbench')).toHaveCSS('height','390px');
   expect(await offset(transcript)).toBeGreaterThan(0);
   expect(await offset(transcript)).toBeLessThanOrEqual(position+2);
   expect(await page.evaluate(()=>window.scrollY)).toBe(0);
 });
+
+for (const {width,height,visibleHeight} of [
+  {width:390,height:844,visibleHeight:490},
+  {width:844,height:390,visibleHeight:190},
+]) {
+  test(`focused multiline composer fits simulated keyboard viewport at ${width}x${height}`, async ({page}) => {
+    await page.setViewportSize({width,height});
+    const input = page.getByLabel('Message',{exact:true});
+    const draft = 'A line of text\n'.repeat(12);
+    await input.tap();
+    await input.fill(draft);
+    // Simulate visual viewport events only. A physical keyboard still needs device QA.
+    await page.evaluate(size => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport,'height',{configurable:true,value:size});
+      viewport.dispatchEvent(new Event('resize'));
+    },visibleHeight);
+    await expect(page.locator('.workbench')).toHaveCSS('height',visibleHeight+'px');
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport,'offsetTop',{configurable:true,value:12});
+      viewport.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.locator('.workbench')).toHaveCSS('top','12px');
+    await expect(input).toBeFocused();
+    const run = page.getByRole('button',{name:'RUN',exact:true});
+    for (const control of [input,run]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(12);
+      expect(box.y+box.height).toBeLessThanOrEqual(visibleHeight+12);
+    }
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Reflect.deleteProperty(viewport,'height');
+      Reflect.deleteProperty(viewport,'offsetTop');
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('.workbench')).toHaveCSS('height',height+'px');
+    await expect(input).toHaveValue(draft);
+    await expect(input).toBeFocused();
+    expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+  });
+}

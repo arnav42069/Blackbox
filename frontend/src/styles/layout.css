@@ -113,3 +113,16 @@
   .topbar .wordmark { font-size:11px; letter-spacing:0; }
   .topbar button { font-size:11px; padding:4px; }
 }
+
+/* The keyboard can shrink the chat pane without changing dvh or orientation. */
+@media (pointer:coarse) {
+  .chat { container: chat / size; }
+  @container chat (max-height: 220px) {
+    .transcript { padding-block: 0; }
+    .composer-area { padding-top: 4px; }
+    /* Leave room for the heading, controls and a strip of transcript. */
+    .composer-area .composer textarea {
+      max-height: min(24dvh, calc(100cqh - 88px - env(safe-area-inset-bottom, 0px)));
+    }
+  }
+}
