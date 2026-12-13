@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test';
 import { resolve } from 'node:path';
 const port=Number(process.env.BLACKBOX_E2E_PORT || 8876);
+// Workers and the fixture server must share only this port’s pairing files.
+if (port !== 8876 && !process.env.BLACKBOX_E2E_RUNTIME) {
+  process.env.BLACKBOX_E2E_RUNTIME = resolve("../.runtime", "e2e-" + port);
+}
 const report=process.env.BLACKBOX_QA_REPORT;
 export default defineConfig({
   testDir:'../tests/e2e',fullyParallel:false,workers:1,
