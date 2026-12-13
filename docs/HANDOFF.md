@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 11 — Recovery after interrupted session creation
-Issue: confirmed-create-refresh-failure
+Phase: 12 — Session recovery boundaries
+Issue: pairing-expiration-during-refresh
 Consecutive failures: 0
 Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
 Lease expires UTC: 2026-12-13T09:20:01Z
 
 ## Next prompt
 
-In tests/e2e/session-creation.spec.ts use the local Playwright fixture. Allow one synthetic session POST, fail its following list GET with 503, and check that the saved session is listed and selected while the previous draft remains separate. Compare with response loss after a successful POST. Repair only demonstrated failures in frontend/src/app.tsx. Do not retry writes. Run the dashboard build, unit and navigation checks.
+In tests/e2e/session-creation.spec.ts simulate a 401 on GET /api/sessions immediately after a confirmed synthetic session POST. Require a pairing warning and no detail load, visible conversation or second POST. Run with the existing stream-rejection and outdated-token tests in chat-tool-loop. Keep all real access unchanged.
 
-## Phase 11 backlog — Recovery after interrupted session creation
+## Phase 12 backlog — Session recovery boundaries
 
-Goal — keep a confirmed new conversation reachable when the follow-up refresh fails, preserve other drafts and prevent accidental duplicate requests.
+Goal — show which conversation can safely receive the next message after a failed refresh or interrupted selection.
 
-1. The POST /api/sessions response contains the saved session, but frontend/src/app.tsx waits for a list refresh before selection. Mock a 503 on the following list GET only. Expect one POST, a visible selected new session, no copied draft and a truthful refresh warning. Verify the old draft by switching back. Preserve the 200-row limit and avoid duplicates.
-2. Drop the response to a committed synthetic POST. Existing mobile-reconnection coverage checks messages. Verify the creation warning indicates uncertain delivery, no automatic retry occurs and the original draft survives. Confirm a normal reload shows the saved session only once.
-3. Delay the failed refresh across a later manual selection. Keep the later draft and selection, expose the confirmed new session, and avoid reviving stale sidebar entries. Rerun session-selection and session-deletion with the new tests.
+1. Verify pairing expiration takes precedence over creation recovery. The Phase 11 fallback checks paired() because a 401 must return to pairing. Mock one list GET rejection after a confirmed synthetic creation. Expect the pairing screen, no session content, no detail fetch and no repeated POST. Also run the existing rejected stream and outdated startup cases.
+2. Confirm creation followed by a failed detail GET. The list can succeed while select fails and leaves the previous composer active. Use distinct drafts. Require a clear saved-but-unopened warning, one creation, explicit selection retry and no transfer of text or images. Repair only demonstrated gaps.
+3. Verify normal navigation after recovery does not leave stale failure messages that imply a successful selection failed. Distinguish superseded selection errors from uncertain write warnings that must remain visible. Inspect app.tsx and tests/e2e/mobile-reconnection.spec.ts. Run the session tests and interrupted-message checks.
+
+## Phase 11 results
+
+Done in b56e747. Before the repair, a failed refresh left the saved session off the sidebar. The fallback in frontend/src/app.tsx deduplicates the confirmed row, caps the list at 200 and warns about the refresh. Three tests in tests/e2e/session-creation.spec.ts passed, including uncertain delivery and a later manual choice with two drafts preserved.
 
 ## Phase 10 results
 
@@ -55,9 +59,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Reproduced the missing row at adc3581. A confirmed POST and 503 list refresh showed two rows instead of three. Lost POST response correctly warned about uncertainty and did not resend. Local edits to frontend/src/app.tsx and tests/e2e/session-creation.spec.ts are under test. On list failure after a confirmed save, retain a deduplicated row capped at 200, warn and only select if the create still owns navigation. Preserve pairing expiration. Run npm run build, npm test and npm run test:e2e -- session-creation session-selection session-deletion. Recreate local changes if absent.
+Last verified code b56e747. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion (13 passed) verified Phase 11.
 
-Last verified code 0622895. Three regressions failed before the fix. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-selection session-deletion chat-tool-loop -g 'selection|deletion|delayed send' (11 passed) verified frontend/src/app.tsx and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and BLACKBOX_QA_PYTHON set to the project interpreter.
+Previous milestone 0622895. Three regressions failed before the fix. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-selection session-deletion chat-tool-loop -g 'selection|deletion|delayed send' (11 passed) verified frontend/src/app.tsx and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and BLACKBOX_QA_PYTHON set to the project interpreter.
 
 Previous milestone 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
 
