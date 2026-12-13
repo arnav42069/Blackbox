@@ -635,8 +635,12 @@ export function App() {
                   setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
                   return;
                 }
-                if(!items.length || !canAttach)return;
+                if(!items.length)return;
                 e.preventDefault();
+                if(!canAttach){
+                  if(current && !sending)setInputError({kind:'file', message:'Paste cancelled. Paste images after the run finishes.'});
+                  return;
+                }
                 const files: File[] = [];
                 try {
                   for (const item of items) {

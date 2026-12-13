@@ -105,7 +105,7 @@ function trackPreviews(page: Page) {
 }
 
 async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'large'|'png')[] = []) {
-  await input.evaluate((element, { replacement, png, extras }) => {
+  return input.evaluate((element, { replacement, png, extras }) => {
     const data = new DataTransfer();
     data.setData('text/plain', replacement);
     const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
@@ -115,7 +115,7 @@ async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'
       const content = extra === 'large' ? new Uint8Array(8 * 1024 * 1024 + 1) : bytes;
       data.items.add(new File([content], 'extra.' + type.slice(6), { type }));
     }
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    return !element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, { replacement, png: image.buffer.toString('base64'), extras });
 }
 
@@ -639,3 +639,45 @@ for (const failure of ['read', 'preview'] as const) {
     expect(sends).toBe(0);
   });
 }
+
+async function showRunningSession(page: Page) {
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    await route.fulfill({ response, json: { ...session, status: 'running' } });
+  }, { times: 1 });
+  await page.locator('.session-row.active').click();
+  await expect(page.getByRole('button', { name: 'STOP', exact: true })).toBeVisible();
+}
+
+test('mixed paste during a run preserves the draft and allows retry when idle', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await showRunningSession(page);
+  await input.fill('left OLD right');
+  await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(5, 8));
+  const previews = await trackPreviews(page);
+  expect(await pasteImages(input, 'NEW')).toBe(true);
+  await expect(page.getByRole('alert')).toContainText('after the run');
+  await expect(input).toHaveValue('left OLD right');
+  expect(await selection(input)).toEqual([5, 8]);
+  expect(await previews.jsonValue()).toEqual([]);
+  expect(await input.evaluate(el => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'text only');
+    return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  })).toBe(true);
+  await page.locator('.session-row.active').click();
+  await expect(page.getByRole('button', { name: 'Attach images' })).toBeEnabled();
+  await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(5, 8));
+  await pasteImages(input, 'NEW');
+  await expect(input).toHaveValue('left NEW right');
+  await expect(page.getByAltText('Preview pasted.png')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await showRunningSession(page);
+  expect(await pasteImages(input, '')).toBe(true);
+  await expect(page.getByRole('alert')).toContainText('after the run');
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.attachment')).toHaveCount(0);
+});
