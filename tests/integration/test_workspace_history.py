@@ -37,3 +37,30 @@ async def test_history_is_session_local_and_never_satisfies_fresh_read(client, a
     db.execute("UPDATE tool_events SET output_json='malformed'")
     assert 'No complete successful read' in (await send(sid, '/history note.txt'))[1]
     assert len(db.rows('SELECT * FROM tool_events')) == 2
+
+
+async def test_history_index_is_bounded_and_does_not_expose_contents(client, app, mock_ollama):
+    sid, other = await new(client), await new(client)
+    db = app.state.db
+    await client.patch('/api/config/ez', json={'enabled': True})
+
+    async def send(session, text):
+        await client.post(f'/api/sessions/{session}/messages', data={'text': text})
+        await finish(app, session)
+        return db.messages(session, 1)[0]['content']
+
+    for name in ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt', 'e.txt']:
+        (app.state.settings.data_dir / 'workspace' / name).write_text('private excerpt')
+        await send(sid, f'Read workspace {name}.')
+    receipts = db.rows("SELECT id FROM tool_events ORDER BY ended_at DESC, rowid DESC")
+    assert len(receipts) == 7
+    index = await send(sid, '/history')
+    assert 'Historical' in index and 'unverified' in index and 'private excerpt' not in index
+    assert index.count('/history ') == 5 and 'a.txt' not in index
+    assert index.index('e.txt') < index.index('f.txt')
+    assert receipts[0]['id'] in index and receipts[2]['id'] not in index
+    assert 'No complete successful reads' in await send(other, '/history')
+    db.execute("UPDATE tool_events SET output_json='malformed' WHERE id=?", (receipts[0]['id'],))
+    assert receipts[2]['id'] in await send(sid, '/history')
+    assert len(db.rows('SELECT id FROM tool_events')) == 7
+    assert not mock_ollama.requests

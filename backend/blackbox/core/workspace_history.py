@@ -11,7 +11,7 @@ def workspace_history(db, sid, rid, instruction):
     if not match:
         return None
     path = (match[1] or '').strip()
-    if not path or len(path) > 512 or any(ord(c) < 32 for c in path):
+    if len(path) > 512 or any(ord(c) < 32 for c in path):
         return 'Usage: /history <exact workspace path>'
     # Filter by validated path before applying the bounded fallback for bad records.
     rows = db.rows("""
@@ -20,19 +20,29 @@ def workspace_history(db, sid, rid, instruction):
         WHERE r.session_id = ? AND r.id != ? AND t.tool_name = 'workspace.read'
           AND t.status = 'success' AND t.ended_at IS NOT NULL
           AND CASE WHEN json_valid(t.output_json) THEN
-              json_extract(t.output_json, '$.validated_arguments.path') = ?
+              (? = '' OR json_extract(t.output_json, '$.validated_arguments.path') = ?)
               AND json_type(t.output_json, '$.ok') = 'true'
               AND json_type(t.output_json, '$.truncated') = 'false' END
-        ORDER BY t.ended_at DESC, t.rowid DESC LIMIT 8
-    """, (sid, rid, path))
+        ORDER BY t.ended_at DESC, t.rowid DESC LIMIT ?
+    """, (sid, rid, path, path, 8 if path else 40))
+    recent = {}
     for row in rows:
         try:
             result = ToolResult.model_validate_json(row['output_json'], strict=True)
             timestamp = datetime.fromtimestamp(row['ended_at'], UTC).isoformat(timespec='seconds')
         except (ValueError, TypeError, OverflowError, OSError):
             continue
+        recorded = (result.validated_arguments or {}).get('path')
+        if (not isinstance(recorded, str) or not recorded or len(recorded) > 512
+                or any(ord(c) < 32 for c in recorded)):
+            continue
         if (not result.ok or result.truncated or result.error or result.denied_reason
-                or (result.validated_arguments or {}).get('path') != path):
+                or (path and recorded != path)):
+            continue
+        if not path:
+            recent.setdefault(recorded, f"    /history {recorded}\n    {timestamp} · Receipt {row['id']}")
+            if len(recent) == 5:
+                break
             continue
         content = clean_text(result.stdout)
         excerpt = content[:1500]
@@ -43,4 +53,10 @@ def workspace_history(db, sid, rid, instruction):
                 'Request a fresh read to check them.\n\n'
                 f'Receipt `{row["id"]}` · Run `{row["run_id"]}`\n\n'
                 f'{label} (path on first line)\n\n{block}')
+    if not path:
+        if not recent:
+            return 'No complete successful reads found in this session. Usage: /history <exact workspace path>'
+        return ('Historical workspace reads in this session. Current contents are unverified. '
+                'Send a command below for its recorded excerpt or request a fresh read.\n\n'
+                + '\n\n'.join(recent.values()))
     return 'No complete successful read found for this exact path in this session. Current contents are unverified.'
