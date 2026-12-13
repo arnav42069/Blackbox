@@ -17,7 +17,7 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 1. Verify and repair responsive drawer focus as described above. Existing mobile checks cover gestures and visibility.
 2. Done in fbf3819. Three tests passed with `python -m pytest -q tests/integration/test_workspace_history.py`. Index commands distinguish punctuation, Unicode and repeated spaces, recover the correct session receipt, disclaim freshness and issue no new tool calls.
-3. Separate prompt reuse from model residency in the local latency probe. Compare identical and changed synthetic prompts under matching budgets, if supported. Preserve missing metrics and timeouts, never execute a proposal, and report limits of the comparison.
+3. Instrumented in b52ff85. Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
 4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
 
 ## Deferred decisions and evidence
@@ -27,7 +27,7 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 ## Recovery
 
-Last verified milestone fbf3819. Keyboard work in frontend/src/app.tsx, frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts remains local. Reproduce the three failing keyboard cases by pressing Enter to open each drawer at the specified widths and asserting focus on Close. Track the manual opener, restore it or a visible remounted trigger on dismissal, and leave automatic reveals alone. Updated divider callers after the initial type check. Run npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll in frontend.
+Last verified milestone b52ff85. All 20 tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. The optional third request in scripts/qa_planner_latency.py checks a different path without changing the budget. Build and 14 frontend unit tests passed. Browser regression run underway. Keyboard work in frontend/src/app.tsx, frontend/src/workspace-panels.tsx and tests/e2e/workspace-panels.spec.ts remains local. Reproduce the three failing keyboard cases by pressing Enter to open each drawer at the specified widths and asserting focus on Close. Track the manual opener, restore it or a visible remounted trigger on dismissal, and leave automatic reveals alone. Updated divider callers after the initial type check. Run npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll in frontend.
 
 The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
