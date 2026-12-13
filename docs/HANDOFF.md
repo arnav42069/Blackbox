@@ -1,10 +1,10 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Issue: mobile-layout
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 6ca8a20f-bcc2-46e9-a29b-ec98c270ea7e
+Lease expires UTC: 2026-12-13T05:00:20Z
 
 ## Next prompt
 
