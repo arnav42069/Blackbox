@@ -65,3 +65,46 @@ test('a Chromium network disconnect shows a transport warning and restores the s
   await expect(draft).toHaveValue('Keep the draft while offline.');
   expect(await page.locator('.session-row.active').innerText()).toBe(active);
 });
+
+for (const target of ['session', 'session list']) {
+  test('background refresh failure preserves uncertain message delivery for ' + target, async ({ page }) => {
+    let posted = 0;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/sessions/*/messages', async route => {
+      posted++;
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.abort('connectionreset');
+    });
+    const endpoint = target === 'session' ? '**/api/sessions/*' : '**/api/sessions';
+    await page.route(endpoint, async route => {
+      await gate;
+      await route.fulfill({ status: 503, json: { detail: 'Background read unavailable' } });
+    }, { times: 1 });
+    const alerts = page.getByRole('alert');
+    const uncertain = alerts.filter({ hasText: 'Delivery is uncertain' });
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('Hello from the interrupted forward.');
+    try {
+      await page.getByRole('button', { name: 'RUN', exact: true }).click();
+      await expect(uncertain).toBeVisible();
+    } finally {
+      release();
+    }
+    const diagnostic = alerts.filter({ hasText: 'Background read unavailable' });
+    await expect(diagnostic).toBeVisible();
+    await expect(uncertain).toBeVisible();
+    expect(posted).toBe(1);
+    await input.fill('do not overwrite the new draft');
+    const recovered = page.waitForResponse(endpoint);
+    await diagnostic.getByRole('button', { name: 'Refresh ' + target, exact: true }).click();
+    expect((await recovered).ok()).toBeTruthy();
+    await expect(diagnostic).toHaveCount(0);
+    await expect(uncertain).toBeVisible();
+    await expect(input).toHaveValue('do not overwrite the new draft');
+    await page.reload();
+    await expect(page.locator('.message.user')).toHaveCount(1);
+    expect(posted).toBe(1);
+  });
+}

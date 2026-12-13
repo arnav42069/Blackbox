@@ -30,6 +30,9 @@ export function App() {
   const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
   const [selectionError,setSelectionError]=useState('');
+  const [detailReadError,setDetailReadError]=useState('');
+  const [listReadError,setListReadError]=useState('');
+  const detailRevision=useRef(0);
   const [messageRefreshError,setMessageRefreshError]=useState('');
   const messageReadRevision=useRef(0);
   const [inputError,setInputError]=useState<InputError|null>(null);
@@ -98,6 +101,9 @@ export function App() {
       // Reopening after pairing is not a refresh of the current draft.
       currentID.current='';
       selectionRequest.current=null;
+      listRevision.current++;
+      clearDetailRead();
+      setListReadError('');
       setStreamError('');
       setSelectionError('');
       clearMessageRefresh();
@@ -162,7 +168,10 @@ export function App() {
     const revision=++listRevision.current;
     try {
       const list=await api('/sessions');
-      if(revision===listRevision.current)return list;
+      if(revision===listRevision.current){
+        setListReadError('');
+        return list;
+      }
     }catch(e){
       if(revision===listRevision.current)throw e;
     }
@@ -173,9 +182,35 @@ export function App() {
     const list=await loadSessions();
     if(list)setSessions(list);
   }
+  function clearDetailRead(){
+    detailRevision.current++;
+    setDetailReadError('');
+  }
+  function applySnapshot(snapshot:any){
+    clearDetailRead();
+    setCurrent(reconciled(snapshot));
+  }
   async function refreshCurrent(sid:string){
     const snapshot=await api(`/sessions/${sid}`);
-    if(currentID.current===sid)setCurrent(reconciled(snapshot));
+    if(currentID.current===sid)applySnapshot(snapshot);
+  }
+  // Completion reads can finish after navigation or a newer snapshot.
+  // Keep their failures separate from warnings about an unconfirmed write.
+  async function refreshBackground(sid:string, target:'session'|'session list', signal?:AbortSignal){
+    const active=()=>paired() && currentID.current===sid && !signal?.aborted;
+    if(!active())return;
+    if(target==='session list'){
+      try { await refreshSessions(); }
+      catch(e){if(active())setListReadError(String(e));}
+      return;
+    }
+    const revision=++detailRevision.current;
+    try {
+      const snapshot=await api(`/sessions/${sid}`);
+      if(active() && revision===detailRevision.current)applySnapshot(snapshot);
+    }catch(e){
+      if(active() && revision===detailRevision.current)setDetailReadError(String(e));
+    }
   }
   async function select(sid:string, {propagate=false, created=false}={}){
     const request={sid};
@@ -187,10 +222,13 @@ export function App() {
       setSelectionError('');
       clearMessageRefresh();
       setStartupError('');
-      if(currentID.current!==sid)clearImages();
+      if(currentID.current!==sid){
+        clearImages();
+        setListReadError('');
+      }
       currentID.current=sid;
       follow.current=true;
-      setCurrent(reconciled(value));
+      applySnapshot(value);
       setEvents(value.events);
       setText(draft.current[sid] || '');
       panels.closeDrawer('sessions');
@@ -266,7 +304,7 @@ export function App() {
     const restoreSnapshot=async (signal:AbortSignal)=>{
       const snapshot=await api(`/sessions/${sid}`,{signal});
       if(currentID.current!==sid || signal.aborted)return;
-      setCurrent(reconciled(snapshot));
+      applySnapshot(snapshot);
       setEvents(old=>mergeJournal(old,snapshot.events));
     };
     streamEvents(sid,after,e=>{
@@ -279,8 +317,8 @@ export function App() {
       if(['run_finished','run_failed','run_cancelled'].includes(e.type)) {
         transition.current={sid,event_id:e.event_id,status:e.type==='run_failed'?'failed':e.type==='run_cancelled'?'cancelled':e.reason};
         setCurrent((old:any)=>old?.id===sid?{...old,status:e.type==='run_failed'?'failed':e.type==='run_cancelled'?'cancelled':e.reason}:old);
-        api(`/sessions/${sid}`).then(s=>{if(currentID.current===sid)setCurrent(reconciled(s));}).catch(err=>setError(String(err)));
-        refreshSessions().catch(err=>setError(String(err)));
+        void refreshBackground(sid,'session',controller.signal);
+        void refreshBackground(sid,'session list',controller.signal);
       }
     },controller.signal,setStreamError,restoreSnapshot,streamGeneration>0);
     return ()=>controller.abort();
@@ -345,7 +383,7 @@ export function App() {
       if(active()){
         const snapshot=await api(`/sessions/${sid}`);
         if(!active())return;
-        setCurrent(reconciled(snapshot));
+        applySnapshot(snapshot);
       }
       target='session list';
       if(paired())await refreshSessions();
@@ -410,6 +448,8 @@ export function App() {
       if(currentID.current!==sid)return;
 
       currentID.current='';
+      clearDetailRead();
+      setListReadError('');
       clearMessageRefresh();
       setCurrent(null);
       setEvents([]);
@@ -535,6 +575,12 @@ export function App() {
             <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
           </div>}
           {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+          {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
+            <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
+          </div>}
+          {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
+            <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
+          </div>}
           {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
             <button class="dismiss" onClick={clearMessageRefresh} aria-label="Dismiss message refresh error">×</button>
             <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
