@@ -91,3 +91,72 @@ test('a saved model becomes selectable when it appears in the Ollama catalog', a
   await expect(missing).toBeHidden();
   await expect(composer).toHaveValue('Draft survives model installation');
 });
+
+for (const navigate of [false, true]) {
+  test('pending model change ' + (navigate ? 'keeps late failure out of the new session' : 'blocks submission and supports retry'), async ({page}) => {
+    await page.route('**/api/models', async route => {
+      const response = await route.fetch();
+      const models = await response.json();
+      await route.fulfill({ json: [...models, { ...models[0], name: 'alternate:4b' }] });
+    });
+    await page.reload();
+    const model = page.getByLabel('Model', {exact:true});
+    const input = page.getByLabel('Message', {exact:true});
+    const run = page.getByRole('button', {name:'RUN', exact:true});
+    await input.fill('original draft');
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let patches = 0;
+    let sends = 0;
+    await page.route('**/api/sessions/*/messages', route => {
+      sends++;
+      return route.fulfill({status: 409, json: {detail: 'unexpected send'}});
+    });
+    await page.route('**/api/sessions/*', async route => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      if (++patches === 1) {
+        await pending;
+        return route.fulfill({ status: 409, json: { detail: 'Fixture model rejected' } });
+      }
+      return route.fulfill({ json: { model: 'alternate:4b' } });
+    });
+    const rejected = page.waitForResponse(response => response.request().method() === 'PATCH');
+    await model.selectOption('alternate:4b');
+    try {
+      await expect.poll(() => patches).toBe(1);
+      if (navigate) {
+        await page.getByRole('button', {name:'+ New session'}).click();
+        await expect(input).toHaveValue('');
+        await expect(model).toBeEnabled();
+        await input.fill('other draft');
+        await expect(run).toBeEnabled();
+      } else {
+        await input.fill('edited draft');
+        await input.press('Enter');
+        await expect(model).toBeDisabled();
+        await expect(run).toBeDisabled();
+        expect(sends).toBe(0);
+      }
+    } finally {
+      release();
+    }
+    await (await rejected).finished();
+    const warning = page.getByRole('alert').filter({hasText:'Fixture model rejected'});
+    if (navigate) {
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await expect(warning).toHaveCount(0);
+      await expect(input).toHaveValue('other draft');
+    } else {
+      await expect(warning).toBeVisible();
+      await expect(model).toHaveValue('fixture:4b');
+      await expect(input).toHaveValue('edited draft');
+      await model.selectOption('alternate:4b');
+      await expect.poll(() => patches).toBe(2);
+      await expect(model).toBeEnabled();
+      await expect(model).toHaveValue('alternate:4b');
+      await expect(warning).toHaveCount(0);
+      await expect(run).toBeEnabled();
+    }
+    expect(sends).toBe(0);
+  });
+}

@@ -48,6 +48,9 @@ export function App() {
   const [events,setEvents]=useState<any[]>([]);
   const [text,setText]=useState('');
   const [images,setImages]=useState<DraftImage[]>([]);
+  const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
+  const [modelError, setModelError] = useState('');
+  const pendingModel = current && pendingModels[current.id];
   const [sending,setSending]=useState(false);
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
@@ -225,6 +228,7 @@ export function App() {
       setStartupError('');
       if(currentID.current!==sid){
         clearImages();
+        setModelError('');
         setListReadError('');
       }
       currentID.current=sid;
@@ -410,7 +414,7 @@ export function App() {
     const message=instruction ?? text;
     const fromComposer=instruction===undefined;
     const attachments=fromComposer?images:[];
-    e?.preventDefault();if(!current || busy || (!message.trim()&&!attachments.length))return;
+    e?.preventDefault();if(!current || busy || pendingModel || (!message.trim()&&!attachments.length))return;
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
     const sid=current.id;
     clearMessageRefresh();
@@ -442,12 +446,24 @@ export function App() {
     }catch(e){if(currentID.current===sid)setError(String(e));}
   }
   async function model(value:string){
+    if (!current || busy || pendingModel) return;
     const sid=current.id;
+    setModelError('');
+    setPendingModels(old => ({...old, [sid]: value}));
     try {
       const updated=await api(`/sessions/${sid}`,{method:'PATCH',body:JSON.stringify({model:value})});
       setCurrent((old:any)=>old?.id===sid?{...old,model:updated.model,model_availability:{status:'available'}}:old);
-      await refreshSessions();
-    }catch(e){setError(String(e));}
+    } catch (e) {
+      if (currentID.current === sid && paired()) setModelError(String(e));
+      return;
+    } finally {
+      setPendingModels(old => {
+        const next = {...old};
+        delete next[sid];
+        return next;
+      });
+    }
+    if (currentID.current === sid) await refreshBackground(sid, 'session list');
   }
   async function removeSession(){
     if(!current)return;
@@ -483,7 +499,7 @@ export function App() {
   }
   async function exportSession(){try {const result=await api(`/sessions/${current.id}/export`);const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blackbox-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
   async function retry(){
-    if(!current||busy)return;
+    if(!current||busy||pendingModel)return;
     const sid=current.id;
     setSending(true);setError('');
     try {
@@ -508,7 +524,7 @@ export function App() {
     {label:'HTTP evidence review', action:()=>setHttpReviewOpen(!httpReviewOpen)},
     {label:'Report browser', action:()=>setReportBrowserOpen(!reportBrowserOpen)},
     {label:'Defensive assessment', action:()=>setAssessmentOpen(!assessmentOpen)},
-    {label:'Retry last message', action:retry, disabled:busy},
+    {label:'Retry last message', action:retry, disabled:busy||!!pendingModel},
     {label:'Export', action:exportSession},
     {label:'Delete session', action:()=>{if(window.confirm('Delete this session and its saved evidence?')) void removeSession();}, disabled:busy},
   ];
@@ -518,7 +534,7 @@ export function App() {
       <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
-      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
+      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
         onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
@@ -589,6 +605,10 @@ export function App() {
           <div class="draft-extras">
             {selectionError&&<div class="banner error" role="alert">{selectionError}
               <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
+            </div>}
+            {pendingModel&&<div role="status">Changing model to {pendingModel}…</div>}
+            {modelError&&<div class="banner error" role="alert">{modelError}
+              <button class="dismiss" onClick={()=>setModelError('')} aria-label="Dismiss model error">×</button>
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
@@ -666,7 +686,7 @@ export function App() {
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
               </button>
-              {busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}
+              {busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
             </div>
           </form>
         </div>
