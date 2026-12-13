@@ -1,15 +1,23 @@
 # BlackBox continuous development
 
 State: active
-Phase: 6 — Workspace usability and reliability
-Issue: planner-path-measurement
+Phase: 8 — Keyboard access to pending reviews
+Issue: pending-review-focus
 Consecutive failures: 0
 Lease owner: ac0013b2-aa40-41d9-b939-817f4724a364
 Lease expires UTC: 2026-12-13T09:00:35Z
 
 ## Next prompt
 
-Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
+At 390px use the synthetic Playwright fixture to request local memory diagnostics. Verify Activity opens automatically without focusing Close or accepting anything. Dismiss, reopen from Awaiting approval by keyboard, press Escape and check focus returns to that same remounted button. Verify the approval remains pending. Repair only demonstrated focus gaps, then build and run workspace-panels and mobile-scroll tests. Never issue an approval in this new case.
+
+## Phase 8 backlog
+
+Goal — keyboard users can return to the pending review and keep their place across layout changes.
+
+1. Test and repair the pending review focus sequence above. The existing tests cover ordinary edge and toolbar controls. The review button in frontend/src/app.tsx unmounts on open and lacks the aria-controls attribute used for fallback focus.
+2. Test rotation with an open manual drawer. The resize effect clears drawer state on docking. Verify focus lands on a visible control, text drafts persist, an unrelated focused composer keeps focus and saved desktop widths remain unchanged. Cover both sides in Chromium.
+3. Test Escape with an active dialog and underlying drawer. The current handler checks for a dialog. Verify one Escape only dismisses the top layer and does not accept a pending action. Preserve approval boundaries and review outcomes before choosing the next phase.
 
 ## Phase 6 backlog
 
@@ -17,18 +25,16 @@ Goal — make common workspace interactions reliable across keyboard, touch and 
 
 1. Done in 4c6f9dd. Three focus cases failed before the fix. All 13 Playwright panel and mobile-scroll tests passed after it, including Escape, Close, draft retention and pending approval. Frontend build and 14 unit tests passed.
 2. Done in fbf3819. Three tests passed with `python -m pytest -q tests/integration/test_workspace_history.py`. Index commands distinguish punctuation, Unicode and repeated spaces, recover the correct session receipt, disclaim freshness and issue no new tool calls.
-3. Instrumented in b52ff85. Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b --compare-path` on an idle local provider. Record residency, outcomes and timings in docs/phase5-local-planning-benchmark.md and note shared prefix and fixed order. No plan execution.
-4. Review measured outcomes and outstanding evidence, then plan and begin the next useful phase under docs/continuous-development.md.
+3. Done in b52ff85 and 18bd323. The --compare-path probe produced three correct plans. Warm input processing was 0.466 s repeated and 1.994 s changed. Shared prefixes, order and overlapping test load preclude broad performance claims.
+4. Reviewed benchmark and receipt lookup evidence and started Phase 7.
 
 ## Phase 7 backlog — Reliable receipt recovery
 
 Goal — make every command listed by /history resolve to its displayed session receipt even after interruptions or damaged records, without reading files or replaying actions.
 
-1. Align bounded fallback. The index inspects 40 candidate receipts but exact recall inspects only eight, so a valid receipt behind eight newer malformed ones may be advertised and then missed. Reproduce with strict validation failures in SQLite. Verify the last eligible slot, the first slot outside the bound and equal-time ordering. Keep path filtering before the limit and run unit plus integration history tests.
-2. Check commands that cannot round-trip. The parser strips outer whitespace while the index prints it and permits Unicode line separators. Use synthetic near-matching names. Omit ambiguous index entries if reproduced, preserve ordinary Unicode and internal spaces and ensure sanitized output cannot point at a different receipt.
-3. Verify recovery after reopening the database and applying retention. Existing storage tests cover generic messages. Check historical lookup across restart, a separate session and deletion, require no stale results or orphaned receipts, and document observed limits in README.md.
-
-First prompt — seed a local test database with one valid workspace.read followed by eight and then 39 newer candidates with the same path but invalid strict output. Compare /history with /history note.txt. Repair any divergence in backend/blackbox/core/workspace_history.py with a shared finite window and rerun tests/integration/test_workspace_history.py and the new unit cases.
+1. Done in be3f08a. Reproduced index and exact lookup divergence behind 8 and 39 malformed records. Both now use a 40-candidate limit. Equal-time ordering and the outside boundary passed.
+2. Done in be3f08a. Reproduced ambiguous commands. Excluded paths that change on trimming or sanitization and those with line breaks. Existing Unicode and repeated-space checks passed.
+3. Done in be3f08a. Reopened database preserved the correct receipt and session isolation. Retention removed it. README updated.
 
 ## Deferred decisions and evidence
 
@@ -37,7 +43,7 @@ First prompt — seed a local test database with one valid workspace.read follow
 
 ## Recovery
 
-Last verified milestone 4c6f9dd. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement pending.
+Last verified milestone be3f08a. Three history regression cases failed before the fix. All 11 passed after with python -m pytest -q tests/unit/test_receipt_recovery.py tests/integration/test_workspace_history.py tests/unit/test_storage.py. Files changed in backend/blackbox/core/workspace_history.py, README.md and the new recovery test. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement recorded in docs/phase5-local-planning-benchmark.md.
 
 The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested.
 
