@@ -4,6 +4,12 @@ import { test, expect } from './helpers';
 async function swipe(cdp: CDPSession, target: Locator, deltaY: number) {
   const box = await target.boundingBox();
   if (!box) throw new Error('Scroll target is hidden');
+  // A tap during momentum scrolling can stop the swipe instead of activating the drawer.
+  const scroll = await target.evaluateHandle(el => {
+    const state = { ended: false };
+    el.addEventListener('scrollend', () => { state.ended = true; }, { once: true });
+    return state;
+  });
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2 - deltaY / 2;
   await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x,y}]});
@@ -12,6 +18,8 @@ async function swipe(cdp: CDPSession, target: Locator, deltaY: number) {
     await new Promise(resolve => setTimeout(resolve, 30));
   }
   await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  await expect.poll(() => scroll.evaluate(state => state.ended)).toBe(true);
+  await scroll.dispose();
 }
 const offset = (el: Locator) => el.evaluate(node => node.scrollTop);
 
@@ -72,6 +80,7 @@ test('landscape swipes scroll each pane independently and retain the transcript 
   await expect(page.locator('.workbench')).toHaveCSS('height','390px');
   expect(await offset(transcript)).toBeGreaterThan(0);
   expect(await offset(transcript)).toBeLessThanOrEqual(position+2);
+  expect(await offset(transcript)).toBeGreaterThanOrEqual(position-2);
   expect(await page.evaluate(()=>window.scrollY)).toBe(0);
 });
 
@@ -170,3 +179,43 @@ for (const { width, height, visibleHeight } of [
     expect(sends).toBe(0);
   });
 }
+
+test('rotation keeps the reading position and respects a new portrait position', async ({page}) => {
+  const landscape = {width: 844, height: 390};
+  const portrait = {width: 390, height: 844};
+  await page.setViewportSize(landscape);
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    session.messages = [{
+      id: 'reading', role: 'user', content: 'Sample paragraph. '.repeat(350),
+      metadata: {}, created_at: 1, attachment_ids: [],
+    }];
+    await route.fulfill({ response, json: session });
+  }, {times: 1});
+  await page.locator('.session-row.active').click();
+  const transcript = page.locator('.transcript');
+  await expect(transcript.locator('.message.user')).toBeVisible();
+  const settle = () => page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+  async function rotate(size: typeof landscape) {
+    await page.setViewportSize(size);
+    await expect(page.locator('.workbench')).toHaveCSS('height', size.height + 'px');
+    await settle();
+  }
+  await settle();
+  await transcript.evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 180; });
+  await settle();
+  const original = await offset(transcript);
+  expect(original).toBeGreaterThan(500);
+  await rotate(portrait);
+  await rotate(landscape);
+  expect(Math.abs(await offset(transcript) - original)).toBeLessThanOrEqual(2);
+  await rotate(portrait);
+  await transcript.evaluate(el => { el.scrollTop = 0; });
+  await settle();
+  await rotate(landscape);
+  expect(await offset(transcript)).toBe(0);
+});

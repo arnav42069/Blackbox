@@ -11,7 +11,7 @@ import { DefensiveAssessment } from './components/DefensiveAssessment';
 import { Messages } from './components/Messages';
 import { ScopeDialog, SettingsDialog, capabilityStatus } from './components/Dialogs';
 import { PanelDivider, PanelEdge, useWorkspacePanels } from './workspace-panels';
-import { useDisclosure, useComposerHeight, useKeyboardViewport } from './terminal-controls';
+import { useDisclosure, useComposerHeight, useKeyboardViewport, useTranscriptPosition } from './terminal-controls';
 
 type DraftImage={file:File,url:string};
 type InputError={kind:'file'|'count'|'paste',message:string};
@@ -60,7 +60,7 @@ export function App() {
   const [assessmentOpen,setAssessmentOpen]=useState(false);
   const [reportBrowserOpen,setReportBrowserOpen]=useState(false);
   const [pairCode,setPairCode]=useState('');
-  const transcript=useRef<HTMLDivElement>(null);
+  const transcript=useTranscriptPosition(current?.id, authenticated);
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');

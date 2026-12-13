@@ -79,3 +79,37 @@ export function useKeyboardViewport(authenticated: boolean) {
   }, [authenticated]);
   return workbench;
 }
+
+// Keep the reading fraction across reflow. A resize can clamp scrollTop before
+// the observer runs, so only record scroll events for the last measured size.
+export function useTranscriptPosition(sid: string | undefined, authenticated: boolean) {
+  const transcript = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = transcript.current;
+    if (!authenticated || !sid || !el) return;
+    let width = el.clientWidth;
+    let height = el.clientHeight;
+    let fraction = 0;
+    const remember = () => {
+      if (width !== el.clientWidth || height !== el.clientHeight) return;
+      const range = el.scrollHeight - height;
+      if (range > 0) fraction = Math.max(0, Math.min(1, el.scrollTop / range));
+    };
+    remember();
+    const observer = new ResizeObserver(() => {
+      if (!el.clientWidth || !el.clientHeight) return;
+      const reflow = width !== el.clientWidth;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      if (reflow) el.scrollTop = fraction * (el.scrollHeight - height);
+      else remember();
+    });
+    observer.observe(el);
+    el.addEventListener('scroll', remember);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', remember);
+    };
+  }, [sid, authenticated]);
+  return transcript;
+}
