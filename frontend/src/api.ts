@@ -179,15 +179,17 @@ export async function events(sid: string, after: number, onEvent: (event:any)=>v
     });
   }
 }
-export async function attachment(sid: string, id: string): Promise<string> {
+export async function attachment(sid: string, id: string, signal: AbortSignal): Promise<string> {
   const path = `/sessions/${sid}/attachments/${id}`;
-  const {res, method} = await request(path);
+  const {res, method} = await request(path, { signal });
   if (!res.ok) throw new Error('Attachment unavailable');
   let body: Blob;
   try {
     body = await res.blob();
-  } catch {
+  } catch (error) {
+    if (signal.aborted) throw error;
     throw new ApiConnectionError(path, method, true);
   }
+  signal.throwIfAborted();
   return URL.createObjectURL(body);
 }

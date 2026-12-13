@@ -8,25 +8,25 @@ function Image({sid, id, position, total}: {sid: string, id: string, position: n
   const [result, setResult] = useState<{url: string, release: () => void} | {error: string} | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let disposed = false;
+    const controller = new AbortController();
     let objectURL = '';
     function release() {
       if (objectURL) URL.revokeObjectURL(objectURL);
       objectURL = '';
     }
-    attachment(sid, id).then(url => {
-      if (disposed) {
+    attachment(sid, id, controller.signal).then(url => {
+      if (controller.signal.aborted) {
         URL.revokeObjectURL(url);
         return;
       }
       objectURL = url;
       setResult({url, release});
     }, error => {
-      if (disposed) return;
+      if (controller.signal.aborted) return;
       setResult({error: error instanceof Error && error.message ? error.message : 'Attachment unavailable.'});
     });
     return () => {
-      disposed = true;
+      controller.abort();
       release();
     };
   }, [sid, id, attempt]);

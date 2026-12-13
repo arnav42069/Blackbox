@@ -514,33 +514,51 @@ test('unreadable saved image can be retried without sending a message', async ({
   expect(posts).toBe(0);
 });
 
-test('a saved image arriving after navigation is revoked without changing the next draft', async ({ page }) => {
-  const urls = await trackImageURLs(page);
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const endpoint = '**/api/sessions/*/attachments/fixture';
-  await page.route(endpoint, async route => {
-    await gate;
-    await route.fulfill({ contentType: 'image/png', body: image.buffer });
+for (const retry of [false, true]) {
+  test('navigation cancels a pending saved image ' + (retry ? 'retry' : 'download'), async ({ page }) => {
+    const urls = await trackImageURLs(page);
+    const aborted = await page.evaluateHandle(() => {
+      const statuses: boolean[] = [];
+      const fetch = window.fetch.bind(window);
+      window.fetch = (resource, options) => {
+        if (typeof resource === 'string' && resource.endsWith('/attachments/fixture')) {
+          const index = statuses.push(false) - 1;
+          options?.signal?.addEventListener('abort', () => { statuses[index] = true; }, { once: true });
+        }
+        return fetch(resource, options);
+      };
+      return statuses;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const endpoint = '**/api/sessions/*/attachments/fixture';
+    let reads = 0;
+    await page.route(endpoint, async route => {
+      reads++;
+      if (retry && reads === 1) return route.fulfill({ status: 503, json: {} });
+      await gate;
+      await route.fulfill({ contentType: 'image/png', body: image.buffer });
+    });
+    const input = page.getByLabel('Message', { exact: true });
+    try {
+      const message = await openSavedImages(page);
+      if (retry) await message.getByRole('button', { name: 'Retry image' }).click();
+      await expect.poll(() => reads).toBe(retry ? 2 : 1);
+      expect((await aborted.jsonValue()).at(-1)).toBe(false);
+      await page.getByRole('button', { name: '+ New session' }).click();
+      await expect(message).toHaveCount(0);
+      await input.fill('second session draft');
+      await expect.poll(async () => (await aborted.jsonValue()).at(-1)).toBe(true);
+    } finally {
+      release();
+    }
+    await expect(input).toHaveValue('second session draft');
+    await expect(page.getByRole('img', { name: 'Attached screenshot' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    const result = await urls.jsonValue();
+    expect(result.revoked).toEqual(result.created);
   });
-  const held = page.waitForRequest(endpoint);
-  const input = page.getByLabel('Message', { exact: true });
-  try {
-    const message = await openSavedImages(page);
-    await held;
-    await page.getByRole('button', { name: '+ New session' }).click();
-    await expect(message).toHaveCount(0);
-    await input.fill('second session draft');
-  } finally {
-    release();
-  }
-  await expect.poll(async () => (await urls.jsonValue()).revoked.length).toBe(1);
-  const result = await urls.jsonValue();
-  expect(result.revoked).toEqual(result.created);
-  await expect(input).toHaveValue('second session draft');
-  await expect(page.getByRole('img', { name: 'Attached screenshot' })).toHaveCount(0);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
+}
 
 test('saved image retry respects pairing expiry', async ({ page }) => {
   let reads = 0;
