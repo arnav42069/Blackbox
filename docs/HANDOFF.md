@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 31 — Keep the latest message visible when composing
-Issue: keyboard-bottom-follow
+Phase: 32 — Atomic clipboard image recovery
+Issue: unreadable-clipboard-item
 Consecutive failures: 0
 Lease owner: 31afe266-6240-4ef1-b775-3e751b665146
 Lease expires UTC: 2026-12-13T19:50:16Z
 
 ## Next prompt
 
-Add a synthetic long saved session in tests/e2e/mobile-scroll.spec.ts. Start at bottom, shrink visualViewport height without changing width, and measure bottom gap. Verify an older reading position remains still and focus and draft survive. Fix observed drift only.
+In tests/e2e/session-images.spec.ts simulate the second image returning null from DataTransferItem.getAsFile during a mixed paste. Preserve text selection and prior previews, reject the whole paste visibly and verify retry.
 
-## Phase 31 backlog
+## Phase 32 backlog
 
-Goal — users following the latest reply can still see it when the keyboard opens.
+Goal — a clipboard failure cannot silently drop part of a draft.
 
-1. The resize hook only restores width changes. Height changes can expose a gap below the last visible line. Check bottom gap in portrait and landscape.
-2. Preserve an intentional scroll into history. Verify restoring height and a session switch never reuse stale offsets.
-3. Run frontend build, units, mobile-scroll and panel regression checks. Physical keyboard acceptance remains separate.
+1. app.tsx filters out null file reads before batch validation. Check failing second item with a valid sibling and replacement text. Require no changes, no writes and an accessible warning.
+2. Preview URL creation uses map without rollback. Simulate failure on second URL, revoke earlier additions and preserve prior attachments.
+3. Verify retry, build, unit and mixed paste browser checks.
+
+## Phase 31 results
+
+Done in 873adf2. Simulated keyboards previously hid 354px portrait and 144px landscape. Latest reply remains visible while older reading position, draft, focus and session isolation passed.
 
 ## Phase 30 results
 
@@ -135,9 +139,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 3c11c5c the simulated keyboard left 354px portrait and 144px landscape below the visible transcript. In frontend/src/terminal-controls.tsx pin only previously bottom-aligned content during height changes. Local tests/e2e/mobile-scroll.spec.ts uses the long transcript, asserts a gap of at most 1px when pinned, 300px scrollTop when reading history and independent new-session position. Rebuild and run unit and browser suites.
+Last verified code 873adf2. Changed frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll workspace-panels (19 passed), git diff --cached --check passed. Physical Safari remains deferred.
 
-Last verified code 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
+Previous milestone 3c11c5c. Changed frontend/src/app.tsx, frontend/src/terminal-controls.tsx and tests/e2e/mobile-scroll.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-scroll -g "landscape swipes|rotation keeps" --repeat-each=3 (6 passed), workspace-panels (11 passed), git diff --cached --check passed.
 
 Previous milestone 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
 
