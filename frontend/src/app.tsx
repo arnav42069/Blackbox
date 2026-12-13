@@ -14,12 +14,14 @@ import { PanelDivider, PanelEdge, useWorkspacePanels } from './workspace-panels'
 import { useDisclosure, useComposerHeight, useKeyboardViewport } from './terminal-controls';
 
 type DraftImage={file:File,url:string};
+type InputError={kind:'file'|'count'|'paste',message:string};
 export function App() {
   const launchPairing = useRef(new URLSearchParams(location.hash.slice(1)).get('pair'));
   const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
   const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
   const [selectionError,setSelectionError]=useState('');
+  const [inputError,setInputError]=useState<InputError|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
   const [startupError,setStartupError]=useState('');
@@ -274,6 +276,7 @@ export function App() {
 
   const assessmentDraft = useRef<Record<string, string>>({});
   function changeText(value:string) {
+    setInputError(issue=>issue?.kind==='paste'?null:issue);
     setText(value);
     if (current) {
       draft.current[current.id] = value;
@@ -281,19 +284,27 @@ export function App() {
     }
   }
   function clearImages() {
+    setInputError(null);
     setImages(old=>{
       old.forEach(image=>URL.revokeObjectURL(image.url));
       return [];
     });
   }
+  function removeImage(image:DraftImage) {
+    URL.revokeObjectURL(image.url);
+    setImages(old=>old.filter(item=>item!==image));
+    setInputError(issue=>issue?.kind==='count'?null:issue);
+  }
   function addFiles(files:File[]) {
-    if(!canAttach)return;
+    if(!canAttach || !files.length)return;
+    // Validation belongs to the draft. It must not replace a delivery warning.
+    setInputError(issue=>issue?.kind==='paste'?issue:null);
     setImages(old=>{
       const result=[...old];
       for(const file of files){
-        if(!['image/png','image/jpeg','image/webp'].includes(file.type)){setError('Only PNG, JPEG and WebP images are accepted');continue;}
-        if(file.size>8*1024*1024){setError('Each image must be at most 8 MiB');continue;}
-        if(result.length>=4){setError('Maximum four images per message');break;}
+        if(!['image/png','image/jpeg','image/webp'].includes(file.type)){setInputError({kind:'file',message:'Only PNG, JPEG and WebP images are accepted'});continue;}
+        if(file.size>8*1024*1024){setInputError({kind:'file',message:'Each image must be at most 8 MiB'});continue;}
+        if(result.length>=4){setInputError({kind:'count',message:'Maximum four images per message'});break;}
         result.push({file,url:URL.createObjectURL(file)});
       }
       return result;
@@ -480,8 +491,11 @@ export function App() {
             <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
           </div>}
           {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+          {inputError&&<div class="banner error" role="alert">{inputError.message}
+            <button class="dismiss" onClick={()=>setInputError(null)} aria-label="Dismiss input error">×</button>
+          </div>}
           <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
-            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map(image=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={()=>removeImage(image)}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
               <DiagnosticConsent key={current?.id} sid={current?.id} enabled={current?.yolo_enabled}
                 onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}
@@ -504,7 +518,7 @@ export function App() {
                 if(pasted){
                   const next=text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd);
                   if(next.length>input.maxLength){
-                    setError(`Paste cancelled. Keep the message within ${input.maxLength} characters.`);
+                    setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
                     return;
                   }
                   changeText(next);

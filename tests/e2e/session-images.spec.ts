@@ -131,7 +131,77 @@ test('mixed paste respects the message limit without partially changing a draft'
 
   await paste('1234');
   await expect(pasted).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect((await input.inputValue()) === prefix + '1234').toBe(true);
   await expect(prior).toHaveAttribute('src', priorURL!);
   expect(submitted).toBe(0);
+});
+
+test('picker, paste and drop reject invalid attachments without creating preview URLs', async ({ page }) => {
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  const picker = page.locator('input[type=file]');
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep this draft');
+  const preview = await attach(page);
+  const original = await preview.getAttribute('src');
+  const created = await page.evaluateHandle(() => {
+    const names: string[] = [];
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = file => {
+      if (file instanceof File) names.push(file.name);
+      return create(file);
+    };
+    return names;
+  });
+
+  await input.evaluate(element => {
+    const data = new DataTransfer();
+    data.items.add(new File(['fixture'], 'invalid.gif', { type: 'image/gif' }));
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('alert')).toContainText('Only PNG, JPEG and WebP');
+  await input.evaluate(element => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
+    element.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('alert')).toContainText('8 MiB');
+  await picker.setInputFiles(['two', 'three', 'four', 'five'].map(name => ({ ...image, name: name + '.png' })));
+  await expect(page.getByRole('alert')).toContainText('Maximum four images');
+  await expect(page.locator('.attachment')).toHaveCount(4);
+  await expect(preview).toHaveAttribute('src', original!);
+  expect(await created.jsonValue()).toEqual(['two.png', 'three.png', 'four.png']);
+  await page.getByRole('button', { name: 'Remove two.png' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await picker.setInputFiles({ ...image, name: 'replacement.png' });
+  await expect(page.getByAltText('Preview replacement.png')).toBeVisible();
+  await expect(page.locator('.attachment')).toHaveCount(4);
+  await expect(input).toHaveValue('keep this draft');
+  expect(sends).toBe(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('correcting an attachment preserves an uncertain delivery warning', async ({ page }) => {
+  let writes = 0;
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    writes++;
+    return route.abort('connectionreset');
+  });
+  await page.getByRole('button', { name: '+ New session' }).click();
+  const alerts = page.getByRole('alert');
+  const uncertain = alerts.filter({ hasText: 'Delivery is uncertain' });
+  await expect(uncertain).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles({ ...image, name: 'invalid.gif', mimeType: 'image/gif' });
+  await expect(alerts.filter({ hasText: 'Only PNG' })).toBeVisible();
+  await expect(uncertain).toBeVisible();
+  await page.getByLabel('Message', { exact: true }).fill('unrelated edit');
+  await expect(alerts.filter({ hasText: 'Only PNG' })).toBeVisible();
+  await attach(page);
+  await expect(alerts.filter({ hasText: 'Only PNG' })).toHaveCount(0);
+  await expect(uncertain).toBeVisible();
+  expect(writes).toBe(1);
 });
