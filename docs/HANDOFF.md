@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 37 — Validate model change confirmation
-Issue: model-receipt
+Phase: 38 — Clear stale model warnings after recovery
+Issue: model-warning-recovery
 Consecutive failures: 0
 Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
 Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
-Check that PATCH confirmation in frontend/src/app.tsx matches both session id and requested model before changing selection. Add malformed and mismatched receipt fixtures in model-selection.spec.ts and verify no repeated write.
+Extend the malformed confirmation test in tests/e2e/model-selection.spec.ts to reopen the active session after a rejected receipt and verify a fresh model read clears the warning. Preserve the warning on failed reads. Verify no PATCH replay.
 
-## Phase 37 backlog
+## Phase 38 backlog
 
-Goal — users retain a trustworthy selected model when a response is incomplete.
+Goal — users who follow the recovery instructions see when the saved model has been checked.
 
-1. backend/blackbox/app.py returns the session but app.tsx assumes any success has a valid model and marks it available. Require matching id and model and surface unconfirmed changes.
-2. Test keyboard Retry gating and explicit recovery without duplicate PATCH requests. Run build, units and model-selection.
+1. The warning asks users to reopen the session, but select clears modelError only on a different id. Check a same-session refresh with a valid snapshot.
+2. Check a failed refresh keeps the warning and does not erase the draft. Run build, unit and model-selection tests.
+
+## Phase 37 results
+
+Done in e8fff84. Malformed, wrong-session and wrong-model confirmations are rejected. Explicit retry passed with one write per selection. Retry last message is disabled during a pending choice.
 
 ## Phase 36 results
 
@@ -158,7 +162,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 1f1bf22. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection settings-transport (8 passed), git diff --cached --check passed.
+Last verified code e8fff84. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Unconfirmed response test failed on 1f1bf22. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed) and git diff --cached --check passed.
+
+Previous milestone 1f1bf22. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection settings-transport (8 passed), git diff --cached --check passed.
 
 Previous milestone 56ba8cc. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. All four new scenarios failed on d2f011b. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image (31 passed) and git diff --cached --check passed.
 
