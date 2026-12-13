@@ -99,6 +99,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Navigation and pairing tests passed on 2b3acc5. The two-image fixture showed identical Retry image labels. Its first assertion also counted Copy message and now targets only retry buttons. Local frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts add position and total for multiple images. Check all saved image cases plus the original clipboard preview before publishing.
+
 Last verified code 2b3acc5. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. The invalid 200 PNG previously had no retry. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'unreadable saved image|clipboard image preview' passed both cases. Verified URL cleanup and two GETs without message replay.
 
 Previous milestone 5b26199. Both duplicate name tests failed before the change to frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed), npm run test:e2e -- session-images mobile-scroll -g 'equally named|duplicate attachment names|pending submission|keyboard removal|mobile draft controls' (6 passed) and git diff --check passed.
