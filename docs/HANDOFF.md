@@ -1,22 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 27 — Keyboard access to wide Markdown
-Issue: wide-table-keyboard
+Phase: 28 — Reliable evidence copy feedback
+Issue: evidence-copy
 Consecutive failures: 0
 Lease owner: 850fc5b4-f187-4b26-b5ec-33f66d810ba6
 Lease expires UTC: 2026-12-13T19:40:40Z
 
 ## Next prompt
 
-In tests/e2e/message-copy.spec.ts load a synthetic wide Markdown table via openMessages before resizing to 390px. Tab from a preceding link to the table, verify ArrowRight scrolls columns without moving the page. Check short content adds no tab stop. Fix only observed gaps and run focused browser tests.
+Use synthetic completed activity and a stub clipboard to exercise Copy evidence without a clipboard API, on rejection and after retry. Show scoped accessible feedback in Activity.tsx without reporting raw browser errors.
 
-## Phase 27 backlog
+## Phase 28 backlog
 
-Goal — keyboard users can reach offscreen code and table columns without losing the composer.
+Goal — users know whether the requested evidence copied and can retry safely.
 
-1. Done in a88d543. Wide code received keyboard focus and scrolled without page overflow at 390px in Chromium.
-2. Check a wide Markdown table similarly. Verify short blocks do not introduce needless tab stops and copy focus stays intact. Run build, unit tests and focused Playwright checks.
+1. Activity.tsx accesses navigator.clipboard directly and catches only rejected promises. Check missing API and denial without uncaught errors or leaking exception text.
+2. Verify successful retry preserves exact evidence JSON, with focus retained. Keep feedback scoped to the card and session.
+3. Run frontend build, unit tests and focused browser checks using synthetic data only.
+
+## Phase 27 results
+
+Done in 1094078. Long text wrapped in two columns. A 24-column table verified keyboard scrolling without page overflow at 390px and a short table added no tab stop.
 
 ## Phase 26 results
 
@@ -118,7 +123,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code a88d543. Only tests/e2e/message-copy.spec.ts changed. Initial setup timed out on the hidden mobile sessions drawer. Opening the fixture before resizing corrected setup. Frontend npm run test:e2e -- message-copy -g 'wide code' passed (1), git diff --check passed. Physical Safari remains deferred.
+Last verified code 1094078. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g wide-tables (filter used a space) passed once and git diff --check passed.
+
+Previous milestone a88d543. Only tests/e2e/message-copy.spec.ts changed. Initial setup timed out on the hidden mobile sessions drawer. Opening the fixture before resizing corrected setup. Frontend npm run test:e2e -- message-copy -g 'wide code' passed (1), git diff --check passed. Physical Safari remains deferred.
 
 Previous milestone fcb799c. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy (4 passed), git diff --check passed.
 
