@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 14 — Predictable clipboard and attachment validation
-Issue: mixed-paste-message-limit
+Issue: attachment-limit-coverage
 Consecutive failures: 0
-Lease owner: 63588b06-3d12-4d3f-8d21-c55a17647e0c
-Lease expires UTC: 2026-12-13T09:30:10Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Extend tests/e2e/session-images.spec.ts with a mixed paste test using the synthetic PNG and a full 16000-character draft. Select the final four characters and paste five characters plus an image. Verify an informative warning, unchanged draft, selection and existing preview, no new preview and zero message POSTs. Then verify a four-character replacement plus image succeeds. Fix only reproduced gaps in frontend/src/app.tsx. Run build, unit and paste regression checks.
+Extend tests/e2e/session-images.spec.ts with synthetic file picker, paste and drop cases for a fifth image, an unsupported format and a file exceeding 8 MiB. Assert no message POST or preview URL for rejected files, existing previews are intact and removable, and another valid image can be added after removal. Check whether input warnings obscure uncertain delivery or linger after correction. Preserve transport warnings. Run image, clipboard and session-creation checks.
 
 ## Phase 14 backlog — Predictable clipboard and attachment validation
 
 Goal — keep text and previews intact when a paste exceeds the limits of a local message, with clear feedback before the user sends it.
 
-1. Investigate mixed text and image pastes. The composer has maxLength 16000, but its paste handler calls changeText directly for image-bearing clipboard data. The backend rejects oversized text. Use a local DataTransfer with a synthetic PNG and text that would exceed the limit by one after replacing selected text. If reproduced, reject that paste as a unit with an actionable warning. Preserve the prior text, selection, and attachments without clipping. Verify an exact-fit replacement succeeds, ordinary text paste remains native and nothing is sent.
+1. Done in 5520210. A mixed paste grew the draft to 16001 characters and added a preview. Rejecting the oversized replacement before applying either part preserved draft, selection and prior preview. The exact-fit case passed.
 2. Verify attachment limits across picker, paste and drop. README describes up to four images. The UI caps each at 8 MiB and the backend checks count and size. Test a fifth image, a rejected format and an oversized file without sending them. Ensure rejected files create no preview URL and existing previews remain removable. Preserve valid input under the existing limits.
 3. Check correction after validation errors. addFiles currently uses the shared error banner, which can also carry an uncertain write warning. Keep delivery warnings visible when an input error occurs. Clear only resolved input errors and test that a failed write is never silently retried.
 
@@ -67,9 +67,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Mixed paste reproduced at 249b675. The draft grew to 16001 characters and accepted an extra preview. Local changes under verification in frontend/src/app.tsx and tests/e2e/session-images.spec.ts validate the proposed text before changing either text or files. Run npm run build, npm test and npm run test:e2e -- session-images paste-image -g 'mixed paste|ordinary clipboard text|clipboard image preview' in frontend.
+Last verified code 5520210. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'mixed paste|ordinary clipboard text|clipboard image preview' (3 passed) verified frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Input warning lifetime remains open in item 3.
 
-Last verified code 4d56ddf. In frontend, npm run build and npm test (14 passed) verified frontend/src/app.tsx. npm run test:e2e -- session-images session-creation session-deletion paste-image chat-tool-loop -g 'session-images|session-creation|session-deletion|clipboard image preview|ordinary clipboard text|rejected stream credentials|outdated token at startup' passed 17 checks including the new tests/e2e/session-images.spec.ts.
+Previous milestone 4d56ddf. In frontend, npm run build and npm test (14 passed) verified frontend/src/app.tsx. npm run test:e2e -- session-images session-creation session-deletion paste-image chat-tool-loop -g 'session-images|session-creation|session-deletion|clipboard image preview|ordinary clipboard text|rejected stream credentials|outdated token at startup' passed 17 checks including the new tests/e2e/session-images.spec.ts.
 
 Previous milestone b5939ac. Previously reproduced three recovery issues. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-creation session-selection session-deletion mobile-reconnection (19 passed) verified frontend/src/app.tsx, tests/e2e/session-creation.spec.ts and tests/e2e/session-selection.spec.ts. Use a private BLACKBOX_QA_REPORT and project interpreter for BLACKBOX_QA_PYTHON.
 
