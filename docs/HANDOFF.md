@@ -2,20 +2,20 @@
 
 State: active
 Phase: 10 — Reliable navigation under delayed responses
-Issue: overlapping-session-selection
+Issue: stale-session-list
 Consecutive failures: 0
 Lease owner: d4d6c1c1-2961-4ee8-ab4c-bd7c98346b76
 Lease expires UTC: 2026-12-13T09:20:01Z
 
 ## Next prompt
 
-Add a synthetic Playwright regression to tests/e2e/session-selection.spec.ts. Hold an older session detail GET until a newer selection has finished, then return either the original snapshot or a mocked failure. Ensure the latest active row, draft and activity remain intact without stale errors. Verify a current error still surfaces. Run the new spec and session-deletion checks. Change frontend/src/app.tsx only if a gap reproduces.
+Extend tests/e2e/session-selection.spec.ts. Stop a synthetic slow request after the send finishes to capture a background GET /api/sessions. Hold that snapshot, create a session or mock a confirmed deletion and filtered list, then release it. Check the count, active row and draft. Also delay a synthetic create POST response across a manual choice. Reproduce first and fix verified races in frontend/src/app.tsx. Build and run selection, deletion and delayed-send checks.
 
 ## Phase 10 backlog — Reliable navigation under delayed responses
 
 Goal — keep the selected conversation, list of sessions and visible errors consistent when requests finish out of order.
 
-1. Exercise overlapping selection requests. docs/conversation-streaming.md promises newer selection wins. The Phase 9 change replaced the numeric guard with request identity. Intercept an earlier GET /api/sessions/* and deliver a success or a 503 after a newer selection finishes. Verify the active row, draft, activity and absence of stale alerts for both. Check that an error for the current selection is still visible.
+1. Done in 1567f97. Delayed success and failure preserved the selected draft, activity and row. Current errors remained visible. No application change needed.
 2. Check stale sidebar refreshes. In frontend/src/app.tsx refreshSessions assigns the result of each list request without ordering checks. Hold an earlier list snapshot from a completed synthetic chat, add a new session and release the stale response. Verify the selected session stays listed exactly once. If reproduced, use a bounded request guard and cover stale responses across confirmed removal as well.
 3. Test delayed new-session creation followed by an explicit selection. create currently calls select after refreshSessions resolves. Verify the new session remains accessible without displacing the user's later choice or losing either draft. Keep synthetic browser tests separate from physical release review.
 
@@ -51,7 +51,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 80d75c7. No local edits pending. Phase 10 starts with new tests on this revision. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
+Last verified code 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
+
+Previous milestone 80d75c7. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
 
 Previous milestone 07620e1. In frontend, npm run build and npm test passed (14 unit tests). npm run test:e2e -- workspace-panels mobile-scroll passed 14 tests, and npm run test:e2e -- workspace-focus passed 3 tests. Use BLACKBOX_QA_PYTHON pointing at the project interpreter and a private temporary BLACKBOX_QA_REPORT. Physical Safari still unverified.
 
