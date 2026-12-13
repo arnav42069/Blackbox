@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 21 — Distinguish duplicate attachment names for screen readers
-Issue: duplicate-attachment-names
+Phase: 22 — Recover unreadable saved image previews
+Issue: saved-image-decode-recovery
 Consecutive failures: 0
 Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
 Lease expires UTC: 2026-12-13T14:40:44Z
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts change the duplicate draft.png removal test to target the second preview and Remove button by unique accessible names instead of nth(1). Expect attachment position and total on duplicates. Confirm the surviving unique name loses its qualifier, only the selected URL is revoked and the draft and caret are preserved. Fix in frontend/src/app.tsx and run focused tests, build and unit tests.
+In tests/e2e/session-images.spec.ts stub a saved session message with one attachment. Return HTTP 200 with unreadable PNG bytes on the first attachment GET, then a valid PNG. Verify the broken image offers Retry image, a manual retry decodes successfully, exactly two GETs occur, the draft survives and no POST occurs. If reproduced, handle image decode failures in frontend/src/components/Messages.tsx and test URL cleanup.
 
-## Phase 21 backlog — Distinguish duplicate attachment names for screen readers
+## Phase 22 backlog — Recover unreadable saved image previews
 
-Goal — users can select the correct attachment to remove even when two files share a name.
+Goal — users can recover a saved image when the browser receives unreadable data, without resending the message.
 
-1. The current alt text and removal labels use only file.name. The duplicate preview test needs ordinal DOM lookup. Verify distinct names for both previews and removal buttons, while keeping existing unique names.
-2. Check that names reflect the new order after an earlier item is removed. Use a second example with a distinct leading file and two identically named files. Verify the same preview URLs remain associated with the correct labels.
-3. Verify pending submission locks, keyboard focus and mobile removal controls with the new names. Keep filenames local and do not modify the upload payload.
+1. Check decode errors. The API returns an object URL for any successful blob response. The Image component handles rejected downloads but has no image error handler. Verify a successful response with invalid image bytes and a valid retry.
+2. Check object URL cleanup on failure, retry and navigation. Verify late results cannot affect the new session. Preserve pairing expiration and avoid automatic retries.
+3. Check multiple saved images. Each image currently has the same alt text and Retry image label. Distinguish positions when necessary and verify retry affects only the selected attachment. Run the build, unit tests and focused image checks.
+
+## Phase 21 results
+
+Done in 5b26199. Duplicate file previews and Remove controls include their position and total. Removing a leading file renumbers the remaining items. Unique filenames retain the shorter label. URL identity, pending controls, focus and touch removal passed.
 
 ## Phase 20 results
 
@@ -95,9 +99,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At abe2611 both new position-based preview checks failed. Local frontend/src/app.tsx changes qualify duplicate preview and removal names with attachment position and total and key the previews by their object URLs. Local tests/e2e/session-images.spec.ts checks identity, renumbering, focus and reversion to a plain filename. Build, run unit tests and check duplicate, pending and touch removal behavior before publishing.
+Last verified code 5b26199. Both duplicate name tests failed before the change to frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed), npm run test:e2e -- session-images mobile-scroll -g 'equally named|duplicate attachment names|pending submission|keyboard removal|mobile draft controls' (6 passed) and git diff --check passed.
 
-Last verified code 9c51a47. Changed frontend/src/styles/layout.css and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images mobile-scroll workspace-panels mobile-reconnection -g 'short desktop|mobile draft controls|keyboard resize and narrow|mobile warning recovery|keyboard removal' (6 passed). git diff --check passed.
+Previous milestone 9c51a47. Changed frontend/src/styles/layout.css and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images mobile-scroll workspace-panels mobile-reconnection -g 'short desktop|mobile draft controls|keyboard resize and narrow|mobile warning recovery|keyboard removal' (6 passed). git diff --check passed.
 
 Previous milestone 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
 
