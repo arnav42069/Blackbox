@@ -4,8 +4,8 @@ State: active
 Phase: 23 — Stop downloading images after leaving a session
 Issue: obsolete-image-download
 Consecutive failures: 0
-Lease owner: 1715e76a-6c3b-4ba1-9dff-da5a0d530b08
-Lease expires UTC: 2026-12-13T14:50:04Z
+Lease owner: 22f175e8-bc39-4b8b-8bbb-bde44c1d1ebe
+Lease expires UTC: 2026-12-13T19:21:19Z
 
 ## Next prompt
 
