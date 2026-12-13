@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 27 — Keyboard access to wide Markdown
 Issue: wide-table-keyboard
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 850fc5b4-f187-4b26-b5ec-33f66d810ba6
+Lease expires UTC: 2026-12-13T19:40:40Z
 
 ## Next prompt
 
