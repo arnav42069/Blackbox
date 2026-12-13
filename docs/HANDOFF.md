@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 18 — Preserve delivery warnings during background updates
 Issue: stream-refresh-and-uncertain-delivery
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 5800fb6b-b7e6-4aaa-894f-a904afe86d8f
+Lease expires UTC: 2026-12-13T14:30:45Z
 
 ## Next prompt
 
