@@ -56,6 +56,7 @@ export function App() {
   const draft=useRef<Record<string,string>>({});
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
+  const canAttach=!!current && !busy;
   const metadata=useDisclosure();
   const tools=useDisclosure();
   const composer=useComposerHeight(text,authenticated);
@@ -81,6 +82,9 @@ export function App() {
 
   useEffect(() => {
     function onPairingExpired() {
+      // Reopening after pairing is not a refresh of the current draft.
+      currentID.current='';
+      selectionRequest.current=null;
       setStreamError('');
       setSelectionError('');
       setError(pairingExpiredMessage);
@@ -168,12 +172,12 @@ export function App() {
       // Successful navigation resolves read errors, never an uncertain write.
       setSelectionError('');
       setStartupError('');
+      if(currentID.current!==sid)clearImages();
       currentID.current=sid;
       follow.current=true;
       setCurrent(reconciled(value));
       setEvents(value.events);
       setText(draft.current[sid] || '');
-      setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});
       panels.closeDrawer('sessions');
     }catch(e){
       if(request!==selectionRequest.current || !paired())return;
@@ -276,7 +280,14 @@ export function App() {
       if (!value.trim()) delete assessmentDraft.current[current.id];
     }
   }
+  function clearImages() {
+    setImages(old=>{
+      old.forEach(image=>URL.revokeObjectURL(image.url));
+      return [];
+    });
+  }
   function addFiles(files:File[]) {
+    if(!canAttach)return;
     setImages(old=>{
       const result=[...old];
       for(const file of files){
@@ -307,7 +318,7 @@ export function App() {
         delete assessmentDraft.current[sid];
         if(currentID.current===sid){
           setText('');
-          setImages(old=>{old.forEach(image=>URL.revokeObjectURL(image.url));return [];});
+          clearImages();
         }
       }
       await refreshCurrent(sid);
@@ -349,7 +360,7 @@ export function App() {
       setEvents([]);
       setStreamError('');
       setText('');
-      setImages(old=>{old.forEach(image=>URL.revokeObjectURL(image.url));return [];});
+      clearImages();
       if(selectionRequest.current)return;
 
       const list=await loadSessions();
@@ -469,8 +480,8 @@ export function App() {
             <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
           </div>}
           {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
-          <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer?.files || []));}}>
-            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+          <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
+            {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
               <DiagnosticConsent key={current?.id} sid={current?.id} enabled={current?.yolo_enabled}
                 onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}
@@ -481,9 +492,9 @@ export function App() {
                   {secondaryActions.map(item=><button key={item.label} type="button" disabled={!current || item.disabled} onClick={()=>{tools.setOpen(false); tools.trigger.current?.focus(); item.action();}}>{item.label}</button>)}
                 </div>}
               </div>
-            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&!busy){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
-              <input ref={fileInput} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/>
-              <button class="icon-button attach" type="button" disabled={busy} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
+            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}} onPaste={e=>{const files=Array.from(e.clipboardData?.items || []).filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter((f):f is File=>!!f);if(files.length&&canAttach){e.preventDefault();addFiles(files);const pasted=e.clipboardData?.getData('text/plain');if(pasted){const input=e.currentTarget;changeText(text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd));}}}}/>
+              <input ref={fileInput} disabled={!canAttach} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/>
+              <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
               </button>
               {busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!connected||(!text.trim()&&!images.length)}>RUN</button>}
