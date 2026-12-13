@@ -79,6 +79,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At 9fd091f both simulated follow-up 503s showed only a generic read failure after clearing the draft. Local frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts changes separate confirmed-message refresh warnings and retry only GET requests. Invalidate pending read results on navigation, pairing expiration and subsequent submissions. Verify both failure paths, delayed navigation and 401 pairing expiry before publishing.
+
 Last verified code d900312. Three cases reproduced before the fix in frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image mobile-reconnection -g 'unconfirmed message receipt|pending submission|clipboard image preview|response loss after' (6 passed). git diff --check passed.
 
 Previous milestone 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
