@@ -188,7 +188,22 @@ test('unconfirmed model changes preserve the draft and never repeat a write', as
     await expect(model).toHaveValue('fixture:4b');
     await expect(input).toHaveValue('unsent');
     expect(writes).toBe(attempt);
-    await page.getByRole('button', { name: 'Dismiss model error' }).click();
+    if (attempt === 1) {
+      const reopen = page.locator('.session-row.active');
+      await page.route('**/api/sessions/*', route => route.fulfill({
+        status: 503, json: { detail: 'Fixture refresh failed' },
+      }), { times: 1 });
+      await reopen.click();
+      await expect(page.getByText('Fixture refresh failed', { exact: false })).toBeVisible();
+      await expect(warning).toBeVisible();
+      await reopen.click();
+      await expect(page.getByText('Fixture refresh failed', { exact: false })).toHaveCount(0);
+      await expect(warning).toHaveCount(0);
+      await expect(input).toHaveValue('unsent');
+      expect(writes).toBe(1);
+    } else {
+      await page.getByRole('button', { name: 'Dismiss model error' }).click();
+    }
   }
   await model.selectOption('alternate:4b');
   await expect.poll(() => writes).toBe(4);

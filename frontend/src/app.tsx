@@ -230,6 +230,9 @@ export function App() {
         clearImages();
         setModelError('');
         setListReadError('');
+      } else if (value.id === sid && value.model) {
+        // Do not dismiss a newer failure that arrived while this read was pending.
+        setModelError(previous => previous === modelError ? '' : previous);
       }
       currentID.current=sid;
       follow.current=true;
