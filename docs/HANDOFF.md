@@ -1,18 +1,18 @@
 # BlackBox continuous development
 
-State: active
-Issue: ez-resume-diagnosis
+State: ready
+Issue: local-inference-latency
 Consecutive failures: 0
-Lease owner: 149e54c4-c823-4eef-8934-48d44923dd29
-Lease expires UTC: 2026-12-13T04:58:20Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-The isolated workspace resume test passed. The host assessment test timed out waiting for approval two because GPU utilities are missing. Use a synthetic successful command runner only in the three receipt lifecycle tests. Add a missing-check partial result test. Preserve production checks and rerun affected tests.
+Profile local workspace planner latency using synthetic text only. Inspect scripts/qa_planner_recovery.py and scripts/qa_local_planning.py. Separate cold load, prompt processing and generation timing using available provider metrics. Add deterministic tests for missing metrics, timeouts and complete responses. Compare warm and cold calls if local Ollama is available, without dispatching actions. Preserve approval and avoid production setting changes.
 
 ## Recovery
 
-Last verified commit 51c80b2. No pending edits. Run python -m pytest with PYTHONPATH=backend in the project environment. Keep private receipts outside Git.
+Last verified commit 29cf2f5. No pending edits. Run python -m pytest with PYTHONPATH=backend in the project environment. Keep private receipts outside Git.
 
 ## Verified milestones
 
@@ -23,7 +23,7 @@ Last verified commit 51c80b2. No pending edits. Run python -m pytest with PYTHON
 ## Backlog
 
 1. Done in 51c80b2. Initial unnamed paths require clarification. Replanning checks new paths too. Four API failures reproduced before the fix. Focused pytest across workspace structured proposals, constraints, benchmark, local automation and EZ passed 78 tests with the host resume test deselected.
-2. Diagnose EZ read resume failures using isolated file fixtures. Separate environment failures from application defects.
+2. Done in 29cf2f5. The isolated file resume test passed. Host receipt tests required utilities absent here. Added a test-only runner in tests/conftest.py and verified a missing GPU check still stops with partial status. All 15 tests passed with python -m pytest -q tests/integration/test_{ez_local,host_assessment,local_diagnostic_consent}.py. Full suite not rerun. Seven prior planning failures remain outside this milestone.
 3. Profile local inference latency and test context reliability with reproducible synthetic inputs.
 4. Improve historical evidence navigation and freshness labels.
 5. Test mobile layout, keyboard and Activity drawer. Mark physical device checks pending until real device evidence exists.
