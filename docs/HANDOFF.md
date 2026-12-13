@@ -1,22 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 38 — Clear stale model warnings after recovery
-Issue: model-warning-recovery
+Phase: 39 — Isolate retry feedback after navigation
+Issue: retry-navigation
 Consecutive failures: 0
 Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
 Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
-Extend the malformed confirmation test in tests/e2e/model-selection.spec.ts to reopen the active session after a rejected receipt and verify a fresh model read clears the warning. Preserve the warning on failed reads. Verify no PATCH replay.
+Inspect retry() and refreshCurrent in frontend/src/app.tsx. Add a synthetic held retry POST test to tests/e2e/chat-tool-loop.spec.ts, navigate to a second session, then return a 409 and verify no stale error in the second session. Never forward the POST to tools.
 
-## Phase 38 backlog
+## Phase 39 backlog
 
-Goal — users who follow the recovery instructions see when the saved model has been checked.
+Goal — a failed retry in a previous conversation cannot interrupt the current one.
 
-1. The warning asks users to reopen the session, but select clears modelError only on a different id. Check a same-session refresh with a valid snapshot.
-2. Check a failed refresh keeps the warning and does not erase the draft. Run build, unit and model-selection tests.
+1. retry() uses the global error banner on failure without checking currentID. Reproduce with a mocked delayed response and retain same-session error reporting.
+2. Verify a confirmed retry followed by a failed detail refresh never repeats the POST. Offer read-only recovery and preserve the current draft.
+3. Build, run unit tests and targeted synthetic browser cases.
+
+## Phase 38 results
+
+Done in 92c4837. A failed same-session read retains the model warning. A successful read clears it without changing the draft or replaying PATCH.
 
 ## Phase 37 results
 
@@ -162,7 +167,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code e8fff84. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Unconfirmed response test failed on 1f1bf22. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed) and git diff --cached --check passed.
+Last verified code 92c4837. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "unconfirmed model|pending model" (3 passed), git diff --cached --check passed.
+
+Previous milestone e8fff84. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Unconfirmed response test failed on 1f1bf22. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed) and git diff --cached --check passed.
 
 Previous milestone 1f1bf22. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection settings-transport (8 passed), git diff --cached --check passed.
 
