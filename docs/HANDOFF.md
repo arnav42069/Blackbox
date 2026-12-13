@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 16 — Resume keyboard editing after removing draft controls
-Issue: multiple-preview-focus
+Phase: 17 — Reliable message delivery feedback
+Issue: message-receipt-validation
 Consecutive failures: 0
 Lease owner: e607fe75-2f88-48cc-92ae-ec936c158284
 Lease expires UTC: 2026-12-13T14:20:44Z
 
 ## Next prompt
 
-Extend tests/e2e/session-images.spec.ts with two images named draft.png and a third distinct image. Capture original preview URLs. Press Space on the second Remove button, check only its URL is revoked, the remaining previews keep their original URLs, and focus returns to Message at the old caret. Check pointer removal and pointer dismissal of an input error do not force textarea focus. Verify no message POST and run npm run test:e2e -- session-images from frontend. Fix only confirmed issues and keep pending submissions locked.
+In tests/e2e/session-images.spec.ts intercept a message POST with a synthetic 200 response missing run_id, a blank run_id and malformed JSON. Keep the text and preview URL intact, allow editing, warn that delivery is uncertain and advise checking the saved session before retrying. Assert one POST and no raw response content in the alert. Verify a normal receipt and explicit 409 rejection still work. Build and run focused browser and frontend unit tests.
 
-## Phase 16 backlog — Resume keyboard editing after removing draft controls
+## Phase 17 backlog — Reliable message delivery feedback
 
-Goal — keyboard users can keep typing at the same insertion point after cleaning up a draft.
+Goal — protect unsent drafts and help users avoid duplicate submissions when the network or a refresh fails.
 
-1. Done in d7edb8a. Enter on the final Remove control and Space on Dismiss input error both lost focus and interrupted typing. Keyboard activation now returns to the unchanged caret. No message was sent.
-2. Check keyboard removal with several previews and repeated filenames. Preserve the other previews and their URLs, keep an accessible focus destination after each removal and confirm typing still edits the original draft.
-3. Verify pointer activation does not force focus into the textarea. Check in-flight removal stays disabled, then run the session-images suite. Physical Safari remains separate.
+1. Validate receipts. backend/blackbox/app.py returns a run_id after saving a message. frontend/src/app.tsx currently clears the draft on any parsed successful JSON. frontend/src/api.ts handles malformed JSON differently from a lost response. Check the cases above before making a targeted correction.
+2. Distinguish confirmed writes from refresh failures. The same catch handles the message POST, detail GET and list GET. Simulate a valid receipt then a 503 on each read. State that the message was saved, preserve the underlying diagnostic, clear the submitted draft only once and allow read recovery without another POST.
+3. Check session and pairing boundaries. Hold the follow-up read across navigation, fail it and verify the new session keeps its draft with no stale warning. A 401 must still show pairing expiration. Check existing response-loss and real image submission tests.
+
+## Phase 16 results
+
+Done in d7edb8a and 4d39b58. Keyboard removal and dismissal return to the existing insertion point. Space on the second of two equally named previews revoked only its URL. Pointer removal and dismissal did not focus the textarea. No message was sent.
 
 ## Phase 15 results
 
@@ -75,7 +79,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code d7edb8a. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Both focus assertions and the next typed edit failed before the fix. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images -g 'keyboard removal|pending submission' (2 passed) and git diff --check passed. Multiple previews and pointer focus remain unverified.
+Last verified code 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
+
+Previous milestone d7edb8a. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Both focus assertions and the next typed edit failed before the fix. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images -g 'keyboard removal|pending submission' (2 passed) and git diff --check passed.
 
 Previous milestone 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The other 9 browser tests passed with npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste', including draft isolation, image preview delivery, ordinary text, picker and drop corrections.
 
