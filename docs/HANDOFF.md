@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 9 — Session deletion and interrupted refresh
-Issue: deletion-refresh-failure
+Phase: 10 — Reliable navigation under delayed responses
+Issue: overlapping-session-selection
 Consecutive failures: 0
 Lease owner: 801bd4a4-0304-45e3-be17-52eefad09eb5
 Lease expires UTC: 2026-12-13T09:10:14Z
 
 ## Next prompt
 
-Use the synthetic Playwright fixture in tests/e2e/session-deletion.spec.ts. Mock DELETE success followed by a 503 on GET /api/sessions. Confirm the deleted session's draft, attachment, activity and sidebar entry disappear immediately. Check a mocked rejected DELETE retains the session and its draft. Repair confirmed gaps in frontend/src/app.tsx, build and test. Do not delete any user data.
+Add a synthetic Playwright regression to tests/e2e/session-selection.spec.ts. Hold an older session detail GET until a newer selection has finished, then return either the original snapshot or a mocked failure. Ensure the latest active row, draft and activity remain intact without stale errors. Verify a current error still surfaces. Run the new spec and session-deletion checks. Change frontend/src/app.tsx only if a gap reproduces.
 
-## Phase 9 backlog — Session deletion and interrupted refresh
+## Phase 10 backlog — Reliable navigation under delayed responses
 
-Goal — keep the active session and drafts consistent when deletion and navigation overlap or a follow-up refresh fails.
+Goal — keep the selected conversation, list of sessions and visible errors consistent when requests finish out of order.
 
-1. Reproduce a successful deletion followed by a failed session list request using Playwright route mocks only. In frontend/src/app.tsx, removeSession clears current but leaves events, draft, images and sidebar entries until another selection succeeds. Assert the confirmed deletion clears that session immediately, including attachments and preview URLs, while a rejected deletion leaves everything intact. Preserve confirmation and existing uncertain-delivery safeguards.
-2. Simulate a delayed deletion response arriving after another session was selected. The current handler unconditionally resets selection. Preserve the chosen session and its draft, prevent stale auto-selection and verify a single simulated DELETE.
-3. Verify list refresh and selection fallback on successful deletion, including the empty list case. Review conflicting responses against session selection ordering. Run mobile-terminal and the delayed-send regression before concluding the phase.
+1. Exercise overlapping selection requests. docs/conversation-streaming.md promises newer selection wins. The Phase 9 change replaced the numeric guard with request identity. Intercept an earlier GET /api/sessions/* and deliver a success or a 503 after a newer selection finishes. Verify the active row, draft, activity and absence of stale alerts for both. Check that an error for the current selection is still visible.
+2. Check stale sidebar refreshes. In frontend/src/app.tsx refreshSessions assigns the result of each list request without ordering checks. Hold an earlier list snapshot from a completed synthetic chat, add a new session and release the stale response. Verify the selected session stays listed exactly once. If reproduced, use a bounded request guard and cover stale responses across confirmed removal as well.
+3. Test delayed new-session creation followed by an explicit selection. create currently calls select after refreshSessions resolves. Verify the new session remains accessible without displacing the user's later choice or losing either draft. Keep synthetic browser tests separate from physical release review.
+
+## Phase 9 results
+
+Done in 80d75c7. A confirmed DELETE followed by a failed list refresh left the deleted draft visible. frontend/src/app.tsx now clears confirmed deletions before refreshing and respects pending or completed selection of another session. tests/e2e/session-deletion.spec.ts covers rejected deletion, draft and activity cleanup, URL revocation, delayed response, and both empty and nonempty list fallbacks with mocked deletes. No user data deleted.
 
 ## Phase 8 results
 
@@ -47,9 +51,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Phase 9 baseline at f23abeb. With a mocked successful DELETE followed by 503 on the list request, the composer still showed the deleted draft. Rejected DELETE preserved the draft and preview as expected. Local edits in frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts are under verification. Recreate if absent. Remove local state only after confirmation, invalidate only pending selection of the removed session and leave a newer selection alone. Test both list failure and rejection with a draft and synthetic PNG, and delay a mocked delete until after switching and editing a different session. Run the frontend build, npm test and npm run test:e2e -- session-deletion mobile-terminal chat-tool-loop -g 'deletion|delayed send'.
+Last verified code 80d75c7. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
 
-Last verified code 07620e1. In frontend, npm run build and npm test passed (14 unit tests). npm run test:e2e -- workspace-panels mobile-scroll passed 14 tests, and npm run test:e2e -- workspace-focus passed 3 tests. Use BLACKBOX_QA_PYTHON pointing at the project interpreter and a private temporary BLACKBOX_QA_REPORT. Physical Safari still unverified.
+Previous milestone 07620e1. In frontend, npm run build and npm test passed (14 unit tests). npm run test:e2e -- workspace-panels mobile-scroll passed 14 tests, and npm run test:e2e -- workspace-focus passed 3 tests. Use BLACKBOX_QA_PYTHON pointing at the project interpreter and a private temporary BLACKBOX_QA_REPORT. Physical Safari still unverified.
 
 Previous milestone be3f08a. Three history regression cases failed before the fix. All 11 passed after with python -m pytest -q tests/unit/test_receipt_recovery.py tests/integration/test_workspace_history.py tests/unit/test_storage.py. Files changed in backend/blackbox/core/workspace_history.py, README.md and the new recovery test. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement recorded in docs/phase5-local-planning-benchmark.md.
 
