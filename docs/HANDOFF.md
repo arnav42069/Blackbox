@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 16 — Resume keyboard editing after removing draft controls
-Issue: composer-keyboard-return
+Issue: multiple-preview-focus
 Consecutive failures: 0
-Lease owner: d87d3ac1-cdb8-41ee-95a0-e850799ae4fe
-Lease expires UTC: 2026-12-13T14:12:06Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts place the caret at offset 5 in "left right". Attach draft.png, focus Remove and press Enter. Then attempt a GIF, focus Dismiss input error and press Space. After each action check the Message textarea is focused at offset 5. Typing "and " must produce "left and right" without a POST. If focus drops to the page, restore it on keyboard activation in frontend/src/app.tsx. Preserve pointer behavior and disabled controls. Run build, unit tests and the targeted keyboard removal case.
+Extend tests/e2e/session-images.spec.ts with two images named draft.png and a third distinct image. Capture original preview URLs. Press Space on the second Remove button, check only its URL is revoked, the remaining previews keep their original URLs, and focus returns to Message at the old caret. Check pointer removal and pointer dismissal of an input error do not force textarea focus. Verify no message POST and run npm run test:e2e -- session-images from frontend. Fix only confirmed issues and keep pending submissions locked.
 
 ## Phase 16 backlog — Resume keyboard editing after removing draft controls
 
 Goal — keyboard users can keep typing at the same insertion point after cleaning up a draft.
 
-1. Test the last Remove button and input error dismissal. Both handlers remove the activated control without an explicit focus destination, unlike the session tools menu. Check Enter and Space separately, unchanged caret, no unexpected submit and no movement on unrelated renders.
+1. Done in d7edb8a. Enter on the final Remove control and Space on Dismiss input error both lost focus and interrupted typing. Keyboard activation now returns to the unchanged caret. No message was sent.
 2. Check keyboard removal with several previews and repeated filenames. Preserve the other previews and their URLs, keep an accessible focus destination after each removal and confirm typing still edits the original draft.
 3. Verify pointer activation does not force focus into the textarea. Check in-flight removal stays disabled, then run the session-images suite. Physical Safari remains separate.
 
@@ -75,7 +75,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The other 9 browser tests passed with npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste', including draft isolation, image preview delivery, ordinary text, picker and drop corrections.
+Last verified code d7edb8a. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Both focus assertions and the next typed edit failed before the fix. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images -g 'keyboard removal|pending submission' (2 passed) and git diff --check passed. Multiple previews and pointer focus remain unverified.
+
+Previous milestone 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The other 9 browser tests passed with npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste', including draft isolation, image preview delivery, ordinary text, picker and drop corrections.
 
 At 5a3b390 all three mixed paste regressions reproduced. The caret landed at 14 instead of 8. A valid PNG followed by a GIF replaced selected text and created a partial preview. An exact-fit CRLF replacement was rejected. Committed frontend/src/app.tsx and tests/e2e/session-images.spec.ts edits normalize line endings before measuring UTF-16 offsets, validate the file batch before any change, use setRangeText with end selection and call changeText with the resulting value.
 
