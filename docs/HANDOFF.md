@@ -103,6 +103,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Both held initial and retry GETs failed the cancellation check on 168df3b. Local frontend/src/components/Messages.tsx and frontend/src/api.ts changes pass a fresh AbortSignal to each request, abort on disposal and keep pairing checks. Local tests/e2e/session-images.spec.ts observes only abort status. Run all saved image cases including 401 and clipboard delivery.
+
 Last verified code 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
 
 Previous milestone 2b3acc5. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. The invalid 200 PNG previously had no retry. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'unreadable saved image|clipboard image preview' passed both cases. Verified URL cleanup and two GETs without message replay.
