@@ -30,6 +30,8 @@ export function App() {
   const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
   const [selectionError,setSelectionError]=useState('');
+  const [messageRefreshError,setMessageRefreshError]=useState('');
+  const messageReadRevision=useRef(0);
   const [inputError,setInputError]=useState<InputError|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
@@ -98,6 +100,7 @@ export function App() {
       selectionRequest.current=null;
       setStreamError('');
       setSelectionError('');
+      clearMessageRefresh();
       setError(pairingExpiredMessage);
       setAuthenticated(false);
     }
@@ -182,6 +185,7 @@ export function App() {
       if(request!==selectionRequest.current)return;
       // Successful navigation resolves read errors, never an uncertain write.
       setSelectionError('');
+      clearMessageRefresh();
       setStartupError('');
       if(currentID.current!==sid)clearImages();
       currentID.current=sid;
@@ -327,6 +331,28 @@ export function App() {
     setImages(old=>[...old,...additions]);
     return true;
   }
+  function clearMessageRefresh(){
+    messageReadRevision.current++;
+    setMessageRefreshError('');
+  }
+  // A receipt confirms the write. Recovery may only repeat the reads.
+  async function refreshAfterMessage(sid:string){
+    clearMessageRefresh();
+    const revision=messageReadRevision.current;
+    const active=()=>paired() && currentID.current===sid && revision===messageReadRevision.current;
+    let target='session';
+    try {
+      if(active()){
+        const snapshot=await api(`/sessions/${sid}`);
+        if(!active())return;
+        setCurrent(reconciled(snapshot));
+      }
+      target='session list';
+      if(paired())await refreshSessions();
+    }catch(e){
+      if(active())setMessageRefreshError(`Message saved. Could not refresh the ${target}. ${String(e)}`);
+    }
+  }
   async function send(e?:Event,instruction?:string){
     const message=instruction ?? text;
     const fromComposer=instruction===undefined;
@@ -334,6 +360,7 @@ export function App() {
     e?.preventDefault();if(!current || busy || (!message.trim()&&!attachments.length))return;
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
     const sid=current.id;
+    clearMessageRefresh();
     setError('');setSending(true);
     const form=new FormData();
     form.append('text',message);
@@ -349,8 +376,7 @@ export function App() {
           clearImages();
         }
       }
-      await refreshCurrent(sid);
-      await refreshSessions();
+      await refreshAfterMessage(sid);
     }catch(e){if(currentID.current===sid)setError(String(e));}
     finally{setSending(false);}
   }
@@ -384,6 +410,7 @@ export function App() {
       if(currentID.current!==sid)return;
 
       currentID.current='';
+      clearMessageRefresh();
       setCurrent(null);
       setEvents([]);
       setStreamError('');
@@ -508,6 +535,10 @@ export function App() {
             <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
           </div>}
           {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+          {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
+            <button class="dismiss" onClick={clearMessageRefresh} aria-label="Dismiss message refresh error">×</button>
+            <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
+          </div>}
           {inputError&&<div class="banner error" role="alert">{inputError.message}
             <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
           </div>}
