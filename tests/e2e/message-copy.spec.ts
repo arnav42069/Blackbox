@@ -98,3 +98,26 @@ test('typing skips unchanged Markdown and new content is still sanitized', async
   await expect(message.locator('input')).toHaveCount(0);
   expect(extra).toBe(0);
 });
+
+test('code buttons describe their position and preserve keyboard focus', async ({ page }) => {
+  const writes = await page.evaluateHandle(() => {
+    const values: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async writeText(text: string) { values.push(text); },
+    } });
+    return values;
+  });
+  const message = (await openMessages(page, markdown + '\n~~~js\nsecond\n~~~')).last();
+  const buttons = message.getByRole('button', { name: 'Copy code', exact: true });
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toHaveAccessibleDescription('Code block 1');
+  await expect(buttons.last()).toHaveAccessibleDescription('Code block 2');
+  await buttons.first().press('Enter');
+  await expect(message.getByRole('status')).toHaveText('Copied');
+  await expect(buttons.first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect.poll(() => writes.jsonValue()).toEqual([code, 'second']);
+  await expect(buttons.last()).toBeFocused();
+});

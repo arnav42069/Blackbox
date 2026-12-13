@@ -50,17 +50,22 @@ function Image({sid, id, position, total}: {sid: string, id: string, position: n
 }
 
 const escape=(text:string)=>text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const renderer=new Renderer();
-renderer.code=({text,lang})=>{
-  // Highlight only escaped lexical tokens. No model HTML is trusted.
-  const tokens=text.match(/(\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:const|let|var|def|class|import|from|return|if|else|for|while|async|await|true|false|null|None|True|False|function|select|SELECT|WHERE|FROM)\b|\b\d+(?:\.\d+)?\b|[\s\S])/g)||[];
-  const code=tokens.map(t=>{
-    const kind=/^(?:\/\/|#)/.test(t)?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':t.length>1&&/^\w+$/.test(t)?'keyword':'';
-    return kind?`<span class="syntax-${kind}">${escape(t)}</span>`:escape(t);
-  }).join('');
-  const copyButton = text.trim() ? '<button type="button" class="copy-code" aria-label="Copy code">Copy code</button>' : '';
-  return `<div class="code-block">${copyButton}<small>${escape(lang||'text')}</small><pre><code>${code}</code></pre></div>`;
-};
+function messageRenderer() {
+  let position = 0;
+  const renderer=new Renderer();
+  renderer.code=({text,lang})=>{
+    position++;
+    // Highlight only escaped lexical tokens. No model HTML is trusted.
+    const tokens=text.match(/(\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:const|let|var|def|class|import|from|return|if|else|for|while|async|await|true|false|null|None|True|False|function|select|SELECT|WHERE|FROM)\b|\b\d+(?:\.\d+)?\b|[\s\S])/g)||[];
+    const code=tokens.map(t=>{
+      const kind=/^(?:\/\/|#)/.test(t)?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':t.length>1&&/^\w+$/.test(t)?'keyword':'';
+      return kind?`<span class="syntax-${kind}">${escape(t)}</span>`:escape(t);
+    }).join('');
+    const copyButton = text.trim() ? `<button type="button" class="copy-code" aria-label="Copy code" aria-description="Code block ${position}">Copy code</button>` : '';
+    return `<div class="code-block">${copyButton}<small>${escape(lang||'text')}</small><pre><code>${code}</code></pre></div>`;
+  };
+  return renderer;
+}
 
 function Markdown({content}:{content:string}) {
   const [notice,setNotice]=useState('');
@@ -71,7 +76,7 @@ function Markdown({content}:{content:string}) {
   }, [content]);
   const html = useMemo(() => {
     if (!content?.trim()) return null;
-    return DOMPurify.sanitize(marked.parse(content,{async:false,renderer}) as string,{FORBID_TAGS:['img','style','iframe','form','input','video','audio'],FORBID_ATTR:['style']});
+    return DOMPurify.sanitize(marked.parse(content,{async:false,renderer:messageRenderer()}) as string,{FORBID_TAGS:['img','style','iframe','form','input','video','audio'],FORBID_ATTR:['style']});
   }, [content]);
   if (html === null) return null;
   async function copy(text:string){
