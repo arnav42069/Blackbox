@@ -55,3 +55,16 @@ Ollama 0.40.22 served qwen3.5:4b (digest prefix `d8b0f5e9760c`) with the v2 comm
 | Compact | 3/4 | 0 | 121.43 s | 4,295 MiB | 2,033 |
 
 Only the literal and ambiguous cases returned token counts for both arms. The compact prompt used 15.9% fewer input tokens on those two cases. Both arms satisfied the literal check and incorrectly proposed an action for the ambiguous report. The full prompt timed out on the named and conditional reads. The compact prompt passed both. These four cases cannot establish a general speed or accuracy improvement. Recheck the ambiguous case and repeat with a longer timeout before changing the application prompt.
+
+## Paired latency probe
+
+Run `PYTHONPATH=backend python -m scripts.qa_planner_latency qwen2.5:0.5b` with an installed local model. The probe uses the synthetic named-read fixture twice with identical requests and never executes the plan. Before each call it checks the model digest in Ollama's resident model list. Cold means absent at that instant, warm means present. A missing digest in the residency data leaves the classification unknown. The probe does not evict models. Missing duration fields remain null. A timeout stops the pair.
+
+On 2026-12-13 Ollama 0.40.22 served qwen2.5:0.5b (a8b0c5157701) on CPU at 4096 context, 256 output cap, temperature 0 and seed 73. Both responses matched the expected plan with 1186 input and 42 generated tokens.
+
+| Residency | Load (s) | Prompt (s) | Generation (s) | Provider total (s) | Wall (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cold | 4.85 | 42.35 | 17.37 | 64.69 | 64.73 |
+| Warm | 0.02 | 1.20 | 12.81 | 14.14 | 14.15 |
+
+Prompt processing accounted for about 41 seconds of the 51-second difference. The runner reused 1185 cached tokens on the repeated request. This single pair cannot separate model residency from prefix reuse or predict latency for different objectives. Provider totals include overhead beyond the three reported phases.
