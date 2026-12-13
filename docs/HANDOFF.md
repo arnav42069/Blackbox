@@ -131,6 +131,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+On 67ded03 three Chromium landscape round trips shifted from 2378 to 1902 px with no movement while the drawer was open. Two other repetitions missed drawer taps following touch swipes. Local tests/e2e/mobile-scroll.spec.ts adds a lower bound to the existing assertion and a synthetic long paragraph without gestures. Starting 180 px above bottom at 844x390, rotating to 390x844 and back lost 778 px. Require within 2 px and honor a subsequent portrait scroll to top. Keep session and keyboard behavior isolated.
+
 Last verified code 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
 
 Previous milestone 310c896. Changed frontend/src/components/Activity.tsx, frontend/src/styles/components.css and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy (5 passed in combined run), mobile-scroll (5 passed with isolated runtime), git diff --cached --check passed. Initial rotation offset failed once and passed targeted retry. Concurrent comparison had drawer and fixture failures. Isolated 32da4bb rotation passed twice. Physical Safari still deferred.
