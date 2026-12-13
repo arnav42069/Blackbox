@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 28 — Reliable evidence copy feedback
-Issue: evidence-copy
+Phase: 29 — Make evidence expansion meaningful
+Issue: activity-output-expansion
 Consecutive failures: 0
 Lease owner: 850fc5b4-f187-4b26-b5ec-33f66d810ba6
 Lease expires UTC: 2026-12-13T19:40:40Z
 
 ## Next prompt
 
-Use synthetic completed activity and a stub clipboard to exercise Copy evidence without a clipboard API, on rejection and after retry. Show scoped accessible feedback in Activity.tsx without reporting raw browser errors.
+Add synthetic long and short outputs to tests/e2e/activity-copy.spec.ts. Measure Expand on touch and desktop. Preserve uninterrupted touch scrolling, suppress no-op controls and expose desktop expansion state and controlled output.
 
-## Phase 28 backlog
+## Phase 29 backlog
 
-Goal — users know whether the requested evidence copied and can retry safely.
+Goal — users can identify collapsible evidence and operate it without redundant controls.
 
-1. Activity.tsx accesses navigator.clipboard directly and catches only rejected promises. Check missing API and denial without uncaught errors or leaking exception text.
-2. Verify successful retry preserves exact evidence JSON, with focus retained. Keep feedback scoped to the card and session.
-3. Run frontend build, unit tests and focused browser checks using synthetic data only.
+1. Coarse pointers have max-height none on activity output. Check whether Expand has any effect. Preserve full touch output without an extra nested scroll area.
+2. Desktop short outputs currently show Expand too. Test meaningful expansion on long content, focus, aria-expanded and aria-controls with independent cards.
+3. Check changing output and resizing. Run build, unit, activity-copy and mobile scrolling tests.
+
+## Phase 28 results
+
+Done in 32da4bb. Missing and denied clipboard actions show safe local feedback. Successful retry copied the same JSON. Late results did not follow changed evidence or sessions.
 
 ## Phase 27 results
 
@@ -123,9 +127,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 1094078 missing clipboard caused an uncaught browser error. Local tests/e2e/activity-copy.spec.ts injects two synthetic finished events and tries missing API, rejection and successful retry. Extract the existing Messages.tsx copy logic into frontend/src/components/useClipboard.ts and use it in Activity.tsx per session, tool and latest event. Keep revision metadata out of clipboard JSON. Rebuild before running both copy suites.
+Last verified code 32da4bb. Changed frontend/src/components/Activity.tsx, Messages.tsx, useClipboard.ts and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy message-copy (7 passed), then activity-copy including late feedback (2 passed), git diff --cached --check passed.
 
-Last verified code 1094078. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g 'wide tables' passed once and git diff --check passed.
+Previous milestone 1094078. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g 'wide tables' passed once and git diff --check passed.
 
 Previous milestone a88d543. Only tests/e2e/message-copy.spec.ts changed. Initial setup timed out on the hidden mobile sessions drawer. Opening the fixture before resizing corrected setup. Frontend npm run test:e2e -- message-copy -g 'wide code' passed (1), git diff --check passed. Physical Safari remains deferred.
 
