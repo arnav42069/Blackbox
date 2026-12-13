@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 18 — Preserve delivery warnings during background updates
-Issue: stale-completion-reads
+Phase: 19 — Keep the mobile composer reachable with pending attachments
+Issue: mobile-preview-overflow
 Consecutive failures: 0
 Lease owner: 5800fb6b-b7e6-4aaa-894f-a904afe86d8f
 Lease expires UTC: 2026-12-13T14:30:45Z
 
 ## Next prompt
 
-In tests/e2e/mobile-reconnection.spec.ts reuse the lost POST response fixture and hold the completion detail GET. Return a 503 after selecting a different session or reselecting the current one. Verify no stale read warning, no changed draft and no POST replay. Return a 401 in a third case and check pairing expiration takes priority. Run delayed completion read, background refresh failure and response loss cases.
+Extend tests/e2e/mobile-scroll.spec.ts with 12 unsent lines, four PNG previews and a fifth-file warning. Simulate the keyboard viewport at 190px in landscape and 490px in portrait. Assert the textarea and RUN control fit, dismiss the warning, remove the fourth preview and verify text, remaining previews, no window scroll and no message POST. Fix confirmed clipping without removing alerts or hiding controls. Run the frontend build, unit tests and focused mobile and attachment tests.
 
-## Phase 18 backlog — Preserve delivery warnings during background updates
+## Phase 19 backlog — Keep the mobile composer reachable with pending attachments
 
-Goal — users can tell whether a message might already have been saved even when live updates also fail.
+Goal — let touch users edit an attachment draft and recover from warnings without losing access to the message controls.
 
-1. Done in f10d68c. Both background read paths have independent warnings and GET-only recovery. Each case retained delivery guidance, one saved message and no replay.
-2. Check navigation during background reads. The detail success path checks the active session, but the error path does not. Delay a 503 until a new session opens and ensure the new draft receives no stale warning. Check pairing expiration keeps priority.
-3. Done in f10d68c. Retrying either endpoint cleared the read error and preserved a new draft and the uncertain delivery warning.
+1. Check clipping. The short chat layout bounds the textarea, but the composer stacks alerts and wrapping previews above it. Existing simulated keyboard checks cover a multiline draft without attachments. Verify the combined case in both orientations and preserve the delivery and approval safeguards.
+2. Check independent access to attachment removal and warnings when the visual viewport shrinks. Verify controls remain reachable, the draft survives rotation and the page stays stationary. Keep physical Safari acceptance separate.
+3. Check overlapping delivery and read warnings with the keyboard visible. Retain access to the warning text, read recovery and the draft. Verify against the existing mobile regression tests.
+
+## Phase 18 results
+
+Done in f10d68c and 1bf874e. Background session and list failures preserve delivery warnings. GET-only recovery leaves one saved message and retains the next draft. Delayed detail failures after navigation and same-session reselection were ignored. Pairing expiry retained priority.
 
 ## Phase 17 results
 
@@ -83,7 +87,11 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code f10d68c. The held 503 previously erased the uncertain delivery alert. Changed frontend/src/app.tsx and tests/e2e/mobile-reconnection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-reconnection message-refresh -g 'background refresh failure|response loss after|confirmed message|delayed refresh failure' (7 passed) and git diff --check passed.
+On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed. Local mobile-scroll tests need verification after grouping alerts and previews in a scrollable area above the editable row.
+
+Last verified code 1bf874e. In frontend, npm run test:e2e -- mobile-reconnection -g 'delayed completion read|background refresh failure|response loss after' passed all 6 in tests/e2e/mobile-reconnection.spec.ts. An initial shell reported nonzero after six passes. The standalone rerun confirmed success. git diff --check passed.
+
+Previous milestone f10d68c. The held 503 previously erased the uncertain delivery alert. Changed frontend/src/app.tsx and tests/e2e/mobile-reconnection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-reconnection message-refresh -g 'background refresh failure|response loss after|confirmed message|delayed refresh failure' (7 passed) and git diff --check passed.
 
 Previous milestone 91e9778. frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Detail and list failures reproduced as generic errors before the fix. Frontend build and npm test (14 passed). npm run test:e2e -- message-refresh mobile-reconnection paste-image -g 'confirmed message|delayed refresh failure|response loss after|clipboard image preview' passed all 6. Both recovery tests also passed with explicit successful list-response checks. git diff HEAD --check passed.
 
