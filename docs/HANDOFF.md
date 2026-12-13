@@ -8,11 +8,11 @@ Lease expires UTC: 2026-12-13T05:00:20Z
 
 ## Next prompt
 
-Inspect the existing frontend Playwright setup and Activity drawer gesture coverage. Reproduce scrolling, composer focus and drawer interactions in simulated portrait and landscape mobile viewports with synthetic fixtures. Fix verified regressions and add focused tests. Keep physical iPhone keyboard and gesture acceptance explicitly pending without real device evidence.
+Run mobile-terminal, mobile-scroll and workspace-panels Playwright tests with the built frontend. Inspect any failures and record acceptance evidence for the release candidate.
 
 ## Recovery
 
-Baseline combined landscape gesture passed. In tests/e2e/mobile-scroll.spec.ts simulate visualViewport.height = 190 at 844x390 after focusing a 12-line draft. Input bottom reached 255.59px. Portrait 390x844 with 490 visible passed. Next constrain transcript padding and textarea to visible height, rebuild then run mobile-scroll. Run tests with PYTHONPATH=backend. Private latency receipts remain outside Git.
+Verified 912ab9b. Frontend build, 14 frontend unit tests and all 3 mobile-scroll tests passed. Test server now loads this worktree. Run broader mobile and panel tests next. Physical iPhone testing pending.
 
 ## Verified milestones
 
