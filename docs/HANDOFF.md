@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 30 — Isolate browser test runs
 Issue: rotation-offset
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 31afe266-6240-4ef1-b775-3e751b665146
+Lease expires UTC: 2026-12-13T19:50:16Z
 
 ## Next prompt
 
