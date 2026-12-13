@@ -1,10 +1,10 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Issue: workspace-ambiguity
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 149e54c4-c823-4eef-8934-48d44923dd29
+Lease expires UTC: 2026-12-13T04:58:20Z
 
 ## Next prompt
 
