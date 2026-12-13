@@ -80,3 +80,25 @@ test('a failed creation refresh keeps a later choice and both drafts', async ({ 
   await rows.first().click();
   await expect(input).toHaveValue('');
 });
+
+test('pairing expiration during creation refresh stops navigation', async ({ page }) => {
+  await page.getByLabel('Message', { exact: true }).fill('private draft');
+  let creates = 0, refreshes = 0, detailLoads = 0;
+  page.on('request', request => {
+    if (/^\/api\/sessions\/[^/]+$/.test(new URL(request.url()).pathname)) detailLoads++;
+  });
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() === 'POST') {
+      creates++;
+      return route.continue();
+    }
+    refreshes++;
+    return route.fulfill({ status: 401, json: { detail: 'Pair this tab' } });
+  });
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+  await expect(page.getByRole('button', { name: 'Pair tab' })).toBeVisible();
+  await expect(page.locator('.session-row')).toHaveCount(0);
+  await expect(page.getByLabel('Message', { exact: true })).toHaveCount(0);
+  expect({ creates, refreshes, detailLoads }).toEqual({ creates: 1, refreshes: 1, detailLoads: 0 });
+});
