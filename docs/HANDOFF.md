@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 34 — Preserve mixed pastes during active runs
-Issue: busy-mixed-paste
+Phase: 35 — Explain rejected image attachments
+Issue: empty-image-validation
 Consecutive failures: 0
 Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
 Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
-Inspect existing busy composer tests. In a synthetic running session verify the enabled composer does not accept only the text from a mixed image paste while attachments are unavailable. Preserve plain text editing and do not start any real tools.
+Add a zero-byte PNG case to session-images.spec.ts across mixed paste, picker and drop. Reject empty files in attachmentError before creating URLs. Preserve valid siblings for picker and drop and atomic mixed paste behavior.
 
-## Phase 34 backlog
+## Phase 35 backlog
 
-Goal — users editing their next draft during a run should know when an image cannot be attached.
+Goal — users receive actionable feedback before trying to send an unusable attachment.
 
-1. In app.tsx the textarea remains enabled during a run but canAttach is false. The early return permits the browser default for mixed clipboard items. Reproduce with a synthetic ClipboardEvent and check defaultPrevented.
-2. If confirmed, cancel the mixed batch with a clear warning, preserve text and selection, and check ordinary text paste remains native. Verify retry after idle and session isolation.
-3. Run build, unit and focused paste tests.
+1. app.tsx accepts zero-byte image files that storage/images.py cannot decode. Verify no URL allocation or text changes for a rejected mixed paste.
+2. Active-run drops currently prevent navigation but silently discard files. Reproduce and show a retry warning while keeping the existing startup and submission locks.
+3. Check selection, previous attachments, retry and session boundaries with frontend build, unit and browser tests.
+
+## Phase 34 results
+
+Done in d2f011b. The baseline let mixed clipboard events take the native text-only path during a run. Image pastes now cancel visibly and valid text remains native. Retry and session switch passed.
 
 ## Phase 33 results
 
@@ -147,7 +151,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 2c86291. Changed frontend/src/app.tsx and tests/e2e/paste-image.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- paste-image session-images -g "text-only paste|mixed paste|clipboard image preview" (7 passed) and git diff --cached --check passed.
+Last verified code d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
+
+Previous milestone 2c86291. Changed frontend/src/app.tsx and tests/e2e/paste-image.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- paste-image session-images -g "text-only paste|mixed paste|clipboard image preview" (7 passed) and git diff --cached --check passed.
 
 Previous milestone d5437b5. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|clipboard image preview|picker, paste" (7 passed) and git diff --cached --check passed.
 
