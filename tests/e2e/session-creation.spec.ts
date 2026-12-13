@@ -39,6 +39,17 @@ test('loss of a creation response never resends the POST', async ({ page }) => {
   await page.getByRole('button', { name: '+ New session' }).click();
   await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
   await expect(input).toHaveValue('still editing');
+  // A failed navigation and a later successful one must not hide an uncertain write.
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({ status: 503, json: { detail: 'Selection unavailable' } }), { times: 1 });
+  await rows.nth(1).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Selection unavailable' })).toBeVisible();
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveClass(/active/);
+  await expect(page.getByRole('alert').filter({ hasText: 'Selection unavailable' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
+  await rows.first().click();
+  await expect(input).toHaveValue('still editing');
   await page.reload();
   await expect(rows).toHaveCount(count + 1);
   await expect(rows.first()).toHaveClass(/active/);
@@ -101,4 +112,40 @@ test('pairing expiration during creation refresh stops navigation', async ({ pag
   await expect(page.locator('.session-row')).toHaveCount(0);
   await expect(page.getByLabel('Message', { exact: true })).toHaveCount(0);
   expect({ creates, refreshes, detailLoads }).toEqual({ creates: 1, refreshes: 1, detailLoads: 0 });
+});
+
+test('a saved session with unavailable details can be opened without creating again', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const rows = page.locator('.session-row');
+  const count = await rows.count();
+  await input.fill('draft in original session');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'prior.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
+  });
+  const preview = page.getByAltText('Preview prior.png');
+  await expect(preview).toBeVisible();
+  let creates = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/sessions') creates++;
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({ status: 503, json: { detail: 'Details unavailable' } }), { times: 1 });
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(rows).toHaveCount(count + 1);
+  const warning = page.getByRole('alert');
+  await expect(warning).toContainText('Details unavailable');
+  await expect(rows.nth(1)).toHaveClass(/active/);
+  await expect(input).toHaveValue('draft in original session');
+  await expect(preview).toBeVisible();
+  await expect(warning).toContainText('Session created');
+  await expect(warning).toContainText('Select it in Sessions');
+  await rows.first().click();
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(input).toHaveValue('');
+  await expect(preview).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+  await rows.nth(1).click();
+  await expect(input).toHaveValue('draft in original session');
+  expect(creates).toBe(1);
 });

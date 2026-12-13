@@ -65,6 +65,9 @@ for (const staleStatus of [200, 503]) {
     await rows.nth(2).click();
     await expect(page.getByRole('alert')).toContainText('Current selection failed');
     await expect(input).toHaveValue('newer conversation draft');
+    await rows.nth(2).click();
+    await expect(rows.nth(2)).toHaveClass(/active/);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }
 

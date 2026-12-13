@@ -19,6 +19,7 @@ export function App() {
   const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
   const panels=useWorkspacePanels(authenticated);
   const [error,setError]=useState('');
+  const [selectionError,setSelectionError]=useState('');
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
   const [startupError,setStartupError]=useState('');
@@ -81,6 +82,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       setStreamError('');
+      setSelectionError('');
       setError(pairingExpiredMessage);
       setAuthenticated(false);
     }
@@ -157,12 +159,32 @@ export function App() {
     const snapshot=await api(`/sessions/${sid}`);
     if(currentID.current===sid)setCurrent(reconciled(snapshot));
   }
-  async function select(sid:string, propagate=false){
+  async function select(sid:string, {propagate=false, created=false}={}){
     const request={sid};
     selectionRequest.current=request;
-    try {const value=await api(`/sessions/${sid}`);if(request!==selectionRequest.current)return;currentID.current=sid;follow.current=true;setCurrent(reconciled(value));setEvents(value.events);setText(draft.current[sid] || '');setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});panels.closeDrawer('sessions');}
-    catch(e){if(request!==selectionRequest.current)return;if(propagate)throw e;setError(String(e));}
-    finally{if(request===selectionRequest.current)selectionRequest.current=null;}
+    try {
+      const value=await api(`/sessions/${sid}`);
+      if(request!==selectionRequest.current)return;
+      // Successful navigation resolves read errors, never an uncertain write.
+      setSelectionError('');
+      setStartupError('');
+      currentID.current=sid;
+      follow.current=true;
+      setCurrent(reconciled(value));
+      setEvents(value.events);
+      setText(draft.current[sid] || '');
+      setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});
+      panels.closeDrawer('sessions');
+    }catch(e){
+      if(request!==selectionRequest.current || !paired())return;
+      const message=created
+        ? `Session created, but it could not be opened. Select it in Sessions to try again. ${String(e)}`
+        : String(e);
+      if(propagate)throw created ? new Error(message) : e;
+      setSelectionError(message);
+    }finally{
+      if(request===selectionRequest.current)selectionRequest.current=null;
+    }
   }
   async function create(propagate=false){
     const request={sid:null};
@@ -177,7 +199,7 @@ export function App() {
         setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
         setError(`Session created. Could not refresh the session list. ${String(e)}`);
       }
-      if(selectionRequest.current===request)await select(session.id,propagate);
+      if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
     }catch(e){
       if(propagate)throw e;
       setError(String(e));
@@ -198,7 +220,7 @@ export function App() {
         const list=await loadSessions();
         if(disposed || !list)return;
         setSessions(list);
-        if(list.length) await select(list[0].id, true);
+        if(list.length) await select(list[0].id,{propagate:true});
         else await create(true);
       }catch(e){if(!disposed)setStartupError(String(e));}
     })();
@@ -442,7 +464,11 @@ export function App() {
           {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
           {busy&&<div class="generating" role="status"><span class="stream-cursor">▍</span>{state}</div>}
         </div>
-        <div class="composer-area">{error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+        <div class="composer-area">
+          {selectionError&&<div class="banner error" role="alert">{selectionError}
+            <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
+          </div>}
+          {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
           <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(Array.from(e.dataTransfer?.files || []));}}>
             {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map((image,i)=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" aria-label={`Remove ${image.file.name}`} onClick={()=>setImages(old=>{URL.revokeObjectURL(old[i].url);return old.filter((_,n)=>i!==n);})}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
             <div class="composer-row">
