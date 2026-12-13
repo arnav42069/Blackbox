@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 22 — Recover unreadable saved image previews
-Issue: saved-image-isolation
+Phase: 23 — Stop downloading images after leaving a session
+Issue: obsolete-image-download
 Consecutive failures: 0
 Lease owner: 1715e76a-6c3b-4ba1-9dff-da5a0d530b08
 Lease expires UTC: 2026-12-13T14:50:04Z
 
 ## Next prompt
 
-Extend tests/e2e/session-images.spec.ts with a held image GET resolved after navigation, a 503 followed by a 401 on manual retry and two failed images in one message. Verify stale URLs are released, the next draft stays private, pairing takes priority and each Retry image button identifies its position and reloads only that image.
+Update the held attachment GET test in tests/e2e/session-images.spec.ts to capture only the request abort status. Navigate away while the image is pending and require cancellation before releasing the response. Verify no stale image, alert or remaining object URL. Pass an AbortSignal from the Image effect in frontend/src/components/Messages.tsx through attachment in frontend/src/api.ts, retaining authenticated request and pairing checks. Run the saved image suite and build.
 
-## Phase 22 backlog — Recover unreadable saved image previews
+## Phase 23 backlog — Stop downloading images after leaving a session
 
-Goal — users can recover a saved image when the browser receives unreadable data, without resending the message.
+Goal — users switching conversations stop unnecessary image transfers and keep the new session isolated.
 
-1. Done in 2b3acc5. Decode failures now offer a manual retry. The API returns an object URL for any successful blob response. The original Image component only handled rejected downloads. Verify a successful response with invalid image bytes and a valid retry.
-2. Check object URL cleanup on failure, retry and navigation. Verify late results cannot affect the new session. Preserve pairing expiration and avoid automatic retries.
-3. Check multiple saved images. Each image currently has the same alt text and Retry image label. Distinguish positions when necessary and verify retry affects only the selected attachment. Run the build, unit tests and focused image checks.
+1. The late navigation case currently allocates and revokes a blob URL after leaving. The effect marks itself disposed but the fetch has no signal. Test cancellation and release on navigation.
+2. Check an interrupted retry. Only the abandoned image request should stop. A later attempt must have a fresh signal and an active 401 must still expire pairing.
+3. Verify normal downloads, malformed image recovery, and multi-image selection. Check the frontend build, unit tests and focused browser suite.
+
+## Phase 22 results
+
+Done in 2b3acc5 and 168df3b. Decode errors expose a manual retry. Tests verified URL disposal, delayed image isolation, pairing expiry and independently labeled retries for multiple images. The original single-image labels remain unchanged.
 
 ## Phase 21 results
 
@@ -99,9 +103,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Navigation and pairing tests passed on 2b3acc5. The two-image fixture showed identical Retry image labels. Its first assertion also counted Copy message and now targets only retry buttons. Local frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts add position and total for multiple images. Check all saved image cases plus the original clipboard preview before publishing.
+Last verified code 168df3b. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. A fixture counted the unrelated Copy button. Scoping the locator to retry controls corrected that assertion. Frontend build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g 'saved image|clipboard image preview' (5 passed) and git diff --check passed.
 
-Last verified code 2b3acc5. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. The invalid 200 PNG previously had no retry. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'unreadable saved image|clipboard image preview' passed both cases. Verified URL cleanup and two GETs without message replay.
+Previous milestone 2b3acc5. Changed frontend/src/components/Messages.tsx and tests/e2e/session-images.spec.ts. The invalid 200 PNG previously had no retry. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'unreadable saved image|clipboard image preview' passed both cases. Verified URL cleanup and two GETs without message replay.
 
 Previous milestone 5b26199. Both duplicate name tests failed before the change to frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed), npm run test:e2e -- session-images mobile-scroll -g 'equally named|duplicate attachment names|pending submission|keyboard removal|mobile draft controls' (6 passed) and git diff --check passed.
 
