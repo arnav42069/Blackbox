@@ -1,22 +1,22 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 30 — Isolate browser test runs
-Issue: browser-fixture-isolation
+Issue: rotation-offset
 Consecutive failures: 0
-Lease owner: 850fc5b4-f187-4b26-b5ec-33f66d810ba6
-Lease expires UTC: 2026-12-13T19:40:40Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Inspect frontend/playwright.config.ts, tests/e2e/server.py and helpers.ts plus QA launch scripts for BLACKBOX_E2E_RUNTIME. Derive a separate default test runtime for each port while preserving explicit overrides and existing default-port behavior. Verify two simultaneous synthetic test servers with distinct ports and report directories.
+Run mobile-scroll with the landscape swipes filter in isolated Chromium repetitions. Measure numeric transcript offsets before and after rotation and drawer close. Distinguish ongoing inertial scroll from layout shifts. Preserve assertions and fix only a demonstrated cause.
 
 ## Phase 30 backlog
 
 Goal — reliable browser checks for users of parallel local workspaces without sharing pairing files.
 
-1. Parallel comparison on separate ports reused .runtime, causing a 401 and missing pairing files. Verify runtime defaults and isolate test server files. Never print pairing data.
-2. Keep explicit QA paths working. Check both runners pass and clean up their own files.
+1. Done in 67ded03. Parallel Playwright ports now use separate runtime directories by default.
+2. Both parallel checks passed and removed pairing files. Explicit QA paths and port 8876 defaults are unchanged.
 3. Investigate intermittent mobile-scroll rotation offset with isolated repetitions and numeric scroll measurements. Keep assertions intact.
 
 ## Phase 29 results
@@ -131,7 +131,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 310c896. Changed frontend/src/components/Activity.tsx, frontend/src/styles/components.css and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy (5 passed in combined run), mobile-scroll (5 passed with isolated runtime), git diff --cached --check passed. Initial rotation offset failed once and passed targeted retry. Concurrent comparison had drawer and fixture failures. Isolated 32da4bb rotation passed twice. Physical Safari still deferred.
+Last verified code 67ded03. Changed frontend/playwright.config.ts. Concurrent npm run test:e2e -- activity-copy -g 'evidence copy handles' on ports 8917 and 8918 passed once each. Verified independent directories and cleanup, git diff --check passed. Rotation investigation remains open.
+
+Previous milestone 310c896. Changed frontend/src/components/Activity.tsx, frontend/src/styles/components.css and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy (5 passed in combined run), mobile-scroll (5 passed with isolated runtime), git diff --cached --check passed. Initial rotation offset failed once and passed targeted retry. Concurrent comparison had drawer and fixture failures. Isolated 32da4bb rotation passed twice. Physical Safari still deferred.
 
 Previous milestone 32da4bb. Changed frontend/src/components/Activity.tsx, Messages.tsx, useClipboard.ts and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy message-copy (7 passed), then activity-copy including late feedback (2 passed), git diff --cached --check passed.
 
