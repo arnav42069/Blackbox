@@ -51,6 +51,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Reproduced three defects at 3002dd1 with npm run test:e2e -- session-selection -g 'stale list|delayed creation'. The old list hid a new row (3 instead of 4) and restored a mocked deletion (6 instead of 5). A delayed create initiated a detail fetch after a manual choice. Changes under verification in frontend/src/app.tsx and tests/e2e/session-selection.spec.ts remain local. Invalidate older list reads using one revision guard across startup, refresh and deletion. Reserve the selection request slot for a pending create and only auto-select if it still owns the slot. Never retry a POST automatically. Rebuild, run frontend unit tests and repeat selection, deletion and delayed-send cases.
+
 Last verified code 1567f97. In frontend, npm run test:e2e -- session-selection session-deletion passed 7 cases.
 
 Previous milestone 80d75c7. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
