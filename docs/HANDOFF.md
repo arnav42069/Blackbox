@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 18 — Preserve delivery warnings during background updates
 Issue: stream-refresh-and-uncertain-delivery
 Consecutive failures: 0
-Lease owner: e607fe75-2f88-48cc-92ae-ec936c158284
-Lease expires UTC: 2026-12-13T14:20:44Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Extend tests/e2e/mobile-reconnection.spec.ts with a committed message whose response is dropped. Hold a background session detail GET triggered by run completion until the uncertain delivery alert appears, then fail that GET with 503. Assert delivery guidance remains visible, the GET diagnostic is available, and only one POST occurred. If reproduced, separate background read errors from write errors in frontend/src/app.tsx. Never retry a write. Run the targeted test and the existing response-loss and message-refresh cases.
+Resume the local failing test named background refresh failure preserves uncertain message delivery in tests/e2e/mobile-reconnection.spec.ts, or recreate it if absent. Use route.fetch to commit a fixture message then abort the POST response. Hold a background session detail GET triggered by run completion until the uncertain delivery alert appears, then fail that GET with 503. Assert delivery guidance remains visible, the GET diagnostic is available, and only one POST occurred. The failure is confirmed. Separate background read errors from write errors in frontend/src/app.tsx. Never retry a write. Run the targeted test and the existing response-loss and message-refresh cases.
 
 ## Phase 18 backlog — Preserve delivery warnings during background updates
 
 Goal — users can tell whether a message might already have been saved even when live updates also fail.
 
-1. Check the completion handler. It still sends detail and list GET failures to setError, shared with uncertain POST outcomes. The response-loss test reloads before exercising a delayed failure. Reproduce that overlap and keep both notices, one saved message and no replay.
+1. Reproduced on 91e9778. Correct the completion handler. It still sends detail and list GET failures to setError, shared with uncertain POST outcomes. The response-loss test reloads before exercising a delayed failure. Keep both notices, one saved message and no replay.
 2. Check navigation during background reads. The detail success path checks the active session, but the error path does not. Delay a 503 until a new session opens and ensure the new draft receives no stale warning. Check pairing expiration keeps priority.
 3. Verify recovery. Successful refresh of the affected data should clear its read diagnostic while leaving uncertainty visible until checked or dismissed. Confirm list and detail failures separately and run the frontend build, unit tests and focused browser suite.
 
@@ -82,6 +82,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Phase 18 baseline on 91e9778. In frontend, npm run test:e2e -- mobile-reconnection -g 'background refresh failure' reproduced the defect. The delivery alert appeared before releasing the held GET. After the 503 diagnostic appeared there were zero delivery alerts instead of one. The reload and no-replay assertions have not yet run in this case. The test remains local and uncommitted. No repair attempts yet. Preserve the local file on the next run.
 
 Last verified code 91e9778. frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Detail and list failures reproduced as generic errors before the fix. Frontend build and npm test (14 passed). npm run test:e2e -- message-refresh mobile-reconnection paste-image -g 'confirmed message|delayed refresh failure|response loss after|clipboard image preview' passed all 6. Both recovery tests also passed with explicit successful list-response checks. git diff HEAD --check passed.
 
