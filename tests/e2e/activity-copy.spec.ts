@@ -84,3 +84,47 @@ test('late evidence feedback cannot follow a changed card or session', async ({ 
   });
   await expect(cards.first().getByRole('status')).toBeEmpty();
 });
+
+const longOutput = { ...finished, stdout: 'sample line\n'.repeat(45) };
+
+test('expansion tracks overflowing output and keeps keyboard focus', async ({ page }) => {
+  const cards = await openActivity(page, longOutput);
+  const output = cards.first().locator('pre').last();
+  const expand = cards.first().getByRole('button', { name: 'Expand', exact: true });
+  await expect(expand).toBeVisible();
+  const collapsed = await output.evaluate(el => el.clientHeight);
+  await expand.press('Enter');
+  const collapse = cards.first().getByRole('button', { name: 'Collapse', exact: true });
+  await expect(collapse).toBeFocused();
+  expect(await output.evaluate(el => el.clientHeight)).toBeGreaterThan(collapsed);
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await expect(collapse).toHaveAttribute('aria-controls', (await output.getAttribute('id'))!);
+  await expect(cards.last().getByRole('button', { name: 'Expand' })).toHaveAttribute('aria-expanded', 'false');
+  await collapse.press('Space');
+  await expect(expand).toBeFocused();
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await openActivity(page, { ...finished, event_id: 3 });
+  await expect(output).toHaveText(finished.stdout);
+  await expect(expand).toHaveCount(0);
+  await expect(cards.first().getByRole('button', { name: 'Copy evidence' })).toBeVisible();
+});
+
+test.describe('touch activity', () => {
+  test.use({ hasTouch: true });
+  test('full output has no redundant expansion action', async ({ page }) => {
+    const card = (await openActivity(page, longOutput)).first();
+    const output = card.locator('pre').last();
+    expect(await output.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(card.getByRole('button', { name: 'Expand' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Copy evidence' })).toBeVisible();
+  });
+});
+
+test('widening activity removes a redundant expand button', async ({ page }) => {
+  const card = (await openActivity(page, { ...finished, stdout: 'sample '.repeat(95) })).first();
+  const expand = card.getByRole('button', { name: 'Expand', exact: true });
+  await expect(expand).toBeVisible();
+  await page.getByRole('separator', { name: 'Resize Live Activity' }).press('End');
+  await expect(expand).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Copy evidence' })).toBeVisible();
+});

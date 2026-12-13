@@ -48,8 +48,10 @@
 .tool-card header {font-size:11px; color:var(--bt-accent); margin-bottom:8px;}
 .tool-card.success header {color:var(--bt-green);}
 .tool-card.denied header,.tool-card.failed header {color:var(--bt-red);}
-.tool-card pre {padding:6px; max-height:560px; overflow:auto;}
-.tool-card pre.collapsed {max-height:240px;}
+.tool-card pre {--collapsed-height:240px; padding:6px; max-height:560px; overflow:auto;}
+@media not all and (pointer:coarse) {
+  .tool-card pre.collapsed {max-height:var(--collapsed-height);}
+}
 .tool-card .copy {font-size:10px; padding:3px 6px;}
 label.field {display:flex; flex-direction:column; gap:6px; margin:12px 0; color:var(--text-secondary);}
 .modal h2 {font:16px var(--mono); color:var(--bt-accent); margin:0 0 16px;}

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useClipboard } from './useClipboard';
 import { api } from '../api';
 
@@ -10,8 +10,45 @@ function CopyEvidence({tool, revision}: {tool: object, revision: number}) {
   </>;
 }
 
+function EvidenceOutput({tool, revision}: {tool: any, revision: number}) {
+  const id = useId();
+  const output = useRef<HTMLPreElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(false);
+  const text = [tool.stdout || tool.chunks, tool.stderr,
+    tool.evidence?.length ? JSON.stringify(tool.evidence, null, 2) : '',
+  ].filter(Boolean).join('\n');
+
+  useLayoutEffect(() => {
+    const el = output.current!;
+    function measure() {
+      if (!el.clientHeight) return;
+      const style = getComputedStyle(el);
+      const limit = parseFloat(style.getPropertyValue('--collapsed-height'));
+      const available = style.maxHeight !== 'none' &&
+        (el.scrollHeight > el.clientHeight || el.offsetHeight > limit);
+      setCanExpand(available);
+      if (!available) setExpanded(false);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, [text]);
+
+  return <>
+    <pre ref={output} id={id} class={expanded ? '' : 'collapsed'}>{text}</pre>
+    <div class="row">
+      {canExpand && <button class="copy" type="button" aria-expanded={expanded}
+        aria-controls={id} onClick={() => setExpanded(value => !value)}>
+        {expanded ? 'Collapse' : 'Expand'}
+      </button>}
+      <CopyEvidence tool={tool} revision={revision}/>
+    </div>
+  </>;
+}
+
 export function Activity({events, sid, onError, hostAssessment}: {events:any[],sid:string,onError:(v:string)=>void,hostAssessment?: any}) {
-  const [expanded, setExpanded] = useState<Record<string,boolean>>({});
   const revisions = new Map<string, number>();
   const tools = new Map<string,any>();
   const activeRun = events.findLast(event => event.type === 'run_started')?.run_id;
@@ -75,10 +112,8 @@ export function Activity({events, sid, onError, hostAssessment}: {events:any[],s
       <p>{tool.summary || (tool.status==='running' ? 'Executing real tool…' : '')}</p>
       {tool.error&&<details class="tool-recovery"><summary>{tool.error.kind} · {tool.error.code}</summary><p>{tool.error.message}</p>{tool.error.suggestions?.map((item:string)=><p key={item}>{item}</p>)}{tool.error.previous_evidence_id&&<small>Prior evidence {tool.error.previous_evidence_id}</small>}</details>}
       <small>Exit {tool.exit_code ?? '—'} · {tool.elapsed_ms ?? 0} ms{tool.truncated ? ' · TRUNCATED' : ''}</small>
-      {(tool.stdout || tool.stderr || tool.chunks || tool.evidence?.length>0) && <>
-        <pre class={expanded[tool.id] ? '' : 'collapsed'}>{[tool.stdout || tool.chunks,tool.stderr,tool.evidence?.length ? JSON.stringify(tool.evidence,null,2) : ''].filter(Boolean).join('\n')}</pre>
-        <div class="row"><button class="copy" onClick={()=>setExpanded({...expanded,[tool.id]:!expanded[tool.id]})}>{expanded[tool.id]?'Collapse':'Expand'}</button><CopyEvidence key={sid} tool={tool} revision={revisions.get(tool.id)!}/></div>
-      </>}
+      {(tool.stdout || tool.stderr || tool.chunks || tool.evidence?.length>0) &&
+        <EvidenceOutput key={sid} tool={tool} revision={revisions.get(tool.id)!}/>}
     </article>)}
     {events.filter(e=>['run_started','assistant_status','assistant_progress','run_finished','run_failed','run_cancelled','scope_required','completion_review','metrics','execution_plan','image_observations','scan_reused','goal_plan','goal_observation','goal_checkpoint','goal_state','target_preflight','target_context_changed'].includes(e.type)).slice(-30).map(e=><div key={e.event_id} class={`log-entry ${e.type==='run_failed'?'error':''}`}><time>{new Date(e.ts*1000).toLocaleTimeString()}</time> {e.type.replaceAll('_',' ')}<div>{e.message || e.text || e.value || e.reason || e.phase || (e.type==='image_observations'?'Visual transcription; not independently verified':'') || (e.type==='metrics'?`${e.tool_calls} tools · ${e.http_requests} HTTP requests`:'')}</div>{e.goal && <details><summary>Inspect goal checkpoint</summary><pre>{JSON.stringify(e.goal,null,2)}</pre></details>}{e.action && <pre>{JSON.stringify(e.action,null,2)}</pre>}{e.observation && <pre>{JSON.stringify(e.observation,null,2)}</pre>}{e.plan && <details><summary>Inspect execution plan</summary><pre>{JSON.stringify(e.plan,null,2)}</pre></details>}{e.observations && <details><summary>Inspect image observations</summary><pre>{JSON.stringify({observations:e.observations,findings:e.findings},null,2)}</pre></details>}</div>)}
   </div>;
