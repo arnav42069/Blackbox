@@ -1,15 +1,15 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 22 — Recover unreadable saved image previews
 Issue: saved-image-decode-recovery
 Consecutive failures: 0
-Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
-Lease expires UTC: 2026-12-13T14:40:44Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts stub a saved session message with one attachment. Return HTTP 200 with unreadable PNG bytes on the first attachment GET, then a valid PNG. Verify the broken image offers Retry image, a manual retry decodes successfully, exactly two GETs occur, the draft survives and no POST occurs. If reproduced, handle image decode failures in frontend/src/components/Messages.tsx and test URL cleanup.
+Resume the local test named unreadable saved image can be retried without sending a message in tests/e2e/session-images.spec.ts. If missing, stub a saved session message with one attachment. Return HTTP 200 with unreadable PNG bytes on the first attachment GET, then a valid PNG. Verify the broken image offers Retry image, a manual retry decodes successfully, exactly two GETs occur, the draft survives and no POST occurs. Reproduced on 5b26199. Handle image decode failures in frontend/src/components/Messages.tsx and test URL cleanup.
 
 ## Phase 22 backlog — Recover unreadable saved image previews
 
@@ -98,6 +98,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Phase 22 baseline on 5b26199. In frontend npm run test:e2e -- session-images -g 'unreadable saved image' loaded the saved message but found no Retry image button after the unreadable 200 response. No fix attempts yet. The new test is local and uncommitted. Retry, URL cleanup and no-replay checks remain open.
 
 Last verified code 5b26199. Both duplicate name tests failed before the change to frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed), npm run test:e2e -- session-images mobile-scroll -g 'equally named|duplicate attachment names|pending submission|keyboard removal|mobile draft controls' (6 passed) and git diff --check passed.
 
