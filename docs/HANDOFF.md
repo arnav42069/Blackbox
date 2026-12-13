@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 35 — Explain rejected image attachments
-Issue: empty-image-validation
+Phase: 36 — Keep model changes scoped to their session
+Issue: model-patch-race
 Consecutive failures: 0
 Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
 Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
-Add a zero-byte PNG case to session-images.spec.ts across mixed paste, picker and drop. Reject empty files in attachmentError before creating URLs. Preserve valid siblings for picker and drop and atomic mixed paste behavior.
+Add tests in tests/e2e/model-selection.spec.ts using a synthetic second model and a delayed PATCH. Check late rejection after navigation and attempted submission while the choice is unresolved. Intercept writes and use no model provider.
 
-## Phase 35 backlog
+## Phase 36 backlog
 
-Goal — users receive actionable feedback before trying to send an unusable attachment.
+Goal — users can tell which model will receive a draft and will not see stale errors in another session.
 
-1. app.tsx accepts zero-byte image files that storage/images.py cannot decode. Verify no URL allocation or text changes for a rejected mixed paste.
-2. Active-run drops currently prevent navigation but silently discard files. Reproduce and show a retry warning while keeping the existing startup and submission locks.
-3. Check selection, previous attachments, retry and session boundaries with frontend build, unit and browser tests.
+1. app.tsx model() guards the success update by session but sends failures to a global banner. Reproduce a delayed rejection after switching sessions and keep same-session failure visible.
+2. Pending model changes leave the selector and submission paths enabled. Prevent conflicting changes and sends only for that session while preserving editing and navigation.
+3. Check rejection, successful retry and draft persistence with build, units and browser tests.
+
+## Phase 35 results
+
+Done in 56ba8cc. Empty images are rejected before creating preview URLs. Mixed paste remains atomic and valid picker or drop siblings are retained. Busy drops now explain when to retry.
 
 ## Phase 34 results
 
@@ -151,9 +155,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Phase 35 local work in frontend/src/app.tsx and tests/e2e/session-images.spec.ts adds zero-byte validation, mixed paste rollback checks, picker and drop sibling preservation and a busy-drop retry warning. Run npm run build, npm test and npm run test:e2e -- session-images paste-image before publishing.
+Last verified code 56ba8cc. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. All four new scenarios failed on d2f011b. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image (31 passed) and git diff --cached --check passed.
 
-Last verified code d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
+Previous milestone d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
 
 Previous milestone 2c86291. Changed frontend/src/app.tsx and tests/e2e/paste-image.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- paste-image session-images -g "text-only paste|mixed paste|clipboard image preview" (7 passed) and git diff --cached --check passed.
 
