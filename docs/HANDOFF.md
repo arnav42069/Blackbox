@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 17 — Reliable message delivery feedback
-Issue: confirmed-message-refresh
+Phase: 18 — Preserve delivery warnings during background updates
+Issue: stream-refresh-and-uncertain-delivery
 Consecutive failures: 0
 Lease owner: e607fe75-2f88-48cc-92ae-ec936c158284
 Lease expires UTC: 2026-12-13T14:20:44Z
 
 ## Next prompt
 
-Add tests/e2e/message-refresh.spec.ts with stubbed successful message receipt followed by a 503 on either the session detail or list GET. Assert the submitted draft clears once, the alert says Message saved with a specific diagnostic and a Refresh session button retries reads only. Preserve a new draft and one message POST. Check a delayed response after navigation and a 401. Use frontend/src/app.tsx and preserve lost-response warnings.
+Extend tests/e2e/mobile-reconnection.spec.ts with a committed message whose response is dropped. Hold a background session detail GET triggered by run completion until the uncertain delivery alert appears, then fail that GET with 503. Assert delivery guidance remains visible, the GET diagnostic is available, and only one POST occurred. If reproduced, separate background read errors from write errors in frontend/src/app.tsx. Never retry a write. Run the targeted test and the existing response-loss and message-refresh cases.
 
-## Phase 17 backlog — Reliable message delivery feedback
+## Phase 18 backlog — Preserve delivery warnings during background updates
 
-Goal — protect unsent drafts and help users avoid duplicate submissions when the network or a refresh fails.
+Goal — users can tell whether a message might already have been saved even when live updates also fail.
 
-1. Done in d900312. Missing or blank run IDs no longer clear the draft. Unreadable successful writes display uncertain delivery guidance. Explicit rejection and real image receipt checks passed.
-2. Distinguish confirmed writes from refresh failures. The same catch handles the message POST, detail GET and list GET. Simulate a valid receipt then a 503 on each read. State that the message was saved, preserve the underlying diagnostic, clear the submitted draft only once and allow read recovery without another POST.
-3. Check session and pairing boundaries. Hold the follow-up read across navigation, fail it and verify the new session keeps its draft with no stale warning. A 401 must still show pairing expiration. Check existing response-loss and real image submission tests.
+1. Check the completion handler. It still sends detail and list GET failures to setError, shared with uncertain POST outcomes. The response-loss test reloads before exercising a delayed failure. Reproduce that overlap and keep both notices, one saved message and no replay.
+2. Check navigation during background reads. The detail success path checks the active session, but the error path does not. Delay a 503 until a new session opens and ensure the new draft receives no stale warning. Check pairing expiration keeps priority.
+3. Verify recovery. Successful refresh of the affected data should clear its read diagnostic while leaving uncertainty visible until checked or dismissed. Confirm list and detail failures separately and run the frontend build, unit tests and focused browser suite.
+
+## Phase 17 results
+
+Done in d900312 and 91e9778. The client requires a run ID before clearing a submitted draft. Invalid receipts preserve text and images. Confirmed writes with a failed detail or list read now offer Refresh session. Recovery reads preserve the next draft and never repeat the POST. A delayed error after navigation and pairing expiry passed.
 
 ## Phase 16 results
 
@@ -79,9 +83,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At 9fd091f both simulated follow-up 503s showed only a generic read failure after clearing the draft. Local frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts changes separate confirmed-message refresh warnings and retry only GET requests. Invalidate pending read results on navigation, pairing expiration and subsequent submissions. Verify both failure paths, delayed navigation and 401 pairing expiry before publishing.
+Last verified code 91e9778. frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Detail and list failures reproduced as generic errors before the fix. Frontend build and npm test (14 passed). npm run test:e2e -- message-refresh mobile-reconnection paste-image -g 'confirmed message|delayed refresh failure|response loss after|clipboard image preview' passed all 6. Both recovery tests also passed with explicit successful list-response checks. git diff HEAD --check passed.
 
-Last verified code d900312. Three cases reproduced before the fix in frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image mobile-reconnection -g 'unconfirmed message receipt|pending submission|clipboard image preview|response loss after' (6 passed). git diff --check passed.
+Previous milestone d900312. Three cases reproduced before the fix in frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image mobile-reconnection -g 'unconfirmed message receipt|pending submission|clipboard image preview|response loss after' (6 passed). git diff --check passed.
 
 Previous milestone 4d39b58. Added duplicate filename, URL disposal and pointer coverage in tests/e2e/session-images.spec.ts. In frontend npm run test:e2e -- session-images passed all 10 cases. git diff --check passed.
 
