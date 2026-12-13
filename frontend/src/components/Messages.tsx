@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { attachment } from '../api';
@@ -69,7 +69,11 @@ function Markdown({content}:{content:string}) {
     setNotice('');
     return () => { latestCopy.current++; };
   }, [content]);
-  if (!content?.trim()) return null;
+  const html = useMemo(() => {
+    if (!content?.trim()) return null;
+    return DOMPurify.sanitize(marked.parse(content,{async:false,renderer}) as string,{FORBID_TAGS:['img','style','iframe','form','input','video','audio'],FORBID_ATTR:['style']});
+  }, [content]);
+  if (html === null) return null;
   async function copy(text:string){
     if (!text.trim()) return;
     const attempt = ++latestCopy.current;
@@ -84,7 +88,7 @@ function Markdown({content}:{content:string}) {
   return <><div class="markdown" onClick={e=>{
     const button=(e.target as HTMLElement).closest('.copy-code');
     if(button)copy(button.parentElement?.querySelector('code')?.textContent || '');
-  }} dangerouslySetInnerHTML={{__html:DOMPurify.sanitize(marked.parse(content,{async:false,renderer}) as string,{FORBID_TAGS:['img','style','iframe','form','input','video','audio'],FORBID_ATTR:['style']})}}/>
+  }} dangerouslySetInnerHTML={{__html:html}}/>
     <button class="copy-message" onClick={()=>copy(content)}>Copy message</button><small role="status">{notice}</small></>;
 }
 

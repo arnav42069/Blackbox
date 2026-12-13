@@ -4,7 +4,7 @@ import { test, expect } from './helpers';
 const code = '  x < 2 && y > 3\n  "sample"  ';
 const markdown = '**Example**\n\n~~~js\n' + code + '\n~~~\n';
 
-async function openMessages(page: Page) {
+async function openMessages(page: Page, lastContent = markdown) {
   await page.route('**/api/sessions/*/attachments/fixture', route => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
@@ -12,7 +12,7 @@ async function openMessages(page: Page) {
   await page.route('**/api/sessions/*', async route => {
     const response = await route.fetch();
     const session = await response.json();
-    session.messages = ['', '~~~\n   \n~~~', markdown].map((content, index) => ({
+    session.messages = ['', '~~~\n   \n~~~', lastContent].map((content, index) => ({
       id: 'fixture-' + index, role: 'user', content, metadata: {}, created_at: index + 1,
       attachment_ids: index === 0 ? ['fixture'] : [],
     }));
@@ -72,4 +72,29 @@ test('late copy failure cannot replace a newer successful copy notice', async ({
   });
   expect(await pending.evaluate(state => state.calls())).toBe(2);
   await expect(message.getByRole('status')).toHaveText('Copied');
+});
+
+test('typing skips unchanged Markdown and new content is still sanitized', async ({ page }) => {
+  const count = await page.evaluateHandle(() => {
+    let parses = 0;
+    const parse = DOMParser.prototype.parseFromString;
+    DOMParser.prototype.parseFromString = function (source, type) {
+      if (String(source).includes('FixtureMarker')) parses++;
+      return parse.call(this, source, type);
+    };
+    return () => parses;
+  });
+  const message = (await openMessages(page, '**FixtureMarker**')).last();
+  await expect(message.locator('strong')).toHaveText('FixtureMarker');
+  const baseline = await count.evaluate(read => read());
+  expect(baseline).toBeGreaterThan(0);
+  const input = page.getByLabel('Message', { exact: true });
+  await input.pressSequentially('draft');
+  await expect(input).toHaveValue('draft');
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const extra = await count.evaluate(read => read()) - baseline;
+  await openMessages(page, '**FixtureMarker changed** <input type="text">');
+  await expect(message.locator('strong')).toHaveText('FixtureMarker changed');
+  await expect(message.locator('input')).toHaveCount(0);
+  expect(extra).toBe(0);
 });
