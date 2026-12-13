@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 20 — Keep desktop drafts usable in short windows
-Issue: short-desktop-preview-overflow
+Phase: 21 — Distinguish duplicate attachment names for screen readers
+Issue: duplicate-attachment-names
 Consecutive failures: 0
 Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
 Lease expires UTC: 2026-12-13T14:40:44Z
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts check a 12-line unsent draft with four previews and a fifth-image warning at 1100x480, 1440x900 and 800x400 with a desktop pointer. Verify Message and RUN stay within the viewport across resizes, URLs and caret survive, and dismissing and removing one preview sends nothing. If clipping reproduces, adjust frontend/src/styles/layout.css and run the build, unit tests and desktop and mobile viewport regressions.
+In tests/e2e/session-images.spec.ts change the duplicate draft.png removal test to target the second preview and Remove button by unique accessible names instead of nth(1). Expect attachment position and total on duplicates. Confirm the surviving unique name loses its qualifier, only the selected URL is revoked and the draft and caret are preserved. Fix in frontend/src/app.tsx and run focused tests, build and unit tests.
 
-## Phase 20 backlog — Keep desktop drafts usable in short windows
+## Phase 21 backlog — Distinguish duplicate attachment names for screen readers
 
-Goal — users can edit and send attachment drafts in a short desktop window without losing controls below the fold.
+Goal — users can select the correct attachment to remove even when two files share a name.
 
-1. Verify desktop overflow. The workbench clips overflow and the scrollable draft area currently applies only to coarse pointers. Test wrapped previews, multiline text, focus and alert controls across resizes.
-2. Check keyboard access when preview rows overflow. Tab through the removal controls and back to Message. Verify focused buttons are inside the visible area, no page scroll and no lost draft.
-3. Verify short-window behavior with existing workspace panels and touch recovery tests, preserving access to session tools.
+1. The current alt text and removal labels use only file.name. The duplicate preview test needs ordinal DOM lookup. Verify distinct names for both previews and removal buttons, while keeping existing unique names.
+2. Check that names reflect the new order after an earlier item is removed. Use a second example with a distinct leading file and two identically named files. Verify the same preview URLs remain associated with the correct labels.
+3. Verify pending submission locks, keyboard focus and mobile removal controls with the new names. Keep filenames local and do not modify the upload payload.
+
+## Phase 20 results
+
+Done in 9c51a47. The textarea extended past the 480px window to 578.7px. The warning and preview area now scrolls for desktop and touch pointers. Desktop resizing retained text, caret and URLs. Keyboard traversal exposed all four Remove controls without sending a message.
 
 ## Phase 19 results
 
@@ -91,11 +95,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At f931c9e the desktop textarea reached 578.7px in a 480px window. Local frontend/src/styles/layout.css changes extend the scrollable preview area to desktop pointers. In tests/e2e/session-images.spec.ts exercise the three window sizes, Tab through all four Remove buttons and press Enter on the last. Check viewport containment, focus restoration, no POST and retained URLs. Verify build, unit tests, desktop, touch and panel regressions before publishing.
+Last verified code 9c51a47. Changed frontend/src/styles/layout.css and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images mobile-scroll workspace-panels mobile-reconnection -g 'short desktop|mobile draft controls|keyboard resize and narrow|mobile warning recovery|keyboard removal' (6 passed). git diff --check passed.
 
-On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed before the fix and passed on 2a452de.
-
-Last verified code 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
+Previous milestone 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
 
 Previous milestone 29e6e6d. tests/e2e/mobile-scroll.spec.ts rotated from both orientations and back, retaining all preview URLs, focus and caret. npm run test:e2e -- mobile-scroll -g 'mobile draft controls' passed both cases. git diff --check passed.
 
