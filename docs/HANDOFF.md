@@ -12,7 +12,7 @@ Profile local workspace planner latency using synthetic text only. Inspect scrip
 
 ## Recovery
 
-Last verified commit 29cf2f5. No pending edits. Run python -m pytest with PYTHONPATH=backend in the project environment. Keep private receipts outside Git.
+Latency probe added in scripts/qa_planner_latency.py with tests/unit/test_planner_latency.py. 17 unit tests passed. Next run python -m scripts.qa_planner_latency qwen2.5:0.5b on idle local Ollama. Record results and limits. Run python -m pytest with PYTHONPATH=backend in the project environment. Keep private receipts outside Git.
 
 ## Verified milestones
 
