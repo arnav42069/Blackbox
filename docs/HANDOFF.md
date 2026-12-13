@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 27 — Keyboard access to wide Markdown
-Issue: wide-code-keyboard
+Issue: wide-table-keyboard
 Consecutive failures: 0
-Lease owner: 22f175e8-bc39-4b8b-8bbb-bde44c1d1ebe
-Lease expires UTC: 2026-12-13T19:21:19Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Extend openMessages in tests/e2e/message-copy.spec.ts with a long unbroken code line. At a narrow viewport use Tab from Copy code and ArrowRight to verify the pre scrolls without moving the document. Measure first and fix only observed gaps.
+In tests/e2e/message-copy.spec.ts load a synthetic wide Markdown table via openMessages before resizing to 390px. Tab from a preceding link to the table, verify ArrowRight scrolls columns without moving the page. Check short content adds no tab stop. Fix only observed gaps and run focused browser tests.
 
 ## Phase 27 backlog
 
 Goal — keyboard users can reach offscreen code and table columns without losing the composer.
 
-1. components.css uses overflow:auto on pre with no explicit focus target. Test actual keyboard scrolling and page width at 390px.
+1. Done in a88d543. Wide code received keyboard focus and scrolled without page overflow at 390px in Chromium.
 2. Check a wide Markdown table similarly. Verify short blocks do not introduce needless tab stops and copy focus stays intact. Run build, unit tests and focused Playwright checks.
 
 ## Phase 26 results
@@ -118,7 +118,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code fcb799c. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy (4 passed), git diff --check passed.
+Last verified code a88d543. Only tests/e2e/message-copy.spec.ts changed. Initial setup timed out on the hidden mobile sessions drawer. Opening the fixture before resizing corrected setup. Frontend npm run test:e2e -- message-copy -g 'wide code' passed (1), git diff --check passed. Physical Safari remains deferred.
+
+Previous milestone fcb799c. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy (4 passed), git diff --check passed.
 
 Previous milestone 2adb5a3. Changed frontend/src/components/Messages.tsx and tests/e2e/message-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-copy (3 passed) and git diff --check passed.
 
