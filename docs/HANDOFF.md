@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 29 — Make evidence expansion meaningful
-Issue: activity-output-expansion
+Phase: 30 — Isolate browser test runs
+Issue: browser-fixture-isolation
 Consecutive failures: 0
 Lease owner: 850fc5b4-f187-4b26-b5ec-33f66d810ba6
 Lease expires UTC: 2026-12-13T19:40:40Z
 
 ## Next prompt
 
-Add synthetic long and short outputs to tests/e2e/activity-copy.spec.ts. Measure Expand on touch and desktop. Preserve uninterrupted touch scrolling, suppress no-op controls and expose desktop expansion state and controlled output.
+Inspect frontend/playwright.config.ts, tests/e2e/server.py and helpers.ts plus QA launch scripts for BLACKBOX_E2E_RUNTIME. Derive a separate default test runtime for each port while preserving explicit overrides and existing default-port behavior. Verify two simultaneous synthetic test servers with distinct ports and report directories.
 
-## Phase 29 backlog
+## Phase 30 backlog
 
-Goal — users can identify collapsible evidence and operate it without redundant controls.
+Goal — reliable browser checks for users of parallel local workspaces without sharing pairing files.
 
-1. Coarse pointers have max-height none on activity output. Check whether Expand has any effect. Preserve full touch output without an extra nested scroll area.
-2. Desktop short outputs currently show Expand too. Test meaningful expansion on long content, focus, aria-expanded and aria-controls with independent cards.
-3. Check changing output and resizing. Run build, unit, activity-copy and mobile scrolling tests.
+1. Parallel comparison on separate ports reused .runtime, causing a 401 and missing pairing files. Verify runtime defaults and isolate test server files. Never print pairing data.
+2. Keep explicit QA paths working. Check both runners pass and clean up their own files.
+3. Investigate intermittent mobile-scroll rotation offset with isolated repetitions and numeric scroll measurements. Keep assertions intact.
+
+## Phase 29 results
+
+Done in 310c896. Touch cards show full output. Desktop expansion appears only when needed, with keyboard focus, state and target linkage. Widening removes redundant actions.
 
 ## Phase 28 results
 
@@ -127,9 +131,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 32da4bb desktop expansion lacked aria-expanded. Touch output unexpectedly clipped because the later collapsed rule overrides coarse pointer styling. Local tests/e2e/activity-copy.spec.ts exercises both. In frontend/src/styles/components.css limit collapsed height to non-coarse pointers. In frontend/src/components/Activity.tsx measure visible output on resize and content change, scope state to card and session, and associate the toggle with its pre. Run build, unit, activity-copy and mobile-scroll.
+Last verified code 310c896. Changed frontend/src/components/Activity.tsx, frontend/src/styles/components.css and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy (5 passed in combined run), mobile-scroll (5 passed with isolated runtime), git diff --cached --check passed. Initial rotation offset failed once and passed targeted retry. Concurrent comparison had drawer and fixture failures. Isolated 32da4bb rotation passed twice. Physical Safari still deferred.
 
-Last verified code 32da4bb. Changed frontend/src/components/Activity.tsx, Messages.tsx, useClipboard.ts and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy message-copy (7 passed), then activity-copy including late feedback (2 passed), git diff --cached --check passed.
+Previous milestone 32da4bb. Changed frontend/src/components/Activity.tsx, Messages.tsx, useClipboard.ts and tests/e2e/activity-copy.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- activity-copy message-copy (7 passed), then activity-copy including late feedback (2 passed), git diff --cached --check passed.
 
 Previous milestone 1094078. Only tests/e2e/message-copy.spec.ts changed for this milestone. Frontend npm run test:e2e -- message-copy -g 'wide tables' passed once and git diff --check passed.
 
