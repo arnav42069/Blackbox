@@ -66,3 +66,24 @@ test('capability probe reports verified vision and structured tool failure',asyn
   await page.getByRole('button',{name:'RUN',exact:true}).click();
   await expect(page.locator('.message.assistant')).toContainText('red square');
 });
+
+test('text-only paste warns before truncation and leaves valid edits native', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const draft = 'a'.repeat(15999);
+  await input.fill(draft);
+  await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(3, 6));
+  const paste = (text: string) => input.evaluate((el, value) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', value);
+    const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, text);
+  expect(await paste('1\r\n34')).toBe(false);
+  expect(await paste('12345')).toBe(true);
+  await expect(page.getByRole('alert')).toContainText('16000');
+  await expect(input).toHaveValue(draft);
+  expect(await input.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 6]);
+  await page.keyboard.type('ok');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

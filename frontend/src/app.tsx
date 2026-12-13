@@ -627,6 +627,14 @@ export function App() {
               onPaste={e=>{
                 const items=Array.from(e.clipboardData?.items || [])
                   .filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
+                const input=e.currentTarget;
+                const pasted=e.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n') ?? '';
+                const {selectionStart,selectionEnd}=input;
+                if(pasted && input.value.length-(selectionEnd-selectionStart)+pasted.length>input.maxLength){
+                  e.preventDefault();
+                  setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
+                  return;
+                }
                 if(!items.length || !canAttach)return;
                 e.preventDefault();
                 const files: File[] = [];
@@ -638,13 +646,6 @@ export function App() {
                   }
                 } catch {
                   setInputError({kind:'file', message:'Could not read the clipboard images. Try again.'});
-                  return;
-                }
-                const input=e.currentTarget;
-                const pasted=e.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n') ?? '';
-                const {selectionStart,selectionEnd}=input;
-                if(pasted && input.value.length-(selectionEnd-selectionStart)+pasted.length>input.maxLength){
-                  setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
                   return;
                 }
                 if(addFiles(files,!!pasted) && pasted){
