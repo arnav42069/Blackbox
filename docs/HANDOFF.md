@@ -1,23 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 36 — Keep model changes scoped to their session
-Issue: model-patch-race
+Phase: 37 — Validate model change confirmation
+Issue: model-receipt
 Consecutive failures: 0
 Lease owner: 077f6d80-8f10-4545-95a8-0b881b4b7f6f
 Lease expires UTC: 2026-12-13T20:00:55Z
 
 ## Next prompt
 
-Add tests in tests/e2e/model-selection.spec.ts using a synthetic second model and a delayed PATCH. Check late rejection after navigation and attempted submission while the choice is unresolved. Intercept writes and use no model provider.
+Check that PATCH confirmation in frontend/src/app.tsx matches both session id and requested model before changing selection. Add malformed and mismatched receipt fixtures in model-selection.spec.ts and verify no repeated write.
 
-## Phase 36 backlog
+## Phase 37 backlog
 
-Goal — users can tell which model will receive a draft and will not see stale errors in another session.
+Goal — users retain a trustworthy selected model when a response is incomplete.
 
-1. app.tsx model() guards the success update by session but sends failures to a global banner. Reproduce a delayed rejection after switching sessions and keep same-session failure visible.
-2. Pending model changes leave the selector and submission paths enabled. Prevent conflicting changes and sends only for that session while preserving editing and navigation.
-3. Check rejection, successful retry and draft persistence with build, units and browser tests.
+1. backend/blackbox/app.py returns the session but app.tsx assumes any success has a valid model and marks it available. Require matching id and model and surface unconfirmed changes.
+2. Test keyboard Retry gating and explicit recovery without duplicate PATCH requests. Run build, units and model-selection.
+
+## Phase 36 results
+
+Done in 1f1bf22. Held PATCH baseline allowed conflicting input and leaked errors after navigation. Pending choices now gate model changes and submissions only for that session. Draft editing, switching and retry passed.
 
 ## Phase 35 results
 
@@ -155,9 +158,9 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On 56ba8cc a delayed model PATCH left the selector enabled and a rejection appeared after navigation. Local frontend/src/app.tsx tracks pending changes by session, gates model, Run, Enter and Retry and isolates change errors. Local tests/e2e/model-selection.spec.ts holds a synthetic PATCH through draft edits or navigation and checks rejection and retry. Rebuild, run unit tests and model-selection.
+Last verified code 1f1bf22. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection settings-transport (8 passed), git diff --cached --check passed.
 
-Last verified code 56ba8cc. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. All four new scenarios failed on d2f011b. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image (31 passed) and git diff --cached --check passed.
+Previous milestone 56ba8cc. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. All four new scenarios failed on d2f011b. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image (31 passed) and git diff --cached --check passed.
 
 Previous milestone d2f011b. Changed frontend/src/app.tsx and tests/e2e/session-images.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image -g "mixed paste|text-only paste|attachments wait|pending submission" (9 passed) and git diff --cached --check passed.
 
