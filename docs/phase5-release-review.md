@@ -13,7 +13,7 @@
 
 ## Candidate verification
 
-On 2026-12-13 the production frontend build and release asset validation passed, along with 14 frontend unit tests, 91 focused Python tests and all three mobile-scroll Playwright cases. The focused Python selection below includes integration and unit tests. Avoid adding its count to totals from other suites.
+On 2026-12-13 the production frontend build and release asset validation passed, along with 14 frontend unit tests, 329 Python unit tests, 34 model capability tests, 9 workspace QA reporting tests, 91 focused Python tests and 17 Playwright tests across mobile-scroll, mobile-terminal and workspace-panels. The focused Python selection below includes integration and unit tests. Avoid adding its count to totals from other suites.
 
 The browser fixture uses synthetic session data and the current checkout's backend. The original landscape test passed before the change. A new 12-line draft test exposed the input extending to 255.59 CSS pixels when only 190 were visible. Tests now simulate visual viewport height changes and a 12-pixel scroll offset in portrait and landscape, verify the input and Run button fit, and check focus and text after restoration. Gesture coverage includes independent session, transcript and Activity scrolling, drawer dismissal and rotation.
 
@@ -26,6 +26,9 @@ npm --prefix frontend test
 export BLACKBOX_QA_PYTHON="$(command -v python)"
 export BLACKBOX_QA_REPORT="$(mktemp -d)"
 npm --prefix frontend run test:e2e -- mobile-scroll mobile-terminal workspace-panels
+PYTHONPATH=backend python -m pytest -q tests/unit
+PYTHONPATH=backend python -m pytest -q tests/qa/test_workspace_runner.py
+PYTHONPATH=backend python -m pytest -q tests/integration/test_capability_verification.py
 PYTHONPATH=backend python -m pytest -q tests/unit/test_{local_planning_benchmark,planner_latency,workspace_plan_constraints}.py tests/integration/test_{workspace_history,workspace_structured_proposals,ez_local,host_assessment,local_diagnostic_consent,local_automation}.py
 ```
 

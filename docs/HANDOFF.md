@@ -1,18 +1,18 @@
 # BlackBox continuous development
 
-State: active
-Issue: release-review
+State: ready
+Issue: release-lifecycle-verification
 Consecutive failures: 0
-Lease owner: 6ca8a20f-bcc2-46e9-a29b-ec98c270ea7e
-Lease expires UTC: 2026-12-13T05:00:20Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Run mobile-terminal, mobile-scroll and workspace-panels Playwright tests with the built frontend. Inspect any failures and record acceptance evidence for the release candidate.
+Verify candidate startup and restart handling with the isolated tests/integration/test_cli_lifecycle.py suite. Build the frontend first. Ensure subprocesses resolve the candidate backend and its assets using the absolute checkout backend on PYTHONPATH. Verify disposable test directories only. Review any failures against baseline and record commands and results in docs/phase5-release-review.md. Do not merge, publish a release, or claim physical iPhone acceptance.
 
 ## Recovery
 
-Verified 912ab9b. Build, release asset validation, 14 frontend tests, 91 focused Python tests and 3 mobile-scroll cases passed. Candidate evidence in docs/phase5-release-review.md. Broader mobile and Python unit runs underway. Physical device evidence pending.
+Last verified code 912ab9b. Build and release assets passed. All 17 Playwright checks for mobile-scroll, mobile-terminal and workspace-panels passed. Counts and exact commands for frontend and Python verification are in docs/phase5-release-review.md. Full integration suite has not been rerun. No pending code edits.
 
 ## Verified milestones
 
@@ -27,7 +27,7 @@ Verified 912ab9b. Build, release asset validation, 14 frontend tests, 91 focused
 3. Done in ebc2d2f. See docs/phase5-local-planning-benchmark.md for cold and warm results and cache limitations.
 4. Done in d404ec3. /history lists up to five distinct recent paths with UTC receipt metadata and no excerpts. Both tests in tests/integration/test_workspace_history.py passed, including cross-session isolation and malformed receipt fallback.
 5. Simulated keyboard, landscape and Activity regression checks passed in 912ab9b. Physical iPhone acceptance remains pending.
-6. Prepare release candidate notes and test evidence for human review.
+6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Complete isolated CLI lifecycle validation before human review. Physical acceptance and seven historical planning failures remain open.
 
 ## Checkpoint protocol
 
