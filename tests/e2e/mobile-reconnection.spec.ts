@@ -158,3 +158,42 @@ for (const destination of ['another session', 'a newer snapshot', 'pairing expir
     expect(postCount()).toBe(1);
   });
 }
+
+test.describe('mobile warning recovery', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
+
+  test('a short keyboard viewport keeps both warnings and recovery reachable', async ({ page }) => {
+    const postCount = await loseMessageResponse(page);
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({ status: 503, json: { detail: 'Details unavailable' } }), { times: 1 });
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('Hello from the interrupted forward.');
+    const run = page.getByRole('button', { name: 'RUN', exact: true });
+    await run.tap();
+    const alerts = page.getByRole('alert');
+    const uncertain = alerts.filter({ hasText: 'Delivery is uncertain' });
+    const detail = alerts.filter({ hasText: 'Details unavailable' });
+    await expect(uncertain).toBeVisible();
+    await expect(detail).toBeVisible();
+    const draft = 'Another line\n'.repeat(12);
+    await input.fill(draft);
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 190 });
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    await expect(page.locator('.workbench')).toHaveCSS('height', '190px');
+    for (const control of [input, run]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(190);
+    }
+    await detail.getByRole('button', { name: 'Refresh session' }).tap();
+    await expect(detail).toHaveCount(0);
+    await expect(uncertain).toBeVisible();
+    await uncertain.getByRole('button', { name: 'Dismiss error' }).tap();
+    await expect(alerts).toHaveCount(0);
+    await expect(input).toHaveValue(draft);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(postCount()).toBe(1);
+  });
+});
