@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 14 — Predictable clipboard and attachment validation
 Issue: attachment-limit-coverage
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 88dab189-79b7-40db-9fb1-dd2555254a56
+Lease expires UTC: 2026-12-13T09:40:04Z
 
 ## Next prompt
 
