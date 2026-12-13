@@ -595,3 +595,47 @@ test('multiple saved images identify the attachment being retried', async ({ pag
   await expect(preview(1)).toBeVisible();
   expect(reads).toEqual([2, 2]);
 });
+
+for (const failure of ['read', 'preview'] as const) {
+  test('mixed paste rolls back a failed image ' + failure, async ({ page }) => {
+    const prior = await attach(page);
+    const original = await prior.getAttribute('src');
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('left OLD right');
+    await input.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(5, 8));
+    let sends = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+    });
+    const urls = await trackImageURLs(page);
+    await page.evaluate(mode => {
+      let calls = 0;
+      if (mode === 'read') {
+        const read = DataTransferItem.prototype.getAsFile;
+        DataTransferItem.prototype.getAsFile = function () {
+          return ++calls === 2 ? null : read.call(this);
+        };
+      } else {
+        const create = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = file => {
+          if (++calls === 2) throw new Error('synthetic failure');
+          return create(file);
+        };
+      }
+    }, failure);
+    await pasteImages(input, 'NEW', ['png']);
+    expect(await input.inputValue()).toBe('left OLD right');
+    expect(await selection(input)).toEqual([5, 8]);
+    await expect(prior).toHaveAttribute('src', original!);
+    await expect(page.locator('.attachment')).toHaveCount(1);
+    const result = await urls.jsonValue();
+    expect(result.created).toHaveLength(failure === 'read' ? 0 : 1);
+    expect(result.revoked).toEqual(result.created);
+    await expect(page.getByRole('alert')).toContainText('Try again');
+    await pasteImages(input, 'NEW', ['png']);
+    await expect(input).toHaveValue('left NEW right');
+    await expect(page.locator('.attachment')).toHaveCount(3);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(sends).toBe(0);
+  });
+}

@@ -365,7 +365,14 @@ export function App() {
     }
     setInputError(previous=>warning ?? (previous?.kind==='paste'?previous:null));
     if(!accepted.length || (requireAll && warning))return false;
-    const additions=accepted.map(file=>({file,url:URL.createObjectURL(file)}));
+    const additions: DraftImage[] = [];
+    try {
+      for (const file of accepted) additions.push({file, url: URL.createObjectURL(file)});
+    } catch {
+      for (const image of additions) URL.revokeObjectURL(image.url);
+      setInputError({kind:'file', message:'Could not preview the selected images. Try again.'});
+      return false;
+    }
     setImages(old=>[...old,...additions]);
     return true;
   }
@@ -618,11 +625,21 @@ export function App() {
               </div>
             <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}}
               onPaste={e=>{
-                const files=Array.from(e.clipboardData?.items || [])
-                  .filter(item=>item.kind==='file'&&item.type.startsWith('image/'))
-                  .map(item=>item.getAsFile()).filter((file):file is File=>!!file);
-                if(!files.length || !canAttach)return;
+                const items=Array.from(e.clipboardData?.items || [])
+                  .filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
+                if(!items.length || !canAttach)return;
                 e.preventDefault();
+                const files: File[] = [];
+                try {
+                  for (const item of items) {
+                    const file = item.getAsFile();
+                    if (!file) throw new Error('Unreadable clipboard image');
+                    files.push(file);
+                  }
+                } catch {
+                  setInputError({kind:'file', message:'Could not read the clipboard images. Try again.'});
+                  return;
+                }
                 const input=e.currentTarget;
                 const pasted=e.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n') ?? '';
                 const {selectionStart,selectionEnd}=input;
