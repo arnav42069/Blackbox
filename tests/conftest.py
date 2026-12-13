@@ -94,3 +94,30 @@ def png():
 
 def call(name, **args):
     return {'role': 'assistant', 'content': '', 'tool_calls': [{'function': {'name': name, 'arguments': args}}]}
+
+
+@pytest.fixture
+def local_check_failures(app, monkeypatch):
+    """Exercise real approvals and receipts with deterministic local command results."""
+    from blackbox.tools.base import ToolResult
+    from blackbox.tools.host import CHECKS
+
+    failures = set()
+    allowed = {(name, flags) for checks in CHECKS.values() for name, flags in checks}
+
+    async def run(binary, args, **kwargs):
+        assert (binary, tuple(args)) in allowed
+        if binary in failures:
+            return ToolResult(ok=False, summary='Fixture check unavailable')
+        outputs = {
+            'uname': 'Linux 6.1 x86_64',
+            'cat': 'PRETTY_NAME="Fixture Linux"',
+            'lscpu': '{"lscpu":[{"field":"CPU(s):","data":"2"}]}',
+            'nvidia-smi': 'Fixture GPU, 1024, 1.0',
+            'lspci': '00:01.0 Display controller: Fixture GPU',
+            'free': 'total used free shared buff/cache available\nMem: 1024 512 512 0 0 512',
+        }
+        return ToolResult(ok=True, exit_code=0, stdout=outputs.get(binary, binary + ' fixture version'))
+
+    monkeypatch.setattr(app.state.agent.registry.runner, 'run', run)
+    return failures

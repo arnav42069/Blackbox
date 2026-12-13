@@ -86,7 +86,7 @@ async def test_workspace_plans_can_use_bounded_plain_json_fallback(client, app, 
     assert formats[0]['properties'] and formats[1] is None and len(formats) == 2
 
 
-async def test_ez_resume_keeps_completed_receipt_without_model_proposals(client, app, mock_ollama):
+async def test_ez_resume_keeps_completed_receipt_without_model_proposals(client, app, mock_ollama, local_check_failures):
     import asyncio
 
     from test_host_assessment import REQUEST

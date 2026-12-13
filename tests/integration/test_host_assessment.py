@@ -26,7 +26,7 @@ async def approve_next(client, app, sid, approved=True):
     return tid
 
 
-async def test_interrupted_local_assessment_keeps_receipts_and_resumes_without_replay(client, app, mock_ollama):
+async def test_interrupted_local_assessment_keeps_receipts_and_resumes_without_replay(client, app, mock_ollama, local_check_failures):
     sid = await new(client)
     app.state.db.execute('DELETE FROM model_capabilities')
     mock_ollama.replies = [
@@ -83,3 +83,17 @@ async def test_workspace_layout_authentication_and_persistence(app, client):
     assert json.loads((app.state.settings.config_dir / 'workspace-layout.json').read_text())==value
     assert (await client.put(path,json={**value,'activity':{'width':900,'collapsed':False}})).status_code==422
     assert (await client.get(path,headers={'Authorization':'Bearer invalid'})).status_code==401
+
+
+async def test_missing_gpu_check_stops_with_partial_receipt(client, app, mock_ollama, local_check_failures):
+    local_check_failures.add('nvidia-smi')
+    sid = await new(client)
+    mock_ollama.replies = [call('host.diagnostics', sections=HARDWARE)]
+    path = f'/api/sessions/{sid}'
+    await client.post(path+'/messages', data={'text': REQUEST})
+    receipt = await approve_next(client, app, sid)
+    assert (await finish(app, sid))['status'] == 'partial'
+    tasks = (await client.get(path)).json()['host_assessment']['tasks']
+    assert [task['status'] for task in tasks] == ['failed', 'pending', 'pending']
+    assert tasks[0]['receipt'] == receipt and not tasks[0]['observation']['complete']
+    assert len(mock_ollama.requests) == 1

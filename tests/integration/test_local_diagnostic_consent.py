@@ -30,7 +30,7 @@ async def test_session_consent_is_authenticated_isolated_and_persistent(client, 
     assert [e['enabled'] for e in app.state.db.events(sid) if e['type']=='yolo_changed'] == [True,False]
 
 
-async def test_local_assessment_auto_approvals_link_each_completed_receipt(client, app, mock_ollama):
+async def test_local_assessment_auto_approvals_link_each_completed_receipt(client, app, mock_ollama, local_check_failures):
     sid = await new(client)
     base = f'/api/sessions/{sid}'
     await client.put(base+'/yolo', json={'enabled':True})
