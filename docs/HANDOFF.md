@@ -71,6 +71,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At 5a3b390 all three mixed paste regressions reproduced. The caret landed at 14 instead of 8. A valid PNG followed by a GIF replaced selected text and created a partial preview. An exact-fit CRLF replacement was rejected. Local frontend/src/app.tsx and tests/e2e/session-images.spec.ts edits normalize line endings before measuring UTF-16 offsets, validate the file batch before any change, use setRangeText with end selection and call changeText with the resulting value. Reconstruct from this evidence if missing. Run the build, unit tests and focused mixed paste cases before the wider clipboard suite.
+
 Last verified code 4a90cb1. Recovered frontend/src/app.tsx and tests/e2e/session-images.spec.ts with completed frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image session-creation (15 passed) and clean git diff --check. Three warning regressions reproduced before the fix.
 
 Previous milestone 5520210. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'mixed paste|ordinary clipboard text|clipboard image preview' (3 passed) verified frontend/src/app.tsx and tests/e2e/session-images.spec.ts.
