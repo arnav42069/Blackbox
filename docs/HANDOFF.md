@@ -1,20 +1,23 @@
 # BlackBox continuous development
 
-State: active
-Issue: lifecycle-startup-variance
+State: paused
+Issue: physical-device-and-human-review
 Consecutive failures: 0
-Lease owner: 7a84fbe0-4287-4ec5-81f1-df77dd5fffef
-Lease expires UTC: 2026-12-13T05:20:02Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Recheck all 26 tests in tests/integration/test_cli_lifecycle.py on 557b793 with a fresh build, private temporary HOME and TMPDIR, absolute checkout backend PYTHONPATH and no concurrent workloads. Record pytest durations and investigate any fixture startup timeout using sanitized evidence. Do not relax assertions or change process identity checks. Update docs/phase5-release-review.md. If clean, complete the release review and pause for physical iPhone and human acceptance. Do not work on offensive tooling or publish a release.
+Resume only on user direction. Review the physical iPhone Safari results for candidate 557b793 against the checklist in docs/phase5-release-review.md. Record sanitized device and OS details, browser version, candidate commit and outcomes. Reproduce reported problems with synthetic fixtures where possible. Leave unobserved checks pending. Human review is required before release. Do not merge or deploy.
 
 ## Recovery
 
-Latest tested code 557b793. Smoke verification passed on wheels from 912ab9b and 557b793. Scoped pairing smoke fix and workspace filename corrections in f871cba passed 75 focused tests. Initial CLI lifecycle result 25/26 with a reproducible queued-stop timeout. After the lock wait fix the queued stop passed, but two fixtures missed the eight-second startup deadline. Both passed in an isolated repeat. Exact commands and evidence in docs/phase5-release-review.md. No pending code edits.
+The automated Phase 5 backlog is complete. On 2026-12-13 the isolated lifecycle rerun passed 26/26 in 127.69 seconds after a fresh build. No changes to code, test deadlines or identity checks were needed in this run. The earlier fixture startup timeouts did not recur. The review document contains the command and all test-call durations. Physical iPhone testing and human review remain open. Seven earlier planning failures were not retested. No pending code edits.
 
 ## Verified milestones
+
+- 557b793 extended the queued stop lock wait. Isolated wheel checks passed. The complete CLI lifecycle suite subsequently passed in a single run.
+- f871cba corrected scoped smoke-test pairing and filename matching. All 75 focused tests passed.
 
 - 57f61d9 compared two prompt formats. Both guessed an action on the ambiguous report.
 - 77b1446 added historical workspace reads by exact path with session isolation.
@@ -27,7 +30,7 @@ Latest tested code 557b793. Smoke verification passed on wheels from 912ab9b and
 3. Done in ebc2d2f. See docs/phase5-local-planning-benchmark.md for cold and warm results and cache limitations.
 4. Done in d404ec3. /history lists up to five distinct recent paths with UTC receipt metadata and no excerpts. Both tests in tests/integration/test_workspace_history.py passed, including cross-session isolation and malformed receipt fallback.
 5. Simulated keyboard, landscape and Activity regression checks passed in 912ab9b. Physical iPhone acceptance remains pending.
-6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Recheck intermittent startup timeouts before human review. Physical acceptance and seven historical planning failures remain open.
+6. Candidate notes and focused evidence prepared in docs/phase5-release-review.md. Isolated lifecycle rerun passed. Paused for human review. Physical acceptance and seven historical planning failures remain open.
 
 ## Checkpoint protocol
 

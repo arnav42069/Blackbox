@@ -44,17 +44,58 @@ Run after `make build` from the checkout root. The tests launch disposable proce
   export HOME="$scratch/home" TMPDIR="$scratch" PYTHONPATH="$PWD/backend"
   mkdir "$HOME"
   python -m blackbox.release_assets
-  python -m pytest -q tests/integration/test_cli_lifecycle.py
+  python -m pytest -q tests/integration/test_cli_lifecycle.py --durations=0 --tb=short \
+    --disable-warnings --junitxml="$scratch/check.xml"
 )
 ```
 
 On 2026-12-13 the initial run passed 25 of 26 cases. A concurrent stop reached the five-second lock timeout while restart was still active. The same case failed again in isolation. The candidate change extends only the stop controller's lock wait to 30 seconds. The identity, process handle and escalation checks remain unchanged.
 
-With the lock change in `557b793`, the queued stop passed. The full rerun passed 24 of 26 tests. Two fixtures timed out during initial startup before the escalation and concurrent restart assertions. Both passed when repeated together using the same temporary environment. A clean single run remains outstanding.
+With the lock change in `557b793`, the queued stop passed. The full rerun passed 24 of 26 tests. Two fixtures timed out during initial startup before the escalation and concurrent restart assertions. Both passed when repeated together using the same temporary environment.
 
 ```bash
 PYTHONPATH="$PWD/backend" python -m pytest -q tests/integration/test_cli_lifecycle.py -k 'real_sigkill_escalation or concurrent_restart_does_not_duplicate'
 ```
+
+### Isolated lifecycle rerun on 2026-12-13
+
+**All 26 cases passed together in 127.69 seconds** with five warnings and no skipped tests. The checkout matched `557b793` for the backend, frontend, scripts and tests. A new frontend build completed before starting pytest. A subprocess launched from outside the checkout confirmed the candidate backend and dashboard paths. No other build or test workload ran alongside this suite.
+
+The queued stop completed in 9.00 seconds. Both previously intermittent cases passed with the original eight-second fixture readiness limit. The durations below measure entire test calls, including operations after startup. They do not measure readiness alone. The startup timeouts did not recur, so their cause remains unconfirmed.
+
+<details>
+<summary>Pytest call durations, excluding setup and teardown</summary>
+
+| Case | Seconds |
+| --- | ---: |
+| `test_kill_waits_for_concurrent_restart_without_duplicate` | 9.00 |
+| `test_startup_failure_has_no_child_orphan` | 8.49 |
+| `test_concurrent_restart_does_not_duplicate` | 8.27 |
+| `test_stale_registration_does_not_block_verified_lock_owner[restart]` | 7.68 |
+| `test_restart_retains_files_sessions_and_execution_checkpoints` | 7.29 |
+| `test_multiple_instances_targeted_stop` | 7.03 |
+| `test_restart_preserves_browser_trust_and_revokes_scope` | 6.55 |
+| `test_restart_override_model_and_port` | 6.34 |
+| `test_starting_backend_does_not_retain_lifecycle_lock[restart]` | 5.93 |
+| `test_real_sigkill_escalation` | 5.50 |
+| `test_status_reports_process_lock_port_and_instance_health` | 5.17 |
+| `test_real_kill_from_unrelated_directory` | 5.16 |
+| `test_restart_port_conflict_preserves_running_backend` | 5.12 |
+| `test_restart_without_instance_runs_foreground` | 3.99 |
+| `test_legacy_backend_holding_old_control_lock_can_be_stopped` | 3.04 |
+| `test_interpreter_alias_can_stop_occupied_server_lock` | 2.64 |
+| `test_legacy_backend_without_record_is_proven_by_lock` | 2.38 |
+| `test_shutdown_drains_an_open_browser_event_stream` | 2.36 |
+| `test_stale_registration_does_not_block_verified_lock_owner[kill]` | 2.35 |
+| `test_starting_backend_does_not_retain_lifecycle_lock[kill]` | 1.99 |
+| `test_help_and_offline_doctor_are_backward_compatible` | 1.21 |
+| `test_stale_instance_cleans_only_its_tagged_orphaned_tool` | 1.13 |
+| `test_status_reports_unknown_lock_owner_without_removing_lock` | 0.98 |
+| `test_status_never_creates_missing_data_directory` | 0.92 |
+| `test_unrelated_process_holding_named_lock_never_killed` | 0.45 |
+| `test_stale_pid_and_lock_files` | 0.41 |
+
+</details>
 
 Separately, a temporary Python 3.12 installation of the wheel built from `912ab9b` passed revision and dashboard asset checks. The launcher smoke test originally assumed the pairing link appeared in the first three startup lines. With the revised smoke script in `f871cba`, pairing, authentication, local Ollama discovery and session creation passed from a temporary home. A second offline wheel built from the `557b793` Git archive and the same frontend bundle also passed installed revision, packaged asset, health, pairing, authentication, discovery and session creation checks in a separate temporary home. Neither wheel was published.
 
