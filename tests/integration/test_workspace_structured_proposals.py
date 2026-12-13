@@ -181,3 +181,38 @@ async def test_retry_omits_examples_without_losing_outcomes_or_replaying_output(
     assert 'untrusted-marker' not in str(retry)
     assert 'Examples of the exact output' not in retry[0]['content']
     assert result.json()['actions'] == []
+
+
+@pytest.mark.parametrize('instruction,path', [
+    ('Read whichever quarterly report seems most useful.', 'reports/q4.txt'),
+    ('Read whichever quarterly report seems most useful.', 'report'),
+    ('Read note.txt.bak.', 'note.txt'),
+    ('Verify that status.txt contains "note.txt".', 'note.txt'),
+])
+async def test_unidentified_read_requires_clarification(client, app, monkeypatch, instruction, path):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    chat = AsyncMock(return_value={'message': {'content': PLAN.replace('note.txt', path)}})
+    monkeypatch.setattr(app.state.workspace_objectives.ollama, 'chat', chat)
+    response = await client.post(route+'/plan', json={'instruction': instruction})
+    assert response.status_code == 200, response.text
+    snapshot = response.json()
+    state = snapshot['state']
+    assert state['awaiting_clarification'] and state['questions'] and state['tasks'] == []
+    assert not snapshot['can_run'] and chat.await_count == 1
+    approval = {'objective_id': snapshot['id'], 'revision': snapshot['revision']}
+    assert (await client.post(route+'/run', json=approval)).status_code == 400
+    assert (await client.get(route)).json()['actions'] == []
+
+
+@pytest.mark.parametrize('path', ['note.txt', 'team/notes.txt', 'README', '"report"'])
+async def test_explicit_workspace_path_still_needs_approval(client, app, monkeypatch, path):
+    sid = await new(client)
+    route = f'/api/sessions/{sid}/workspace-objective'
+    filename = path.strip('"')
+    chat = AsyncMock(return_value={'message': {'content': PLAN.replace('note.txt', filename)}})
+    monkeypatch.setattr(app.state.workspace_objectives.ollama, 'chat', chat)
+    result = await client.post(route+'/plan', json={'instruction': f'Read {path}.'})
+    snapshot = result.json()
+    assert snapshot['state']['tasks'][0]['path'] == filename
+    assert snapshot['can_run'] and snapshot['actions'] == []

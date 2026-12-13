@@ -11,7 +11,7 @@ from ..tools import workspace
 from . import workspace_objective_graph as graph
 from .structured_output import InvalidStructuredOutput, request_structured_output
 from .workspace_plan_constraints import (
-    outside_workspace, preserve_constraints, preserve_replan_scope,
+    outside_workspace, preserve_constraints, preserve_replan_scope, require_named_paths,
 )
 
 
@@ -172,6 +172,8 @@ class WorkspaceObjectives:
                 ])
             else:
                 def check_constraints(proposal):
+                    if not old:
+                        proposal = require_named_paths(original, proposal)
                     checked = preserve_constraints(original, proposal)
                     return preserve_replan_scope(original, old['state']['tasks'], checked) if old else checked
 

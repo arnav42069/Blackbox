@@ -119,6 +119,36 @@ def preserve_replan_scope(instruction, previous_tasks, proposal):
     _, masked = _literals_and_mask(instruction)
     known = {(task['action'], task['path']) for task in previous_tasks}
     for task in proposal.model_dump(mode='json')['tasks']:
-        if (task['action'], task['path']) not in known and not _mentions(masked, task):
+        if (task['action'], task['path']) not in known and not _named_path(masked, task):
             raise PlanConstraintError('A replan must keep existing steps or use exact paths named in the original objective. Retry a failed step using its original ID.')
+    return proposal
+
+
+def _named_path(text, task):
+    path = task['path']
+    if path == '.':
+        # Sentence-ending punctuation alone cannot authorize a root listing.
+        return task['action'] == 'list' and bool(re.search(
+            r"""\b(?:workspace root|top[- ]level|list (?:the )?workspace)\b|\blist\s+[`"']?\.(?![\w/])""",
+            text, re.I))
+    for span in _mentions(text, task):
+        if '.' in path or '/' in path:
+            return True
+        # A noun in descriptive prose is not necessarily a filename.
+        before, after = text[:span.start()], text[span.end():]
+        if before.endswith(('"', "'", '`')) and after.startswith(before[-1]):
+            return True
+        if (re.search(r'\b(?:read|open|list|inspect|file|directory|folder|path|named)\s+$', before, re.I)
+                and re.match(r'\s*(?:[.,;!?]|$|(?:and|then|if|only|contains?)\b)', after, re.I)):
+            return True
+    return False
+
+
+def require_named_paths(instruction, proposal):
+    """Discard the entire initial plan if a proposed path lacks a user reference."""
+    _, masked = _literals_and_mask(instruction)
+    if any(not _named_path(masked, task) for task in proposal.model_dump(mode='json')['tasks']):
+        return PlanProposal(intent='Clarify workspace paths', tasks=[], questions=[
+            'Which exact workspace paths should I use? Quote names without extensions if needed.',
+        ])
     return proposal

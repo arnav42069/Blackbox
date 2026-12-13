@@ -54,3 +54,17 @@ def test_replan_rejects_invented_paths_based_on_literal_or_partial_name():
         preserve_replan_scope(original, existing, invented)
     retry = proposal(read('notes.txt', 'note'))
     assert preserve_replan_scope(original, existing, retry) is retry
+
+
+def test_descriptive_noun_cannot_be_added_on_replan():
+    from blackbox.core.workspace_plan_constraints import preserve_replan_scope
+    with pytest.raises(PlanConstraintError):
+        preserve_replan_scope('Read whichever quarterly report seems most useful.', [],
+                              proposal(read('report', 'guess')))
+
+
+def test_unnamed_listing_does_not_default_to_root():
+    from blackbox.core.workspace_plan_constraints import require_named_paths
+    listing = proposal({'id': 'root', 'action': 'list', 'path': '.', 'expected': 'listed'})
+    assert not require_named_paths('Read the latest report.', listing).tasks
+    assert require_named_paths('List the workspace root.', listing) is listing
