@@ -2,20 +2,20 @@
 
 State: active
 Phase: 19 — Keep the mobile composer reachable with pending attachments
-Issue: mobile-preview-overflow
+Issue: mobile-draft-rotation
 Consecutive failures: 0
 Lease owner: 5800fb6b-b7e6-4aaa-894f-a904afe86d8f
 Lease expires UTC: 2026-12-13T14:30:45Z
 
 ## Next prompt
 
-Extend tests/e2e/mobile-scroll.spec.ts with 12 unsent lines, four PNG previews and a fifth-file warning. Simulate the keyboard viewport at 190px in landscape and 490px in portrait. Assert the textarea and RUN control fit, dismiss the warning, remove the fourth preview and verify text, remaining previews, no window scroll and no message POST. Fix confirmed clipping without removing alerts or hiding controls. Run the frontend build, unit tests and focused mobile and attachment tests.
+Extend tests/e2e/mobile-scroll.spec.ts to rotate the same unsent multiline draft with four previews and a count warning between simulated touch viewport heights 490px and 190px. Check preview URLs, text, focused caret, no page scroll, no POST and access to Remove after rotation. Then verify overlapping uncertain delivery and background read alerts leave the textarea and read recovery reachable. Run the mobile-scroll and relevant mobile-reconnection cases, keeping physical Safari evidence separate.
 
 ## Phase 19 backlog — Keep the mobile composer reachable with pending attachments
 
 Goal — let touch users edit an attachment draft and recover from warnings without losing access to the message controls.
 
-1. Check clipping. The short chat layout bounds the textarea, but the composer stacks alerts and wrapping previews above it. Existing simulated keyboard checks cover a multiline draft without attachments. Verify the combined case in both orientations and preserve the delivery and approval safeguards.
+1. Done in 2a452de. Both simulated sizes previously clipped the textarea. Warnings and previews now scroll above the editable row on touch screens. Dismiss and Remove remained usable in both orientations, the draft survived and no message was sent.
 2. Check independent access to attachment removal and warnings when the visual viewport shrinks. Verify controls remain reachable, the draft survives rotation and the page stays stationary. Keep physical Safari acceptance separate.
 3. Check overlapping delivery and read warnings with the keyboard visible. Retain access to the warning text, read recovery and the draft. Verify against the existing mobile regression tests.
 
@@ -87,9 +87,11 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed. Local mobile-scroll tests need verification after grouping alerts and previews in a scrollable area above the editable row.
+On f10d68c with four previews and the limit warning, the textarea bottom measured 463.5px with 190px visible in landscape and 617.5px with 490px in portrait. Both new simulated cases failed.
 
-Last verified code 1bf874e. In frontend, npm run test:e2e -- mobile-reconnection -g 'delayed completion read|background refresh failure|response loss after' passed all 6 in tests/e2e/mobile-reconnection.spec.ts. An initial shell reported nonzero after six passes. The standalone rerun confirmed success. git diff --check passed.
+Last verified code 2a452de. Changed frontend/src/app.tsx, frontend/src/styles/layout.css and tests/e2e/mobile-scroll.spec.ts. In frontend npm run build, npm test (14 passed) and npm run test:e2e -- mobile-scroll session-images -g 'mobile draft controls|focused multiline|picker, paste and drop|keyboard removal' (6 passed). git diff --check passed. These checks use simulated viewport sizes.
+
+Previous milestone 1bf874e. In frontend, npm run test:e2e -- mobile-reconnection -g 'delayed completion read|background refresh failure|response loss after' passed all 6 in tests/e2e/mobile-reconnection.spec.ts. An initial shell reported nonzero after six passes. The standalone rerun confirmed success. git diff --check passed.
 
 Previous milestone f10d68c. The held 503 previously erased the uncertain delivery alert. Changed frontend/src/app.tsx and tests/e2e/mobile-reconnection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- mobile-reconnection message-refresh -g 'background refresh failure|response loss after|confirmed message|delayed refresh failure' (7 passed) and git diff --check passed.
 
