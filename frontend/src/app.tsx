@@ -510,10 +510,12 @@ export function App() {
     setSending(true);setError('');
     try {
       await api(`/sessions/${sid}/retry`,{method:'POST'});
-      await refreshCurrent(sid);
-      await refreshSessions();
+      await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
+    } catch (e) {
+      if (paired() && currentID.current === sid) setError(String(e));
+    } finally {
+      setSending(false);
     }
-    catch(e){setError(String(e));}finally{setSending(false);}
   }
   const scope=current?.scope;
   const expired=typeof scope?.expires_at==='number' && Date.now()>=scope.expires_at*1000;

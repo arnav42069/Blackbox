@@ -314,3 +314,69 @@ test('a model answer without the required action stays incomplete after reload',
   await expect(terminal).toContainText('Checkpoint saved');
   await expect(page.locator('.message.assistant').last()).toContainText('observed matching executions: 0');
 });
+
+async function requestRetry(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Session tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Retry last message' }).click();
+}
+
+for (const navigate of [false, true]) {
+  test('synthetic retry rejection ' + (navigate ? 'after navigation stays isolated' : 'appears in the current session'), async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    if (navigate) {
+      await input.fill('other draft');
+      await page.getByRole('button', { name: '+ New session' }).click();
+      await expect(input).toHaveValue('');
+    }
+    await input.fill('retry draft');
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let writes = 0;
+    await page.route('**/api/sessions/*/retry', async route => {
+      writes++;
+      await gate;
+      await route.fulfill({ status: 409, json: { detail: 'Synthetic retry rejected' } });
+    });
+    try {
+      await requestRetry(page);
+      await expect.poll(() => writes).toBe(1);
+      if (navigate) {
+        await page.locator('.session-row:not(.active)').first().click();
+        await expect(input).toHaveValue('other draft');
+      }
+    } finally {
+      release();
+    }
+    await expect(input).toBeEnabled();
+    const alert = page.getByRole('alert').filter({ hasText: 'Synthetic retry rejected' });
+    if (navigate) await expect(alert).toHaveCount(0);
+    else await expect(alert).toBeVisible();
+    await expect(input).toHaveValue(navigate ? 'other draft' : 'retry draft');
+    expect(writes).toBe(1);
+  });
+}
+
+for (const list of [false, true]) {
+  test('synthetic retry recovers failed ' + (list ? 'list' : 'detail') + ' reads without replay', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('unsent draft');
+    let writes = 0;
+    let reads = 0;
+    await page.route('**/api/sessions/*/retry', route => {
+      writes++;
+      return route.fulfill({ json: { run_id: 'synthetic' } });
+    });
+    await page.route(list ? '**/api/sessions' : '**/api/sessions/*', route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      return ++reads === 1 ? route.fulfill({status: 503, json: {detail: 'Synthetic read failure'}}) : route.continue();
+    });
+    await requestRetry(page);
+    const alert = page.getByRole('alert').filter({ hasText: 'Synthetic read failure' });
+    await expect(alert).toBeVisible();
+    await alert.getByRole('button', {name: list ? 'Refresh session list' : 'Refresh session', exact: true}).click({timeout: 3000});
+    await expect(alert).toHaveCount(0);
+    await expect(input).toHaveValue('unsent draft');
+    expect(reads).toBe(2);
+    expect(writes).toBe(1);
+  });
+}
