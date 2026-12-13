@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 19 — Keep the mobile composer reachable with pending attachments
 Issue: mobile-draft-rotation
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: e12effaf-7095-412b-9f10-d8cfc0d4b78c
+Lease expires UTC: 2026-12-13T14:40:44Z
 
 ## Next prompt
 
