@@ -2,21 +2,21 @@
 
 State: active
 Phase: 15 — Preserve the draft during mixed clipboard edits
-Issue: mixed-paste-caret
+Issue: mixed-paste-regression-suite
 Consecutive failures: 0
 Lease owner: d87d3ac1-cdb8-41ee-95a0-e850799ae4fe
 Lease expires UTC: 2026-12-13T14:12:06Z
 
 ## Next prompt
 
-In tests/e2e/session-images.spec.ts select OLD in "left OLD right", paste NEW plus a PNG, and type !. Expect "left NEW! right", one preview and no message POST. Check multiline text and the 16000 character boundary. If the caret jumps, preserve the native selection after replacing the range in frontend/src/app.tsx. Then test whether a rejected mixed paste overwrites selected text or creates partial previews.
+In frontend run npm run test:e2e -- session-images paste-image --grep-invert 'mixed paste' to complete Phase 15. Check same-session draft retention, navigation, ordinary text, picker and drop corrections. Then check keyboard focus when removing attachments and dismissing input errors.
 
 ## Phase 15 backlog — Preserve the draft during mixed clipboard edits
 
 Goal — users can paste text and images together in the middle of a message and continue typing without losing their selection or draft.
 
-1. Check caret placement. The handler replaces the entire controlled value and the existing exact-fit test selects only the end. Verify selection collapse immediately after the inserted text and the next keystroke with Unicode and line breaks.
-2. Check rejection before any change. Text currently changes before file validation. For invalid format, excessive size and too many images, keep the original text, selection and previews intact, create no URLs and send nothing. Allow valid retries and retain existing picker and drop semantics.
+1. Done in 6ec4b1c. Checked caret placement. The original handler replaced the entire controlled value and the existing exact-fit test selects only the end. Verify selection collapse immediately after the inserted text and the next keystroke with Unicode and line breaks.
+2. Done in 6ec4b1c. Text previously changed before file validation. For invalid format, excessive size and too many images, keep the original text, selection and previews intact, create no URLs and send nothing. Allow valid retries and retain existing picker and drop semantics.
 3. Verify plain text behavior, existing session draft isolation and validation corrections with the build, unit tests and clipboard and session image suites.
 
 ## Phase 14 results
@@ -71,9 +71,11 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-At 5a3b390 all three mixed paste regressions reproduced. The caret landed at 14 instead of 8. A valid PNG followed by a GIF replaced selected text and created a partial preview. An exact-fit CRLF replacement was rejected. Local frontend/src/app.tsx and tests/e2e/session-images.spec.ts edits normalize line endings before measuring UTF-16 offsets, validate the file batch before any change, use setRangeText with end selection and call changeText with the resulting value. Reconstruct from this evidence if missing. Run the build, unit tests and focused mixed paste cases before the wider clipboard suite.
+Last verified code 6ec4b1c. Frontend build and 14 unit tests passed. All 3 focused tests passed with npm run test:e2e -- session-images -g 'mixed paste'. The wider regression batch remains pending.
 
-Last verified code 4a90cb1. Recovered frontend/src/app.tsx and tests/e2e/session-images.spec.ts with completed frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image session-creation (15 passed) and clean git diff --check. Three warning regressions reproduced before the fix.
+At 5a3b390 all three mixed paste regressions reproduced. The caret landed at 14 instead of 8. A valid PNG followed by a GIF replaced selected text and created a partial preview. An exact-fit CRLF replacement was rejected. Committed frontend/src/app.tsx and tests/e2e/session-images.spec.ts edits normalize line endings before measuring UTF-16 offsets, validate the file batch before any change, use setRangeText with end selection and call changeText with the resulting value.
+
+Previous milestone 4a90cb1. Recovered frontend/src/app.tsx and tests/e2e/session-images.spec.ts with completed frontend npm run build, npm test (14 passed), npm run test:e2e -- session-images paste-image session-creation (15 passed) and clean git diff --check. Three warning regressions reproduced before the fix.
 
 Previous milestone 5520210. In frontend, npm run build, npm test (14 passed) and npm run test:e2e -- session-images paste-image -g 'mixed paste|ordinary clipboard text|clipboard image preview' (3 passed) verified frontend/src/app.tsx and tests/e2e/session-images.spec.ts.
 
