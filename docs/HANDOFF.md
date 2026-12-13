@@ -8,7 +8,7 @@ Lease expires UTC: 2026-12-13T04:58:20Z
 
 ## Next prompt
 
-Run the isolated EZ workspace resume test and the separate host assessment resume test. Record why their results differ. Preserve approval and completion checks.
+The isolated workspace resume test passed. The host assessment test timed out waiting for approval two because GPU utilities are missing. Use a synthetic successful command runner only in the three receipt lifecycle tests. Add a missing-check partial result test. Preserve production checks and rerun affected tests.
 
 ## Recovery
 
