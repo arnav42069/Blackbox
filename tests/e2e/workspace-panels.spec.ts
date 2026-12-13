@@ -285,3 +285,27 @@ test('authenticated layout loads into a new browser profile', async ({ page, bro
     await context.close();
   }
 });
+
+for (const [width, triggerName, region] of [
+  [390, 'Open Sessions', 'Sessions'],
+  [390, 'Open Live Activity', 'Live activity'],
+  [844, 'Activity', 'Live activity'],
+] as const) {
+  test(`drawer keyboard focus for ${region} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 390 });
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('pending draft');
+    const trigger = page.getByRole('button', { name: triggerName, exact: true });
+    const drawer = page.getByRole('complementary', { name: region, exact: true });
+    const close = drawer.getByRole('button', { name: 'Close', exact: true });
+    for (const key of ['Escape', 'Enter']) {
+      await trigger.press('Enter');
+      await expect(drawer).toBeVisible();
+      await expect(close).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(drawer).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(input).toHaveValue('pending draft');
+    }
+  });
+}

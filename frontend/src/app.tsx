@@ -307,12 +307,12 @@ export function App() {
   return <main ref={workbench} class={`workbench ${prefs?.visual_effects?'effects':''}`}>
     <header class="topbar">
       <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
-        title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={()=>panels.toggle('sessions')}>Sessions</button>
+        title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
       <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current} value={current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
-        onClick={()=>panels.toggle('activity')}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
+        onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
       {prefs?.ez && <button type="button" class="ez-indicator" aria-label="Disable EZ mode"
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
         onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
@@ -330,7 +330,7 @@ export function App() {
               TERMINAL / CHAT <span aria-hidden="true">{metadata.open?'▴':'▾'}</span>
             </button>
             {awaitingApproval && !panels.expanded('activity')
-              ? <button class="review-approval" type="button" onClick={()=>panels.toggle('activity')}>Awaiting approval</button>
+              ? <button class="review-approval" type="button" onClick={event=>panels.toggle('activity',event.currentTarget)}>Awaiting approval</button>
               : state!=='Ready' || sending ? <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span> : null}
           </div>
           {metadata.open && <div class="scope-strip" id="terminal-metadata" role="region" aria-label="Terminal metadata">

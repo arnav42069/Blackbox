@@ -88,6 +88,28 @@ export function useWorkspacePanels(authenticated: boolean) {
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
+  const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
+
+  useLayoutEffect(() => {
+    // Automatic approval reveals must leave the user's current focus alone.
+    const source = opener.current;
+    if (!source) return;
+    const panel = panes.current?.querySelector<HTMLElement>(`#workspace-${source.side}`);
+    if (drawer === source.side) {
+      panel?.querySelector<HTMLButtonElement>('.drawer-close')?.focus({ preventScroll: true });
+      return;
+    }
+    opener.current = null;
+    if (drawer || (document.activeElement !== document.body && !panel?.contains(document.activeElement))) return;
+
+    // Edge buttons unmount while expanded. Find the visible replacement on close.
+    const triggers = panes.current?.closest('.workbench')?.querySelectorAll<HTMLButtonElement>(
+      `button[aria-controls="workspace-${source.side}"]`,
+    );
+    const target = source.trigger.getClientRects().length ? source.trigger
+      : Array.from(triggers ?? []).find(button => button.getClientRects().length);
+    target?.focus({ preventScroll: true });
+  }, [drawer]);
 
   useEffect(() => {
     const resize = () => setViewport(document.documentElement.clientWidth);
@@ -160,8 +182,9 @@ export function useWorkspacePanels(authenticated: boolean) {
     });
   }
 
-  function toggle(side: Side) {
+  function toggle(side: Side, trigger: HTMLElement) {
     if (!docked(side, viewport)) {
+      if (drawer !== side) opener.current = { side, trigger };
       setDrawer(current => current === side ? null : side);
       return;
     }
@@ -188,7 +211,7 @@ export function PanelEdge({ side, workspace }: { side: Side; workspace: Workspac
   return <div class={`panel-edge panel-edge-${side}`}>
     <button class="panel-edge-open" type="button"
       aria-label={`Open ${limits[side].label}`} aria-controls={`workspace-${side}`}
-      onClick={() => workspace.toggle(side)}>
+      onClick={event => workspace.toggle(side, event.currentTarget)}>
       <span aria-hidden="true">{side === 'sessions' ? '›' : '‹'}</span>
     </button>
   </div>;
@@ -248,13 +271,13 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     const key = event.key;
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(key)) return;
     event.preventDefault();
-    if (key === 'Enter' || key === ' ') workspace.toggle(side);
+    if (key === 'Enter' || key === ' ') workspace.toggle(side, event.currentTarget);
     else if (key === 'Home') workspace.resize(side, 0);
     else if (key === 'End') workspace.resize(side, maximum);
     else {
       const step = event.shiftKey ? 40 : 16;
       const amount = (key === 'ArrowRight' ? step : -step) * direction;
-      if (!width && amount > 0) workspace.toggle(side);
+      if (!width && amount > 0) workspace.toggle(side, event.currentTarget);
       else if (width > 0) {
         const wanted = width + amount;
         workspace.resize(side, amount < 0 && wanted < limits[side].min ? 0 : Math.min(maximum, wanted));
@@ -270,6 +293,6 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
       title={`Resize ${limits[side].label}. Double-click to collapse or reopen.`}
       onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event, true)}
       onPointerCancel={event => end(event, false)} onLostPointerCapture={event => end(event, false)}
-      onDblClick={() => workspace.toggle(side)} onKeyDown={keyboard} />
+      onDblClick={event => workspace.toggle(side, event.currentTarget)} onKeyDown={keyboard} />
   </div>;
 }
