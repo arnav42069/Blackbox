@@ -47,7 +47,9 @@ export function App() {
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
-  const selectionRequest=useRef<{sid:string}|null>(null);
+  // A create reserves the same navigation slot as an explicit selection.
+  const selectionRequest=useRef<{sid:string|null}|null>(null);
+  const listRevision=useRef(0);
   const transition=useRef<any>(null);
   const reconciled=(snapshot:any)=>reconcileSession(snapshot,transition.current);
   const draft=useRef<Record<string,string>>({});
@@ -136,7 +138,21 @@ export function App() {
     };
   }, [authenticated, needsCatalogRefresh]);
 
-  async function refreshSessions(){setSessions(await api('/sessions'));}
+  async function loadSessions(){
+    const revision=++listRevision.current;
+    try {
+      const list=await api('/sessions');
+      if(revision===listRevision.current)return list;
+    }catch(e){
+      if(revision===listRevision.current)throw e;
+    }
+    // Superseded responses must not be mistaken for an empty workspace.
+    return undefined;
+  }
+  async function refreshSessions(){
+    const list=await loadSessions();
+    if(list)setSessions(list);
+  }
   async function refreshCurrent(sid:string){
     const snapshot=await api(`/sessions/${sid}`);
     if(currentID.current===sid)setCurrent(reconciled(snapshot));
@@ -148,7 +164,21 @@ export function App() {
     catch(e){if(request!==selectionRequest.current)return;if(propagate)throw e;setError(String(e));}
     finally{if(request===selectionRequest.current)selectionRequest.current=null;}
   }
-  async function create(propagate=false){try {const s=await api('/sessions',{method:'POST',body:JSON.stringify({})});await refreshSessions();await select(s.id,propagate);}catch(e){if(propagate)throw e;setError(String(e));}}
+  async function create(propagate=false){
+    const request={sid:null};
+    selectionRequest.current=request;
+    try {
+      const session=await api('/sessions',{method:'POST',body:JSON.stringify({})});
+      // Always list the created session, even if the user moved elsewhere.
+      await refreshSessions();
+      if(selectionRequest.current===request)await select(session.id,propagate);
+    }catch(e){
+      if(propagate)throw e;
+      setError(String(e));
+    }finally{
+      if(selectionRequest.current===request)selectionRequest.current=null;
+    }
+  }
   useEffect(()=>{
     if(!authenticated)return;
     let disposed=false;
@@ -159,8 +189,8 @@ export function App() {
         if(disposed)return;
         setPrefs(config);
         await refreshModels();
-        const list=await api('/sessions');
-        if(disposed)return;
+        const list=await loadSessions();
+        if(disposed || !list)return;
         setSessions(list);
         if(list.length) await select(list[0].id, true);
         else await create(true);
@@ -281,6 +311,7 @@ export function App() {
       // Clear confirmed deletions even when the follow-up list request fails.
       delete draft.current[sid];
       delete assessmentDraft.current[sid];
+      listRevision.current++;
       setSessions(old=>old.filter(session=>session.id!==sid));
       if(selectionRequest.current?.sid===sid)selectionRequest.current=null;
       if(currentID.current!==sid)return;
@@ -293,9 +324,9 @@ export function App() {
       setImages(old=>{old.forEach(image=>URL.revokeObjectURL(image.url));return [];});
       if(selectionRequest.current)return;
 
-      const list=await api('/sessions');
+      const list=await loadSessions();
       // A manual selection takes precedence over this automatic fallback.
-      if(currentID.current || selectionRequest.current)return;
+      if(!list || currentID.current || selectionRequest.current)return;
       setSessions(list);
       if(list.length)await select(list[0].id);
       else await create();
