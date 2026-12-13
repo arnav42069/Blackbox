@@ -293,3 +293,52 @@ test('keyboard removal and input error dismissal restore editing at the caret', 
   expect(await input.inputValue()).toBe('left and right');
   expect(sends).toBe(0);
 });
+
+test('removing one of two equally named images keeps the other previews and caret', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  await input.fill('left right');
+  await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 5));
+  const picker = page.locator('input[type=file]');
+  await picker.setInputFiles([image, image, { ...image, name: 'other.png' }]);
+  const previews = page.locator('.attachment img');
+  await expect(previews).toHaveCount(3);
+  const urls = () => previews.evaluateAll(elements => elements.map(element => element.getAttribute('src')));
+  const [first, second, third] = await urls();
+  expect(new Set([first, second, third]).size).toBe(3);
+  const revoked = await page.evaluateHandle(() => {
+    const urls: string[] = [];
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = url => {
+      urls.push(url);
+      revoke(url);
+    };
+    return urls;
+  });
+
+  const remove = page.getByRole('button', { name: 'Remove draft.png' });
+  await remove.nth(1).press('Space');
+  await expect(previews).toHaveCount(2);
+  expect(await urls()).toEqual([first, third]);
+  expect(await revoked.jsonValue()).toEqual([second]);
+  await expect(input).toBeFocused();
+  expect(await selection(input)).toEqual([5, 5]);
+  await page.keyboard.type('and ');
+  await expect(input).toHaveValue('left and right');
+
+  await remove.click();
+  await expect(previews).toHaveCount(1);
+  expect(await urls()).toEqual([third]);
+  expect(await revoked.jsonValue()).toEqual([second, first]);
+  await expect(input).not.toBeFocused();
+  await picker.setInputFiles({ ...image, name: 'invalid.gif', mimeType: 'image/gif' });
+  const dismiss = page.getByRole('button', { name: 'Dismiss input error' });
+  await dismiss.click();
+  await expect(dismiss).toHaveCount(0);
+  await expect(input).not.toBeFocused();
+  await expect(input).toHaveValue('left and right');
+  expect(sends).toBe(0);
+});
