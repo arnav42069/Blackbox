@@ -118,7 +118,8 @@ for (const navigate of [false, true]) {
         await pending;
         return route.fulfill({ status: 409, json: { detail: 'Fixture model rejected' } });
       }
-      return route.fulfill({ json: { model: 'alternate:4b' } });
+      const id = new URL(route.request().url()).pathname.split('/').pop();
+      return route.fulfill({ json: { id, model: 'alternate:4b' } });
     });
     const rejected = page.waitForResponse(response => response.request().method() === 'PATCH');
     await model.selectOption('alternate:4b');
@@ -135,6 +136,9 @@ for (const navigate of [false, true]) {
         await input.press('Enter');
         await expect(model).toBeDisabled();
         await expect(run).toBeDisabled();
+        await page.getByRole('button', {name:'Session tools', exact:true}).click();
+        await expect(page.getByRole('button', {name:'Retry last message'})).toBeDisabled();
+        await page.keyboard.press('Escape');
         expect(sends).toBe(0);
       }
     } finally {
@@ -160,3 +164,35 @@ for (const navigate of [false, true]) {
     expect(sends).toBe(0);
   });
 }
+
+test('unconfirmed model changes preserve the draft and never repeat a write', async ({ page }) => {
+  await page.route('**/api/models', async route => {
+    const models = await (await route.fetch()).json();
+    await route.fulfill({ json: [...models, { ...models[0], name: 'alternate:4b' }] });
+  });
+  await page.reload();
+  const input = page.getByLabel('Message', { exact: true });
+  const model = page.getByLabel('Model', { exact: true });
+  await input.fill('unsent');
+  let writes = 0;
+  await page.route('**/api/sessions/*', async route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    const id = new URL(route.request().url()).pathname.split('/').pop();
+    const replies = [{}, { id: 'other', model: 'alternate:4b' }, { id, model: 'different' }, { id, model: 'alternate:4b' }];
+    await route.fulfill({ json: replies[writes++] });
+  });
+  const warning = page.getByRole('alert').filter({ hasText: 'Could not confirm the model change' });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await model.selectOption('alternate:4b');
+    await expect(warning).toBeVisible();
+    await expect(model).toHaveValue('fixture:4b');
+    await expect(input).toHaveValue('unsent');
+    expect(writes).toBe(attempt);
+    await page.getByRole('button', { name: 'Dismiss model error' }).click();
+  }
+  await model.selectOption('alternate:4b');
+  await expect.poll(() => writes).toBe(4);
+  await expect(model).toBeEnabled();
+  await expect(model).toHaveValue('alternate:4b');
+  await expect(warning).toHaveCount(0);
+});

@@ -452,6 +452,9 @@ export function App() {
     setPendingModels(old => ({...old, [sid]: value}));
     try {
       const updated=await api(`/sessions/${sid}`,{method:'PATCH',body:JSON.stringify({model:value})});
+      if (updated?.id !== sid || updated.model !== value) {
+        throw new Error("Could not confirm the model change. Reopen this session to check the saved model before sending.");
+      }
       setCurrent((old:any)=>old?.id===sid?{...old,model:updated.model,model_availability:{status:'available'}}:old);
     } catch (e) {
       if (currentID.current === sid && paired()) setModelError(String(e));
