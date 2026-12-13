@@ -121,3 +121,17 @@ test('code buttons describe their position and preserve keyboard focus', async (
   await expect.poll(() => writes.jsonValue()).toEqual([code, 'second']);
   await expect(buttons.last()).toBeFocused();
 });
+
+test('wide code scrolls with the keyboard inside a narrow message', async ({ page }) => {
+  const message = (await openMessages(page, '~~~\n' + 'example'.repeat(80) + '\n~~~')).last();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pre = message.locator('pre');
+  await expect(pre).toBeVisible();
+  expect(await pre.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await message.getByRole('button', { name: 'Copy code' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(pre).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => pre.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
