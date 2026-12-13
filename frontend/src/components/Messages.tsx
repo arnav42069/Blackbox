@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { attachment } from '../api';
@@ -58,12 +58,29 @@ renderer.code=({text,lang})=>{
     const kind=/^(?:\/\/|#)/.test(t)?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':t.length>1&&/^\w+$/.test(t)?'keyword':'';
     return kind?`<span class="syntax-${kind}">${escape(t)}</span>`:escape(t);
   }).join('');
-  return `<div class="code-block"><button type="button" class="copy-code" aria-label="Copy code">Copy code</button><small>${escape(lang||'text')}</small><pre><code>${code}</code></pre></div>`;
+  const copyButton = text.trim() ? '<button type="button" class="copy-code" aria-label="Copy code">Copy code</button>' : '';
+  return `<div class="code-block">${copyButton}<small>${escape(lang||'text')}</small><pre><code>${code}</code></pre></div>`;
 };
 
 function Markdown({content}:{content:string}) {
   const [notice,setNotice]=useState('');
-  async function copy(text:string){try{await navigator.clipboard.writeText(text);setNotice('Copied');}catch{setNotice('Copy failed');}}
+  const latestCopy = useRef(0);
+  useLayoutEffect(() => {
+    setNotice('');
+    return () => { latestCopy.current++; };
+  }, [content]);
+  if (!content?.trim()) return null;
+  async function copy(text:string){
+    if (!text.trim()) return;
+    const attempt = ++latestCopy.current;
+    setNotice('');
+    try {
+      await navigator.clipboard.writeText(text);
+      if (attempt === latestCopy.current) setNotice('Copied');
+    } catch {
+      if (attempt === latestCopy.current) setNotice('Copy failed');
+    }
+  }
   return <><div class="markdown" onClick={e=>{
     const button=(e.target as HTMLElement).closest('.copy-code');
     if(button)copy(button.parentElement?.querySelector('code')?.textContent || '');
