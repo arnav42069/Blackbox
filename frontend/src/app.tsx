@@ -47,7 +47,7 @@ export function App() {
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
-  const selectionRequest=useRef(0);
+  const selectionRequest=useRef<{sid:string}|null>(null);
   const transition=useRef<any>(null);
   const reconciled=(snapshot:any)=>reconcileSession(snapshot,transition.current);
   const draft=useRef<Record<string,string>>({});
@@ -142,9 +142,11 @@ export function App() {
     if(currentID.current===sid)setCurrent(reconciled(snapshot));
   }
   async function select(sid:string, propagate=false){
-    const request=++selectionRequest.current;
+    const request={sid};
+    selectionRequest.current=request;
     try {const value=await api(`/sessions/${sid}`);if(request!==selectionRequest.current)return;currentID.current=sid;follow.current=true;setCurrent(reconciled(value));setEvents(value.events);setText(draft.current[sid] || '');setImages(old=>{old.forEach(i=>URL.revokeObjectURL(i.url));return [];});panels.closeDrawer('sessions');}
-    catch(e){if(propagate)throw e;setError(String(e));}
+    catch(e){if(request!==selectionRequest.current)return;if(propagate)throw e;setError(String(e));}
+    finally{if(request===selectionRequest.current)selectionRequest.current=null;}
   }
   async function create(propagate=false){try {const s=await api('/sessions',{method:'POST',body:JSON.stringify({})});await refreshSessions();await select(s.id,propagate);}catch(e){if(propagate)throw e;setError(String(e));}}
   useEffect(()=>{
@@ -271,7 +273,34 @@ export function App() {
       await refreshSessions();
     }catch(e){setError(String(e));}
   }
-  async function removeSession(){if(!current)return;try {await api(`/sessions/${current.id}`,{method:'DELETE'});currentID.current='';setCurrent(null);const list=await api('/sessions');setSessions(list);if(list.length)await select(list[0].id);else await create();}catch(e){setError(String(e));}}
+  async function removeSession(){
+    if(!current)return;
+    const sid=current.id;
+    try {
+      await api(`/sessions/${sid}`,{method:'DELETE'});
+      // Clear confirmed deletions even when the follow-up list request fails.
+      delete draft.current[sid];
+      delete assessmentDraft.current[sid];
+      setSessions(old=>old.filter(session=>session.id!==sid));
+      if(selectionRequest.current?.sid===sid)selectionRequest.current=null;
+      if(currentID.current!==sid)return;
+
+      currentID.current='';
+      setCurrent(null);
+      setEvents([]);
+      setStreamError('');
+      setText('');
+      setImages(old=>{old.forEach(image=>URL.revokeObjectURL(image.url));return [];});
+      if(selectionRequest.current)return;
+
+      const list=await api('/sessions');
+      // A manual selection takes precedence over this automatic fallback.
+      if(currentID.current || selectionRequest.current)return;
+      setSessions(list);
+      if(list.length)await select(list[0].id);
+      else await create();
+    }catch(e){setError(String(e));}
+  }
   async function exportSession(){try {const result=await api(`/sessions/${current.id}/export`);const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blackbox-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
   async function retry(){
     if(!current||busy)return;

@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './helpers';
+
+async function confirmDeletion(page: Page) {
+  await page.getByRole('button', { name: 'Session tools' }).click();
+  page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('confirm');
+    await dialog.accept();
+  });
+  await page.getByRole('button', { name: 'Delete session' }).click();
+}
+
+for (const accepted of [true, false]) {
+  test(accepted ? 'confirmed deletion clears private drafts despite list failure'
+    : 'rejected deletion preserves draft and preview', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('Hello from the deletion fixture');
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    await expect(page.locator('.chat .pane-title')).toContainText('Completed');
+    await expect(page.locator('.session-row.active')).toContainText('Hello from the deletion fixture');
+    const activity = page.locator('.activity-log');
+    await expect(activity).not.toContainText('Idle // no tools executed');
+    await input.fill('unsent note');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'draft.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
+    });
+    const preview = page.getByAltText('Preview draft.png');
+    await expect(preview).toBeVisible();
+    // Observe disposal directly. The app's connection policy restricts blob fetches.
+    const disposal = await preview.evaluateHandle(image => {
+      const src = (image as HTMLImageElement).src;
+      const state = { revoked: false };
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = url => {
+        if (url === src) state.revoked = true;
+        revoke(url);
+      };
+      return state;
+    });
+    const count = await page.locator('.session-row').count();
+    let deletes = 0;
+    await page.route('**/api/sessions/*', route => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      deletes++;
+      return route.fulfill(accepted ? { json: { ok: true } } : { status: 409, json: { detail: 'Session busy' } });
+    });
+    await page.route('**/api/sessions', route => route.fulfill({ status: 503, json: { detail: 'List unavailable' } }));
+    await confirmDeletion(page);
+    await expect(page.getByRole('alert')).toContainText(accepted ? 'List unavailable' : 'Session busy');
+    expect(deletes).toBe(1);
+    await expect(input).toHaveValue(accepted ? '' : 'unsent note');
+    await expect(preview).toHaveCount(accepted ? 0 : 1);
+    expect(await disposal.evaluate(state => state.revoked)).toBe(accepted);
+    if (accepted) await expect(activity).toContainText('Idle // no tools executed');
+    else await expect(activity).not.toContainText('Idle // no tools executed');
+    await expect(page.locator('.session-row')).toHaveCount(count - Number(accepted));
+    await expect(page.locator('.session-row.active')).toHaveCount(accepted ? 0 : 1);
+  });
+}
+
+test('late deletion response keeps the newly selected session and draft', async ({ page }) => {
+  const rows = page.locator('.session-row');
+  const originalCount = await rows.count();
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(rows).toHaveCount(originalCount + 1);
+  await expect(rows.first()).toHaveClass(/active/);
+
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  let deletes = 0;
+  await page.route('**/api/sessions/*', async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    deletes++;
+    await delayed;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/sessions', route => route.fulfill({ status: 503, json: { detail: 'List unavailable' } }));
+  const input = page.getByLabel('Message', { exact: true });
+  try {
+    await confirmDeletion(page);
+    await expect.poll(() => deletes).toBe(1);
+    await rows.nth(1).click();
+    await expect(rows.nth(1)).toHaveClass(/active/);
+    await input.fill('new session draft');
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveCount(originalCount);
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('new session draft');
+  expect(deletes).toBe(1);
+});
+
+for (const empty of [false, true]) {
+  test(`successful deletion selects a ${empty ? 'new' : 'remaining'} session`, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    const rows = page.locator('.session-row');
+    const originalCount = await rows.count();
+    await input.fill('prior draft');
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(rows).toHaveCount(originalCount + 1);
+    await expect(rows.first()).toHaveClass(/active/);
+    await expect(input).toHaveValue('');
+    await input.fill('deleted draft');
+
+    let removed = '';
+    let created = 0;
+    await page.route('**/api/sessions/*', route => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      removed = new URL(route.request().url()).pathname.split('/').pop()!;
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        created++;
+        return route.continue();
+      }
+      const response = await route.fetch();
+      const remaining = (await response.json()).filter((s: { id: string }) => s.id !== removed);
+      await route.fulfill({ json: empty ? remaining.slice(0, created) : remaining });
+    });
+
+    await confirmDeletion(page);
+    await expect(rows).toHaveCount(empty ? 1 : originalCount);
+    await expect(rows.first()).toHaveClass(/active/);
+    await expect(input).toHaveValue(empty ? '' : 'prior draft');
+    await expect(input).toBeEnabled();
+    expect(removed).toBeTruthy();
+    expect(created).toBe(empty ? 1 : 0);
+  });
+}
