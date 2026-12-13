@@ -102,12 +102,14 @@ export function useWorkspacePanels(authenticated: boolean) {
     opener.current = null;
     if (drawer || (document.activeElement !== document.body && !panel?.contains(document.activeElement))) return;
 
-    // Edge buttons unmount while expanded. Find the visible replacement on close.
+    // Edge and review buttons unmount while expanded. Prefer the same control
+    // when it returns, then fall back to a visible toggle for this panel.
     const triggers = panes.current?.closest('.workbench')?.querySelectorAll<HTMLButtonElement>(
       `button[aria-controls="workspace-${source.side}"]`,
     );
-    const target = source.trigger.getClientRects().length ? source.trigger
-      : Array.from(triggers ?? []).find(button => button.getClientRects().length);
+    const visible = Array.from(triggers ?? []).filter(button => button.getClientRects().length);
+    const target = visible.find(button => button === source.trigger ||
+      (button.id && button.id === source.trigger.id)) ?? visible[0];
     target?.focus({ preventScroll: true });
   }, [drawer]);
 
@@ -209,7 +211,7 @@ type Workspace = ReturnType<typeof useWorkspacePanels>;
 export function PanelEdge({ side, workspace }: { side: Side; workspace: Workspace }) {
   if (workspace.expanded(side)) return null;
   return <div class={`panel-edge panel-edge-${side}`}>
-    <button class="panel-edge-open" type="button"
+    <button id={`open-${side}-edge`} class="panel-edge-open" type="button"
       aria-label={`Open ${limits[side].label}`} aria-controls={`workspace-${side}`}
       onClick={event => workspace.toggle(side, event.currentTarget)}>
       <span aria-hidden="true">{side === 'sessions' ? '›' : '‹'}</span>

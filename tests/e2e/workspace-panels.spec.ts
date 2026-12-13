@@ -309,3 +309,21 @@ for (const [width, triggerName, region] of [
     }
   });
 }
+
+test('pending review restores keyboard focus without granting approval', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Message', { exact: true }).fill('Execute local diagnostics for memory.');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const close = page.getByLabel('Live activity', { exact: true }).getByRole('button', { name: 'Close' });
+  const approve = page.getByRole('button', { name: 'Approve once' });
+  await expect(approve).toBeVisible();
+  await expect(close).not.toBeFocused();
+  await close.press('Enter');
+  const review = page.getByRole('button', { name: 'Awaiting approval' });
+  await review.press('Enter');
+  await expect(close).toBeFocused();
+  await expect(approve).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeVisible();
+  await expect(review).toBeFocused();
+});

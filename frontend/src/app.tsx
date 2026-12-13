@@ -330,7 +330,7 @@ export function App() {
               TERMINAL / CHAT <span aria-hidden="true">{metadata.open?'▴':'▾'}</span>
             </button>
             {awaitingApproval && !panels.expanded('activity')
-              ? <button class="review-approval" type="button" onClick={event=>panels.toggle('activity',event.currentTarget)}>Awaiting approval</button>
+              ? <button id="review-approval" class="review-approval" type="button" aria-controls="workspace-activity" onClick={event=>panels.toggle('activity',event.currentTarget)}>Awaiting approval</button>
               : state!=='Ready' || sending ? <span class={`caret ${busy?'active':''}`}>{sending?'Thinking':state}</span> : null}
           </div>
           {metadata.open && <div class="scope-strip" id="terminal-metadata" role="region" aria-label="Terminal metadata">
