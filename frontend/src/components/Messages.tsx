@@ -4,30 +4,38 @@ import DOMPurify from 'dompurify';
 import { attachment } from '../api';
 
 function Image({sid, id}: {sid: string, id: string}) {
-  const [result, setResult] = useState<{url: string} | {error: string} | null>(null);
+  const [result, setResult] = useState<{url: string, release: () => void} | {error: string} | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let disposed = false;
     let objectURL = '';
+    function release() {
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      objectURL = '';
+    }
     attachment(sid, id).then(url => {
       if (disposed) {
         URL.revokeObjectURL(url);
         return;
       }
       objectURL = url;
-      setResult({url});
+      setResult({url, release});
     }, error => {
       if (disposed) return;
       setResult({error: error instanceof Error && error.message ? error.message : 'Attachment unavailable.'});
     });
     return () => {
       disposed = true;
-      if (objectURL) URL.revokeObjectURL(objectURL);
+      release();
     };
   }, [sid, id, attempt]);
 
   if (!result) return <small>Loading attachment…</small>;
-  if ('url' in result) return <img src={result.url} alt="Attached screenshot" loading="lazy"/>;
+  if ('url' in result) return <img src={result.url} alt="Attached screenshot" loading="lazy"
+    onError={() => {
+      result.release();
+      setResult({error: 'This image could not be displayed.'});
+    }}/>;
 
   function retry() {
     setResult(null);

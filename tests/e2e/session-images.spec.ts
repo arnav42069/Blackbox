@@ -441,3 +441,70 @@ test('duplicate attachment names track the remaining preview order', async ({ pa
   await expect(remove('draft.png')).toBeEnabled();
   await expect(page.getByLabel('Message', { exact: true })).toBeFocused();
 });
+
+async function trackImageURLs(page: Page) {
+  return page.evaluateHandle(() => {
+    const created: string[] = [], revoked: string[] = [];
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      const url = create(blob);
+      created.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = url => {
+      revoked.push(url);
+      revoke(url);
+    };
+    return { created, revoked };
+  });
+}
+
+test('unreadable saved image can be retried without sending a message', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep this draft');
+  const urls = await trackImageURLs(page);
+  let posts = 0;
+  let reads = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) posts++;
+  });
+  await page.route('**/api/sessions/*/attachments/fixture', route => {
+    reads++;
+    return route.fulfill({
+      status: 200, contentType: 'image/png',
+      body: reads === 1 ? Buffer.from('invalid PNG') : image.buffer,
+    });
+  });
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    session.messages = [{
+      id: 'fixture-message', role: 'user', content: 'Saved screenshot',
+      attachment_ids: ['fixture'], metadata: {}, created_at: 1,
+    }];
+    await route.fulfill({ response, json: session });
+  }, { times: 1 });
+  await page.locator('.session-row.active').click();
+  const message = page.locator('.message.user').filter({ hasText: 'Saved screenshot' });
+  await expect(message).toBeVisible();
+  const retry = message.getByRole('button', { name: 'Retry image' });
+  await expect(retry).toBeVisible();
+  const failed = await urls.jsonValue();
+  expect(failed.created).toHaveLength(1);
+  expect(failed.revoked).toEqual(failed.created);
+  expect(reads).toBe(1);
+  await retry.click();
+  const saved = message.getByRole('img', { name: 'Attached screenshot' });
+  await expect(saved).toBeVisible();
+  await saved.evaluate((element: HTMLImageElement) => element.decode());
+  await expect(input).toHaveValue('keep this draft');
+  const recovered = await urls.jsonValue();
+  expect(recovered.created).toHaveLength(2);
+  expect(recovered.revoked).toEqual(failed.created);
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  await expect.poll(async () => (await urls.jsonValue()).revoked).toEqual(recovered.created);
+  expect(reads).toBe(2);
+  expect(posts).toBe(0);
+});
