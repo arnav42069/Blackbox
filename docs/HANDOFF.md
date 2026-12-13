@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 39 — Isolate retry feedback after navigation
 Issue: retry-navigation
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: c353e23a-5fcc-45ce-bead-52e1899c70f9
+Lease expires UTC: 2026-12-13T20:10:09Z
 
 ## Next prompt
 
