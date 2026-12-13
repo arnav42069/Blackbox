@@ -570,26 +570,28 @@ export function App() {
           {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
           {busy&&<div class="generating" role="status"><span class="stream-cursor">▍</span>{state}</div>}
         </div>
-        <div class="composer-area">
-          {selectionError&&<div class="banner error" role="alert">{selectionError}
-            <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
-          </div>}
-          {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
-          {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
-            <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
-          </div>}
-          {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
-            <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
-          </div>}
-          {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
-            <button class="dismiss" onClick={clearMessageRefresh} aria-label="Dismiss message refresh error">×</button>
-            <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
-          </div>}
-          {inputError&&<div class="banner error" role="alert">{inputError.message}
-            <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
-          </div>}
-          <form class="composer" onSubmit={send} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
+        <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
+          <div class="draft-extras">
+            {selectionError&&<div class="banner error" role="alert">{selectionError}
+              <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
+            </div>}
+            {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+            {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
+              <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
+            </div>}
+            {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
+              <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
+            </div>}
+            {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
+              <button class="dismiss" onClick={clearMessageRefresh} aria-label="Dismiss message refresh error">×</button>
+              <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
+            </div>}
+            {inputError&&<div class="banner error" role="alert">{inputError.message}
+              <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
+            </div>}
             {images.length>0 && <div class="attachments" aria-label={`${images.length} of 4 attachments`}>{images.map(image=><div class="attachment"><img src={image.url} alt={`Preview ${image.file.name}`}/><small>{image.file.name}</small><small>{Math.ceil(image.file.size/1024)} KiB</small><button type="button" disabled={sending} aria-label={`Remove ${image.file.name}`} onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button></div>)}<small class="attachment-count">{images.length}/4</small></div>}
+          </div>
+          <form class="composer" onSubmit={send}>
             <div class="composer-row">
               <DiagnosticConsent key={current?.id} sid={current?.id} enabled={current?.yolo_enabled}
                 onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}

@@ -117,3 +117,44 @@ for (const {width,height,visibleHeight} of [
     expect(await page.evaluate(()=>window.scrollY)).toBe(0);
   });
 }
+
+for (const { width, height, visibleHeight } of [
+  { width: 844, height: 390, visibleHeight: 190 },
+  { width: 390, height: 844, visibleHeight: 490 },
+]) {
+  test('mobile draft controls remain reachable with previews and a warning at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const input = page.getByLabel('Message', { exact: true });
+    const draft = 'Unsent draft line\n'.repeat(12);
+    await input.fill(draft);
+    let sends = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+    });
+    const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64');
+    await page.locator('input[type=file]').setInputFiles(
+      [1, 2, 3, 4, 5].map(n => ({ name: 'draft-' + n + '.png', mimeType: 'image/png', buffer })));
+    await expect(page.getByRole('alert')).toContainText('Maximum four');
+    await expect(page.locator('.attachment')).toHaveCount(4);
+    await input.focus();
+    await page.evaluate(size => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: size });
+      viewport.dispatchEvent(new Event('resize'));
+    }, visibleHeight);
+    await expect(page.locator('.workbench')).toHaveCSS('height', visibleHeight + 'px');
+    const run = page.getByRole('button', { name: 'RUN', exact: true });
+    for (const control of [input, run]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(visibleHeight);
+    }
+    await page.getByRole('button', { name: 'Dismiss input error' }).tap();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Remove draft-4.png' }).tap();
+    await expect(page.locator('.attachment')).toHaveCount(3);
+    await expect(input).toHaveValue(draft);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(sends).toBe(0);
+  });
+}

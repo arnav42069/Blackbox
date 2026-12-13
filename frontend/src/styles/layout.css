@@ -117,6 +117,10 @@
 /* The keyboard can shrink the chat pane without changing dvh or orientation. */
 @media (pointer:coarse) {
   .chat { container: chat / size; }
+  /* Let warnings and previews scroll together above the editable row. */
+  .composer-area { display:flex; flex-direction:column; min-height:0; }
+  .draft-extras { min-height:0; overflow:auto; overscroll-behavior:contain; }
+  .composer-area .composer { flex:none; }
   @container chat (max-height: 220px) {
     .transcript { padding-block: 0; }
     .composer-area { padding-top: 4px; }
