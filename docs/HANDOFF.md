@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 12 — Session recovery boundaries
 Issue: confirmed-create-detail-failure
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 63588b06-3d12-4d3f-8d21-c55a17647e0c
+Lease expires UTC: 2026-12-13T09:30:10Z
 
 ## Next prompt
 
