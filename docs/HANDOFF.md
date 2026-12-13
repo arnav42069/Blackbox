@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 10 — Reliable navigation under delayed responses
 Issue: overlapping-session-selection
 Consecutive failures: 0
-Lease owner: 801bd4a4-0304-45e3-be17-52eefad09eb5
-Lease expires UTC: 2026-12-13T09:10:14Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
@@ -25,7 +25,7 @@ Done in 80d75c7. A confirmed DELETE followed by a failed list refresh left the d
 
 ## Phase 8 results
 
-Done in 07620e1. A stable ID and aria-controls in frontend/src/app.tsx and workspace-panels.tsx restore the remounted review opener. The pending review test passed after a baseline failure. Chromium also passed both docking cases with drafts, unrelated focus and adjusted widths preserved, and Settings over Activity dismissed one layer per Escape. Settings disables during review, so pending approval was checked separately without granting it.
+Done in 07620e1. A stable ID and aria-controls in frontend/src/app.tsx and workspace-panels.tsx restore the remounted review opener. The pending review test passed after a baseline failure. Chromium also passed both docking cases with drafts, unrelated focus and adjusted widths preserved, and Settings over Activity dismissed one layer per Escape. Settings is disabled during review, so pending approval was checked separately without granting it.
 
 ## Phase 6 backlog
 
@@ -51,7 +51,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
-Last verified code 80d75c7. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
+Last verified code 80d75c7. No local edits pending. Phase 10 starts with new tests on this revision. Frontend npm run build and all 14 unit tests passed. Seven mobile-terminal tests passed. A combined run had one failure in a new preview assertion because a blob fetch failed even for a retained preview. The test now observes URL.revokeObjectURL directly. All five deletion cases passed with npm run test:e2e -- session-deletion. The delayed-send regression in chat-tool-loop passed separately.
 
 Previous milestone 07620e1. In frontend, npm run build and npm test passed (14 unit tests). npm run test:e2e -- workspace-panels mobile-scroll passed 14 tests, and npm run test:e2e -- workspace-focus passed 3 tests. Use BLACKBOX_QA_PYTHON pointing at the project interpreter and a private temporary BLACKBOX_QA_REPORT. Physical Safari still unverified.
 
