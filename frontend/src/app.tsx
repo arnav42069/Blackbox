@@ -15,6 +15,15 @@ import { useDisclosure, useComposerHeight, useKeyboardViewport } from './termina
 
 type DraftImage={file:File,url:string};
 type InputError={kind:'file'|'count'|'paste',message:string};
+
+function attachmentError(file: File, count: number): InputError | null {
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type))
+    return {kind:'file',message:'Only PNG, JPEG and WebP images are accepted'};
+  if(file.size>8*1024*1024) return {kind:'file',message:'Each image must be at most 8 MiB'};
+  if(count>=4) return {kind:'count',message:'Maximum four images per message'};
+  return null;
+}
+
 export function App() {
   const launchPairing = useRef(new URLSearchParams(location.hash.slice(1)).get('pair'));
   const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
@@ -295,20 +304,24 @@ export function App() {
     setImages(old=>old.filter(item=>item!==image));
     setInputError(issue=>issue?.kind==='count'?null:issue);
   }
-  function addFiles(files:File[]) {
-    if(!canAttach || !files.length)return;
-    // Validation belongs to the draft. It must not replace a delivery warning.
-    setInputError(issue=>issue?.kind==='paste'?issue:null);
-    setImages(old=>{
-      const result=[...old];
-      for(const file of files){
-        if(!['image/png','image/jpeg','image/webp'].includes(file.type)){setInputError({kind:'file',message:'Only PNG, JPEG and WebP images are accepted'});continue;}
-        if(file.size>8*1024*1024){setInputError({kind:'file',message:'Each image must be at most 8 MiB'});continue;}
-        if(result.length>=4){setInputError({kind:'count',message:'Maximum four images per message'});break;}
-        result.push({file,url:URL.createObjectURL(file)});
+  function addFiles(files:File[], requireAll=false) {
+    if(!canAttach || !files.length)return false;
+    // A mixed paste must succeed as a whole before we create URLs or replace selected text.
+    const accepted:File[]=[];
+    let warning:InputError|null=null;
+    for(const file of files){
+      const issue=attachmentError(file,images.length+accepted.length);
+      if(!issue)accepted.push(file);
+      else {
+        warning=issue;
+        if(requireAll || issue.kind==='count')break;
       }
-      return result;
-    });
+    }
+    setInputError(previous=>warning ?? (previous?.kind==='paste'?previous:null));
+    if(!accepted.length || (requireAll && warning))return false;
+    const additions=accepted.map(file=>({file,url:URL.createObjectURL(file)}));
+    setImages(old=>[...old,...additions]);
+    return true;
   }
   async function send(e?:Event,instruction?:string){
     const message=instruction ?? text;
@@ -514,16 +527,16 @@ export function App() {
                 if(!files.length || !canAttach)return;
                 e.preventDefault();
                 const input=e.currentTarget;
-                const pasted=e.clipboardData?.getData('text/plain');
-                if(pasted){
-                  const next=text.slice(0,input.selectionStart)+pasted+text.slice(input.selectionEnd);
-                  if(next.length>input.maxLength){
-                    setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
-                    return;
-                  }
-                  changeText(next);
+                const pasted=e.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n') ?? '';
+                const {selectionStart,selectionEnd}=input;
+                if(pasted && input.value.length-(selectionEnd-selectionStart)+pasted.length>input.maxLength){
+                  setInputError({kind:'paste',message:`Paste cancelled. Keep the message within ${input.maxLength} characters.`});
+                  return;
                 }
-                addFiles(files);
+                if(addFiles(files,!!pasted) && pasted){
+                  input.setRangeText(pasted,selectionStart,selectionEnd,'end');
+                  changeText(input.value);
+                }
               }}/>
               <input ref={fileInput} disabled={!canAttach} hidden type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{addFiles(Array.from(e.currentTarget.files || []));e.currentTarget.value='';}}/>
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>

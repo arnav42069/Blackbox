@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './helpers';
 
 const image = {
@@ -92,6 +92,88 @@ test('pending submission locks removal and a rejected send restores editing', as
   await expect(preview).toHaveCount(0);
 });
 
+function trackPreviews(page: Page) {
+  return page.evaluateHandle(() => {
+    const names: string[] = [];
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = file => {
+      if (file instanceof File) names.push(file.name);
+      return create(file);
+    };
+    return names;
+  });
+}
+
+async function pasteImages(input: Locator, replacement: string, extras: ('gif'|'large'|'png')[] = []) {
+  await input.evaluate((element, { replacement, png, extras }) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', replacement);
+    const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
+    data.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
+    for (const extra of extras) {
+      const type = extra === 'gif' ? 'image/gif' : 'image/png';
+      const content = extra === 'large' ? new Uint8Array(8 * 1024 * 1024 + 1) : bytes;
+      data.items.add(new File([content], 'extra.' + type.slice(6), { type }));
+    }
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, { replacement, png: image.buffer.toString('base64'), extras });
+}
+
+function selection(input: Locator) {
+  return input.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd]);
+}
+
+test('mixed paste keeps the caret immediately after replaced text', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  for (const replacement of ['NEW', '🌱\r\nnext']) {
+    await input.fill('left OLD right');
+    await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 8));
+    await pasteImages(input, replacement);
+    const inserted = replacement.replace('\r\n', '\n');
+    await expect(input).toHaveValue('left ' + inserted + ' right');
+    const cursor = 5 + inserted.length;
+    expect(await selection(input)).toEqual([cursor, cursor]);
+    await page.keyboard.type('!');
+    await expect(input).toHaveValue('left ' + inserted + '! right');
+    await expect(page.getByAltText('Preview pasted.png')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove pasted.png' }).click();
+  }
+  expect(sends).toBe(0);
+});
+
+test('mixed paste rejects a whole batch before changing selection or previews', async ({ page }) => {
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  const input = page.getByLabel('Message', { exact: true });
+  const prior = await attach(page);
+  const original = await prior.getAttribute('src');
+  await input.fill('left OLD right');
+  await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 8));
+  const created = await trackPreviews(page);
+  for (const [extras, warning] of [
+    [['gif'], 'Only PNG'], [['large'], '8 MiB'], [['png', 'png', 'png'], 'Maximum four'],
+  ] as const) {
+    await pasteImages(input, 'NEW', [...extras]);
+    await expect(page.getByRole('alert')).toContainText(warning);
+    expect(await input.inputValue()).toBe('left OLD right');
+    expect(await selection(input)).toEqual([5, 8]);
+    await expect(prior).toHaveAttribute('src', original!);
+    await expect(page.locator('.attachment')).toHaveCount(1);
+    expect(await created.jsonValue()).toEqual([]);
+  }
+  await pasteImages(input, 'NEW');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(input).toHaveValue('left NEW right');
+  expect(await created.jsonValue()).toEqual(['pasted.png']);
+  expect(sends).toBe(0);
+});
+
 test('mixed paste respects the message limit without partially changing a draft', async ({ page }) => {
   const input = page.getByLabel('Message', { exact: true });
   const limit = await input.evaluate(element => (element as HTMLTextAreaElement).maxLength);
@@ -104,35 +186,21 @@ test('mixed paste respects the message limit without partially changing a draft'
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().endsWith('/messages')) submitted++;
   });
-  async function paste(replacement: string) {
-    await input.evaluate((element, { replacement, png }) => {
-      const textarea = element as HTMLTextAreaElement;
-      textarea.setSelectionRange(textarea.value.length - 4, textarea.value.length);
-      const data = new DataTransfer();
-      data.setData('text/plain', replacement);
-      const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
-      data.items.add(new File([bytes], 'pasted.png', { type: 'image/png' }));
-      textarea.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-    }, { replacement, png: image.buffer.toString('base64') });
-  }
-
-  await paste('12345');
+  await input.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.maxLength - 4, element.maxLength));
+  await pasteImages(input, '12345');
   const pasted = page.getByAltText('Preview pasted.png');
   await expect.soft(page.getByRole('alert')).toContainText(/16,?000/);
   expect.soft((await input.inputValue()).length).toBe(limit);
   expect.soft(await pasted.count()).toBe(0);
   expect((await input.inputValue()) === prefix + 'ABCD').toBe(true);
-  expect(await input.evaluate(element => {
-    const textarea = element as HTMLTextAreaElement;
-    return [textarea.selectionStart, textarea.selectionEnd];
-  })).toEqual([limit - 4, limit]);
+  expect(await selection(input)).toEqual([limit - 4, limit]);
   await expect(prior).toHaveAttribute('src', priorURL!);
   await expect(pasted).toHaveCount(0);
 
-  await paste('1234');
+  await pasteImages(input, '1\r\n34');
   await expect(pasted).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect((await input.inputValue()) === prefix + '1234').toBe(true);
+  expect((await input.inputValue()) === prefix + '1\n34').toBe(true);
   await expect(prior).toHaveAttribute('src', priorURL!);
   expect(submitted).toBe(0);
 });
@@ -147,15 +215,7 @@ test('picker, paste and drop reject invalid attachments without creating preview
   await input.fill('keep this draft');
   const preview = await attach(page);
   const original = await preview.getAttribute('src');
-  const created = await page.evaluateHandle(() => {
-    const names: string[] = [];
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = file => {
-      if (file instanceof File) names.push(file.name);
-      return create(file);
-    };
-    return names;
-  });
+  const created = await trackPreviews(page);
 
   await input.evaluate(element => {
     const data = new DataTransfer();
