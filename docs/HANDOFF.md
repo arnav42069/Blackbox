@@ -12,6 +12,8 @@ Verify candidate startup and restart handling with the isolated tests/integratio
 
 ## Recovery
 
+Candidate wheel from 912ab9b validated in a temporary home. scripts/cli_smoke.py failed because the pairing URL is printed after line three. Use the scoped pair subcommand and rerun against the temporary installation. Lifecycle suite underway. Review also reproduced a guessed suffix inside a quoted filename and rejection of the second name in Read README and LICENSE. Add regression tests and fix these before sign-off.
+
 Last verified code 912ab9b. Build and release assets passed. All 17 Playwright checks for mobile-scroll, mobile-terminal and workspace-panels passed. Counts and exact commands for frontend and Python verification are in docs/phase5-release-review.md. Full integration suite has not been rerun. No pending code edits.
 
 ## Verified milestones
