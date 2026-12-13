@@ -95,6 +95,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+At abe2611 both new position-based preview checks failed. Local frontend/src/app.tsx changes qualify duplicate preview and removal names with attachment position and total and key the previews by their object URLs. Local tests/e2e/session-images.spec.ts checks identity, renumbering, focus and reversion to a plain filename. Build, run unit tests and check duplicate, pending and touch removal behavior before publishing.
+
 Last verified code 9c51a47. Changed frontend/src/styles/layout.css and tests/e2e/session-images.spec.ts. Frontend build, npm test (14 passed) and npm run test:e2e -- session-images mobile-scroll workspace-panels mobile-reconnection -g 'short desktop|mobile draft controls|keyboard resize and narrow|mobile warning recovery|keyboard removal' (6 passed). git diff --check passed.
 
 Previous milestone 9e33b40. Changed tests/e2e/mobile-reconnection.spec.ts. In frontend npm run test:e2e -- mobile-scroll mobile-reconnection -g 'mobile warning recovery|mobile draft controls|focused multiline|background refresh failure' passed 7 cases. git diff --check passed.
