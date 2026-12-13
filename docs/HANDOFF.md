@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 8 — Keyboard access to pending reviews
 Issue: pending-review-focus
-Consecutive failures: 0
-Lease owner: ac0013b2-aa40-41d9-b939-817f4724a364
-Lease expires UTC: 2026-12-13T09:00:35Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-At 390px use the synthetic Playwright fixture to request local memory diagnostics. Verify Activity opens automatically without focusing Close or accepting anything. Dismiss, reopen from Awaiting approval by keyboard, press Escape and check focus returns to that same remounted button. Verify the approval remains pending. Repair only demonstrated focus gaps, then build and run workspace-panels and mobile-scroll tests. Never issue an approval in this new case.
+Resume the failing local test in tests/e2e/workspace-panels.spec.ts or recreate it if absent. In frontend/src/app.tsx and workspace-panels.tsx, identify the remounted review trigger and prefer it on dismissal when it initiated the open. Keep a visible fallback if it disappears. At 390px use the synthetic Playwright fixture to request local memory diagnostics. Verify Activity opens automatically without focusing Close or accepting anything. Dismiss, reopen from Awaiting approval by keyboard, press Escape and check focus returns to that same remounted button. Verify the approval remains pending. Repair only demonstrated focus gaps, then build and run workspace-panels and mobile-scroll tests. Never issue an approval in this new case.
 
 ## Phase 8 backlog
 
 Goal — keyboard users can return to the pending review and keep their place across layout changes.
 
-1. Test and repair the pending review focus sequence above. The existing tests cover ordinary edge and toolbar controls. The review button in frontend/src/app.tsx unmounts on open and lacks the aria-controls attribute used for fallback focus.
+1. Reproduced at e22cec2. Repair the pending review focus sequence above. The existing tests cover ordinary edge and toolbar controls. The review button in frontend/src/app.tsx unmounts on open and lacks the aria-controls attribute used for fallback focus.
 2. Test rotation with an open manual drawer. The resize effect clears drawer state on docking. Verify focus lands on a visible control, text drafts persist, an unrelated focused composer keeps focus and saved desktop widths remain unchanged. Cover both sides in Chromium.
 3. Test Escape with an active dialog and underlying drawer. The current handler checks for a dialog. Verify one Escape only dismisses the top layer and does not accept a pending action. Preserve approval boundaries and review outcomes before choosing the next phase.
 
@@ -42,6 +42,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Phase 8 baseline at e22cec2 — one failure with `npm run test:e2e -- workspace-panels -g 'pending review restores'` in frontend. Automatic reveal, manual reopening and pending visibility passed. After Escape the Awaiting approval button was visible but failed toBeFocused. No approval granted. Only this new test is local and unpublished. No Phase 8 application edits yet. Use the synthetic fixture with BLACKBOX_QA_PYTHON set to the project Python and BLACKBOX_QA_REPORT set to a private temporary directory. Publish test and fix together after regression checks.
 
 Last verified milestone be3f08a. Three history regression cases failed before the fix. All 11 passed after with python -m pytest -q tests/unit/test_receipt_recovery.py tests/integration/test_workspace_history.py tests/unit/test_storage.py. Files changed in backend/blackbox/core/workspace_history.py, README.md and the new recovery test. In frontend, npm run build, npm test and npm run test:e2e -- workspace-panels mobile-scroll passed. Manual opens in app.tsx and workspace-panels.tsx now focus Close. Dismissal restores a visible opener. Automatic reveals are separate. All 20 planner tests passed with python -m pytest -q tests/unit/test_{planner_latency,local_planning_benchmark}.py. Local measurement recorded in docs/phase5-local-planning-benchmark.md.
 
