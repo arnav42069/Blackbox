@@ -175,6 +175,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Both synthetic held message and retry cases on a99a7f5 disabled an unrelated draft. Local frontend/src/app.tsx tracks pending session IDs and only clears read recovery for the active receipt. Tests in tests/e2e/chat-tool-loop.spec.ts and tests/e2e/message-refresh.spec.ts cover out-of-order completion, navigation and preserving the current recovery notice. Build and run units plus intercepted send and retry tests.
+
 Last verified code a99a7f5. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Baseline invalid receipt test failed. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop message-refresh session-images -g "synthetic retry|unconfirmed message receipt|confirmed message|delayed refresh failure" (13 passed) and git diff --cached --check passed.
 
 Previous milestone aa83370. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry" (4 passed) and git diff --cached --check passed.
