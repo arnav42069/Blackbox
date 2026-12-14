@@ -218,3 +218,49 @@ test('wrong session identity after a confirmed message allows read-only recovery
   await expect(input).toHaveValue('next draft');
   expect(writes).toBe(1);
 });
+
+test('invalid session list after a confirmed message retains rows and retries reads only', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const rows = page.locator('.session-row');
+  const before = await rows.allTextContents();
+  let writes = 0;
+  await page.route('**/api/sessions/*/messages', route => {
+    writes++;
+    return route.fulfill({ json: { run_id: 'confirmed' } });
+  });
+  await page.route('**/api/sessions', route => route.fulfill({ json: {} }), { times: 1 });
+  await input.fill('saved draft');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session list' });
+  await expect(warning).toContainText('Message saved', { timeout: 2500 });
+  expect(await rows.allTextContents()).toEqual(before);
+  await input.fill('next draft');
+  await warning.getByRole('button', { name: 'Refresh session', exact: true }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(input).toHaveValue('next draft');
+  expect(writes).toBe(1);
+});
+
+for (const [kind, payload] of [
+  ['object', {}], ['blank id', [{ id: ' ' }]], ['null row', [null]],
+  ['duplicate ids', [{ id: 'a' }, { id: 'a' }]],
+] as const) {
+  test('invalid session list at startup creates no session for ' + kind, async ({ page }) => {
+    let writes = 0;
+    let reads = 0;
+    await page.route('**/api/sessions', route => {
+      if (route.request().method() !== 'GET') {
+        writes++;
+        return route.abort();
+      }
+      if (++reads === 1) return route.fulfill({ json: payload });
+      return route.continue();
+    });
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('Could not verify the session list', { timeout: 2500 });
+    await page.getByRole('button', { name: 'Reconnect workspace' }).click();
+    await expect(page.locator('.session-row.active')).toHaveCount(1);
+    expect(writes).toBe(0);
+    expect(reads).toBe(2);
+  });
+}

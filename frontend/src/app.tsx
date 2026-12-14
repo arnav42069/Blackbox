@@ -195,6 +195,11 @@ export function App() {
     try {
       const list=await api('/sessions');
       if(revision===listRevision.current){
+        if (!Array.isArray(list) ||
+            list.some(row => typeof row?.id !== 'string' || !row.id.trim()) ||
+            new Set(list.map(row => row.id)).size !== list.length) {
+          throw new Error('Could not verify the session list. Refresh or reconnect the workspace.');
+        }
         setListReadError('');
         return list;
       }
