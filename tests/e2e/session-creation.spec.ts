@@ -211,3 +211,22 @@ test('pending creation prevents repeated requests and unlocks after rejection', 
   await expect(page.getByRole('alert')).toContainText('Creation rejected 2');
   expect(writes).toBe(2);
 });
+
+test('mobile creation uncertainty is readable without closing Sessions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep this draft');
+  await page.getByRole('button', { name: 'Open Sessions', exact: true }).click();
+  let creates = 0;
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    creates++;
+    return route.abort('connectionreset');
+  });
+  await page.getByRole('button', { name: '+ New session' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Delivery is uncertain');
+  await alert.click({ trial: true, timeout: 2000 });
+  await expect(input).toHaveValue('keep this draft');
+  expect(creates).toBe(1);
+});

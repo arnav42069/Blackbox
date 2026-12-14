@@ -323,6 +323,7 @@ export function App() {
       if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
     }catch(e){
       if(propagate)throw e;
+      if (selectionRequest.current === request) panels.closeDrawer('sessions');
       setError(String(e));
     }finally{
       creatingRef.current = false;
