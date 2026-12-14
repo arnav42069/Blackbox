@@ -295,3 +295,33 @@ test('keyboard cancellation of a stalled export preserves focus and allows retry
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(reads).toBe(2);
 });
+
+for (const outcome of ['success', 'failure', 'typing']) {
+  test('export completion focus after ' + outcome, async ({ page }) => {
+    await interceptDownloads(page);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(endpoint, async route => {
+      await gate;
+      await route.fulfill(outcome === 'failure'
+        ? { status: 503, json: { detail: 'Export unavailable' } }
+        : { json: fixture });
+    });
+    const input = page.getByLabel('Message', { exact: true });
+    const tools = page.getByRole('button', { name: 'Session tools' });
+    const cancel = page.getByRole('button', { name: 'Cancel export' });
+    try {
+      await startExport(page);
+      await cancel.focus();
+      if (outcome === 'typing') await input.fill('still writing');
+    } finally {
+      release();
+    }
+    await expect(cancel).toHaveCount(0);
+    await expect(outcome === 'typing' ? input : tools).toBeFocused({ timeout: 1500 });
+    if (outcome === 'failure') {
+      await page.getByRole('button', { name: 'Dismiss export error' }).press('Enter');
+      await expect(tools).toBeFocused();
+    }
+  });
+}

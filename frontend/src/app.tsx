@@ -94,6 +94,7 @@ export function App() {
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
   const pendingExport = useRef<AbortController | null>(null);
+  const cancelExport = useRef<HTMLButtonElement>(null);
   useEffect(() => () => {
     pendingExport.current?.abort();
     pendingExport.current = null;
@@ -604,6 +605,7 @@ export function App() {
       if (active()) setExportError(String(e));
     } finally {
       if (pendingExport.current === request) {
+        if (document.activeElement === cancelExport.current) tools.trigger.current?.focus();
         pendingExport.current = null;
         setExporting(false);
       }
@@ -722,13 +724,16 @@ export function App() {
             </div>}
             {exporting && <div class="banner">
               <span role="status">Preparing export…</span>
-              <button type="button" onClick={() => {
+              <button ref={cancelExport} type="button" onClick={() => {
                 clearExport();
                 tools.trigger.current?.focus();
               }}>Cancel export</button>
             </div>}
             {exportError && <div class="banner error" role="alert">{exportError}
-              <button type="button" class="dismiss" onClick={() => setExportError('')} aria-label="Dismiss export error">×</button>
+              <button type="button" class="dismiss" onClick={() => {
+                setExportError('');
+                tools.trigger.current?.focus();
+              }} aria-label="Dismiss export error">×</button>
             </div>}
             {pendingModel&&<div role="status">Changing model to {pendingModel}…</div>}
             {modelError&&<div class="banner error" role="alert">{modelError}
