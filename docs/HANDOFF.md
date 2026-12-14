@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 88 — Treat malformed connection checks as unavailable
-Issue: preflight-connection
+Phase: 89 — Keep optional diagnostics safe to display
+Issue: preflight-metadata
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Intercept /api/preflight with null, missing Ollama and a string connected flag. Verify unknown availability and Retry connection, no catalog GET or keyboard submission until a valid refresh.
+Mock /api/preflight with malformed dependency messages and release fields. Open Terminal metadata and Settings. Verify valid messages survive, invalid fields do not crash rendering and drafts remain unchanged.
 
-## Phase 88 backlog
+## Phase 89 backlog
 
-Goal — invalid connection data cannot enable sends or block workspace recovery.
+Goal — users can inspect diagnostics and settings even with incomplete local metadata.
 
-1. refreshModels dereferences p.ollama and trusts truthy connected values. Exercise invalid startup and refresh data.
-2. Require literal true before catalog reads. Retain string offline messages and strict protocol warnings. Provide a generic retry notice otherwise.
-3. Test recovery, no writes, draft retention and existing offline cases.
+1. Terminal metadata calls map on an unchecked messages field. Settings slices an unchecked commit. Reproduce with invalid values.
+2. Only accept nonblank strings for dependency notices and version. Normalize missing or malformed commits to unstamped without fabricating release data.
+3. Run malformed and valid metadata tests and retain protocol warnings.
+
+## Phase 88 results
+
+Done in a6292dc. All three malformed response cases now offer retry without catalog reads or message writes until a valid check. Offline diagnostics and old protocol warning pass.
 
 ## Phase 87 results
 
@@ -362,6 +366,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code a6292dc. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "invalid preflight recovers|Ollama unavailable|old backend conversation protocol|startup waits" (6 passed). git diff --cached --check passed.
 
 Phase 88 baseline 525f3e4 lacked Retry connection with a null preflight, missing Ollama or string flag. Require boolean true before catalog requests and show recoverable unknown status. Verification pending.
 
