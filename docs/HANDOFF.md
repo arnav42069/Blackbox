@@ -295,6 +295,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 71 baseline 8d45f3c reproduced lost creation uncertainty after message rejection. Guard late creation responses by request identity and clear creation state on expiry. Build passed. Browser batch pending.
+
 Last verified code 8d45f3c. Changed frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-selection -g 'mobile creation uncertainty|delayed creation|loss of a creation|failed creation refresh|pairing expiration' (5 passed). git diff --cached --check passed.
 
 Last verified code 60eaec3. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh session-selection -g "mobile session failure|preserves the active draft|selection" (9 passed). git diff --cached --check passed.
