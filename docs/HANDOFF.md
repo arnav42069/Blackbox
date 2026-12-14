@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 46 — Guard new session receipts
-Issue: creation-receipt
+Phase: 47 — Preserve drafts on unconfirmed deletion
+Issue: delete-receipt
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-Run the synthetic unconfirmed session creation tests in tests/e2e/session-creation.spec.ts. Intercept POST with null, missing, blank and non-string IDs. Reject invalid receipts before fallback insertion or detail reads.
+In tests/e2e/session-deletion.spec.ts intercept DELETE and return HTTP 200 with ok false. Verify one DELETE, no fallback requests, original draft and preview intact. Never forward DELETE.
 
-## Phase 46 backlog
+## Phase 47 backlog
 
-Goal — uncertain creation leaves the original session and draft usable.
+Goal — private local drafts are cleared only on confirmed deletion.
 
-1. Independent review found create() trusts session.id and can insert null after failed refresh. Reproduce with an intercepted POST and unavailable list.
-2. Use the existing API uncertainty warning for malformed successful receipts and do not replay. Check pairing and valid creation paths.
-3. Run build, unit and creation tests.
+1. Backend app.py returns ok true but removeSession ignores the response. Test negative, missing, null and nonboolean receipts.
+2. Require strict confirmation before cleanup and use existing delivery uncertainty messaging.
+3. Build and run units and deletion regressions including confirmed cleanup and navigation.
+
+## Phase 46 results
+
+Done in 1fed892. Reproduced a null creation receipt. Invalid identifiers now preserve the original selection and draft without fetching invalid details or repeating the write.
 
 ## Phase 45 results
 
@@ -194,6 +198,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 1fed892. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (14 passed). git diff --cached --check passed.
 
 Last verified code f0473b0. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh session-creation session-deletion (25 passed). git diff --cached --check passed.
 Phase 45 baseline 5782cba produced uncaught errors on malformed list reads after send and at startup. In frontend/src/app.tsx validate arrays and unique nonblank row IDs inside the revision check. In tests/e2e/message-refresh.spec.ts check synthetic invalid session lists, read-only recovery and no automatic creation.
