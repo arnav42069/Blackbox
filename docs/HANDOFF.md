@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 82 — Protect recovery after deletion from duplicate reads
-Issue: deleted-list-recovery
+Phase: 83 — Keep the newest model catalog after overlapping refreshes
+Issue: catalog-order
 Consecutive failures: 0
 Lease owner: 22017c67-1a81-4608-bc88-e3a5b86b9a5a
 Lease expires UTC: 2026-12-14T06:10:17Z
 
 ## Next prompt
 
-Extend deletion recovery tests in session-deletion.spec.ts to hold the second list GET and repeat activation. Use RecoveryButton for the no-current-session branch and verify failure unlock and one DELETE with no creation.
+In model-selection.spec.ts start with an empty catalog, hold the automatic models response and let Retry connection load the installed model. Release the older empty response and verify the model remains selectable and the draft stays intact.
 
-## Phase 82 backlog
+## Phase 83 backlog
 
-Goal — recover the session list once per click while retaining working fallback navigation.
+Goal — an obsolete automatic refresh cannot reverse a successful recovery.
 
-1. The no-current-session control still calls restoreAfterDeletion directly. Reproduce the duplicate with a deferred GET.
-2. Reuse RecoveryButton without changing automatic fallback or creating sessions.
-3. Verify empty and remaining lists, retry and stale list cases.
+1. refreshModels has no ownership check after preflight or models. Reproduce delayed automatic versus manual recovery.
+2. Prefer newer manual requests and invalidate stale responses and failures on expiry. Preserve settings refresh and the bounded automatic timer.
+3. Test late automatic, normal catalog recovery and pairing changes.
+
+## Phase 82 results
+
+Done in 4a7adcd. Both post-deletion recovery paths now ignore repeated activation while pending. A second failure allows retry with three reads, one original deletion and zero creation requests.
 
 ## Phase 81 results
 
@@ -338,6 +342,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 4a7adcd. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion -g "deletion recovery refreshes|stale list|successful deletion" (6 passed). git diff --cached --check passed.
 
 Last verified code f2ea566. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry recovers failed|synthetic stop|synthetic retry rejection" (6 passed). git diff --cached --check passed.
 
