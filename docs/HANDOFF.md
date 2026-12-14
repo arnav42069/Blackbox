@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 75 — Isolate pending model changes across pairing expiry
 Issue: model-expiry
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
+Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
