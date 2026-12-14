@@ -140,6 +140,7 @@ export function App() {
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
   const draftLocked = sending || deleting;
+  const submissionBlocked = !current || busy || deleting || !!pendingModel || !connected;
   const canAttach=!!current && !busy && !deleting;
   const metadata=useDisclosure();
   const tools=useDisclosure();
@@ -538,7 +539,8 @@ export function App() {
     const message=instruction ?? text;
     const fromComposer=instruction===undefined;
     const attachments=fromComposer?images:[];
-    e?.preventDefault();if(!current || busy || deleting || pendingModel || (!message.trim()&&!attachments.length))return;
+    e?.preventDefault();
+    if (submissionBlocked || (!message.trim() && !attachments.length)) return;
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
     const revision = pairingRevision.current;
     const sid=current.id;
@@ -905,7 +907,7 @@ export function App() {
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
               </button>
-              {busy?<button class="stop" type="button" disabled={stopping} onClick={stop}>STOP</button>:<button class="primary" disabled={!current||deleting||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
+              {busy?<button class="stop" type="button" disabled={stopping} onClick={stop}>STOP</button>:<button class="primary" disabled={submissionBlocked || (!text.trim() && !images.length)}>RUN</button>}
             </div>
           </form>
         </div>

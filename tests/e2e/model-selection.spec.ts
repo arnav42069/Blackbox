@@ -407,3 +407,36 @@ for (const [kind, invalid] of [
     expect(writes).toBe(0);
   });
 }
+
+for (const reason of ['offline', 'invalid catalog']) {
+  test('Enter respects disabled RUN when ' + reason, async ({ page }) => {
+    let blocked = true;
+    let posts = 0;
+    if (reason === 'offline') {
+      await page.route('**/api/preflight', route => blocked
+        ? route.fulfill({ json: { conversation_protocol: 1, ollama: { connected: false, message: 'Offline' } } })
+        : route.continue());
+    } else {
+      await page.route('**/api/models', route => blocked ? route.fulfill({ json: {} }) : route.continue());
+    }
+    await page.route('**/api/sessions/*/messages', route => {
+      posts++;
+      return route.fulfill({ status: 409, json: { detail: 'Fixture rejection' } });
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    const run = page.getByRole('button', { name: 'RUN', exact: true });
+    await input.fill('unsent');
+    await expect(run).toBeDisabled();
+    await input.press('Enter');
+    await input.press('Shift+Enter');
+    await expect(input).toHaveValue('unsent\n');
+    blocked = false;
+    await page.getByRole('button', { name: 'Retry connection' }).click();
+    await expect(run).toBeEnabled();
+    expect(posts).toBe(0);
+    await input.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Fixture rejection');
+    expect(posts).toBe(1);
+  });
+}
