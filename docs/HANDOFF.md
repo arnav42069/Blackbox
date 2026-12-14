@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 76 — Protect drafts from expired message receipts
-Issue: send-expiry
+Phase: 77 — Prevent obsolete deletion receipts from clearing active drafts
+Issue: delete-expiry
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-Hold a synthetic message POST, trigger 401 via active session selection, re-pair using rePairFixture and edit the draft. Release success and rejection separately. Confirm no replay, draft loss or stale alert.
+Hold an intercepted DELETE without forwarding it. Trigger pairing expiry through selection and re-pair to the unchanged fixture session. Test both success and rejection against a new draft.
 
-## Phase 76 backlog
+## Phase 77 backlog
 
-Goal — users regain an editable draft after pairing and late responses cannot overwrite it.
+Goal — prior pairing requests cannot remove current workspace state.
 
-1. send removes drafts by session ID alone and pending sends survive expiry. Simulate both receipt paths.
-2. Clear pending sends on expiry. Guard send and retry settlement by pairing revision including finally. Preserve manual submission only.
-3. Verify message refresh and retry cases.
+1. removeSession updates draft and selection by ID and can replace the expiry notice. Reproduce using mocked DELETE only.
+2. Clear pending deletion flags on expiry and guard receipt, failure and cleanup with pairing revision. Keep current confirmed deletion cleanup intact.
+3. Verify rejection, late receipt and normal deletion navigation fixtures.
+
+## Phase 76 results
+
+Done in ceddf06. Both disabled composer baselines now pass. Expired submissions cannot erase a later edit or unlock a newer request. Retry and background reads also guard their pairing.
 
 ## Phase 75 results
 
@@ -314,6 +318,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code ceddf06. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop -g "expired submission|synthetic retry rejection|pending sends|inactive receipt|pairing expiry takes" (8 passed). git diff --cached --check passed.
 
 Last verified code 089d3e3. Changed frontend/src/app.tsx and tests/e2e/{helpers,model-selection.spec}.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (8 passed). git diff --cached --check passed.
 
