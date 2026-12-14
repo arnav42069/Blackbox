@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 41 — Keep pending composer state in its own session
-Issue: pending-composer-scope
+Phase: 42 — Reliable stop requests
+Issue: stop-recovery
 Consecutive failures: 0
 Lease owner: 4b9ac14a-47de-4248-9b09-3b5293b78f10
 Lease expires UTC: 2026-12-14T00:32:10Z
 
 ## Next prompt
 
-Extend the synthetic held retry test and add held message tests in tests/e2e/message-refresh.spec.ts. Switch to a second idle session and require its draft editable with no STOP. Revisit the first while pending and require the original lock. Mock all writes.
+Use a synthetic running snapshot in tests/e2e/chat-tool-loop.spec.ts. Hold intercepted POST /cancel and simulate a failed detail refresh. Never forward cancellations.
 
-## Phase 41 backlog
+## Phase 42 backlog
 
-Goal — an unanswered submission in another conversation cannot display a misleading STOP control or block local draft editing.
+Goal — users can stop once and recover a stale display without repeating the action.
 
-1. app.tsx uses a global sending flag for busy, STOP and disabled fields. Verify navigation in both directions and protect pending sessions.
-2. Track pending sends and retries per session. Check overlapping requests settling out of order do not unlock each other. Preserve approval and session isolation.
-3. Run build, unit tests, draft and synthetic receipt regressions.
+1. app.tsx leaves STOP enabled during cancellation. Check pending state and navigation.
+2. Replace unguarded refreshCurrent with refreshBackground and test read-only recovery.
+3. Build and run units and synthetic browser checks.
+
+## Phase 41 results
+
+Done in 839bf78. Pending sends and retries lock only their own session. Inactive receipts preserve current recovery notices.
 
 ## Phase 40 results
 
@@ -174,6 +178,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 839bf78. Changed frontend/src/app.tsx and tests/e2e/{chat-tool-loop,message-refresh}.spec.ts. Recovered frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop session-images -g "synthetic retry|confirmed message|delayed refresh failure|pending sends|inactive receipt|pending submission" (16 passed). git diff --cached --check passed.
 
 Both synthetic held message and retry cases on a99a7f5 disabled an unrelated draft. Local frontend/src/app.tsx tracks pending session IDs and only clears read recovery for the active receipt. Tests in tests/e2e/chat-tool-loop.spec.ts and tests/e2e/message-refresh.spec.ts cover out-of-order completion, navigation and preserving the current recovery notice. Build and run units plus intercepted send and retry tests.
 
