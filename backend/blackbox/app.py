@@ -562,12 +562,13 @@ def create_app(settings: Settings | None = None, transport=None):
         # Keep the session and transcript consistent, but release the lock before redaction.
         with db.lock:
             s = session(sid)
-            try:
-                messages = db.export_messages(sid, limit + 1)
-            except (ValueError, RecursionError):
-                raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
-        if len(messages) > limit:
+            rows = db.export_message_rows(sid, limit + 1)
+        if len(rows) > limit:
             raise HTTPException(422, f"Session exceeds the {limit:,}-message export limit. No file was created.")
+        try:
+            messages = db.decode_export_messages(rows)
+        except (ValueError, RecursionError):
+            raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
         return JSONResponse(clean_value({
             'title': s['title'],
             'model': s['model'],

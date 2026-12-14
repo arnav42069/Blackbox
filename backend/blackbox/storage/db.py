@@ -190,13 +190,17 @@ class Database:
             row["metadata"] = json.loads(row.pop("metadata_json"))
         return rows
 
-    def export_messages(self, sid: str, limit: int):
+    def export_message_rows(self, sid: str, limit: int):
         """Read only public transcript fields, ordered by insertion for equal timestamps."""
-        rows = self.rows(
+        return self.rows(
             "SELECT role, content, created_at, attachment_ids_json FROM messages "
             "WHERE session_id=? ORDER BY created_at, rowid LIMIT ?",
             (sid, limit),
         )
+
+    @staticmethod
+    def decode_export_messages(rows):
+        """Decode the detached rows only after the snapshot lock has been released."""
         for row in rows:
             raw = row.pop("attachment_ids_json")
             if not isinstance(raw, str):

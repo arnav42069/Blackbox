@@ -67,7 +67,7 @@ def test_recent_history_keeps_latest_ties_after_index_upgrade(tmp_path):
     db = Database(path)
     try:
         assert [row['id'] for row in db.messages(sid, 2)] == ['a', 'b']
-        assert [row['content'] for row in db.export_messages(sid, 10)] == ['z', 'a', 'b']
+        assert [row['content'] for row in db.export_message_rows(sid, 10)] == ['z', 'a', 'b']
         assert db.messages(sid, 0) == []
         assert [row['id'] for row in db.messages(other)] == ['x']
         assert [row['name'] for row in db.rows('PRAGMA index_info(messages_session_created)')] == [

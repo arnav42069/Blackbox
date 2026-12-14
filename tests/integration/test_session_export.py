@@ -115,3 +115,34 @@ async def test_export_cleanup_allows_independent_session_reads(app, client, monk
     assert response.status_code == 200
     assert response.headers['content-type'] == 'application/json'
     assert [m['content'] for m in response.json()['messages']] == ['password=[REDACTED]']
+
+
+async def test_export_decodes_attachment_references_outside_database_lock(app, client, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from blackbox.storage import db as storage
+
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    db.message(sid, 'user', 'fixture', attachments=['marker'])
+    entered = threading.Event()
+    release = threading.Event()
+
+    def hold_decode(value):
+        if value == '["marker"]':
+            entered.set()
+            release.wait(3)
+        return json.loads(value)
+
+    monkeypatch.setattr(storage, 'json', SimpleNamespace(loads=hold_decode))
+    task = asyncio.create_task(client.get(f'/api/sessions/{sid}/export'))
+    try:
+        assert await asyncio.to_thread(entered.wait, 2)
+        acquired = db.lock.acquire(blocking=False)
+        if acquired:
+            db.lock.release()
+        assert acquired, 'export should release database access before attachment decoding'
+    finally:
+        release.set()
+        response = await asyncio.wait_for(task, timeout=3)
+    assert response.json()['messages'][0]['attachment_ids'] == ['marker']
