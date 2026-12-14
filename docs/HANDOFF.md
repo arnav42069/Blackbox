@@ -4,8 +4,8 @@ State: active
 Phase: 41 — Keep pending composer state in its own session
 Issue: pending-composer-scope
 Consecutive failures: 0
-Lease owner: c353e23a-5fcc-45ce-bead-52e1899c70f9
-Lease expires UTC: 2026-12-13T20:10:09Z
+Lease owner: 4b9ac14a-47de-4248-9b09-3b5293b78f10
+Lease expires UTC: 2026-12-14T00:32:10Z
 
 ## Next prompt
 
