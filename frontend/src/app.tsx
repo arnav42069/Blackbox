@@ -78,7 +78,7 @@ export function App() {
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
   const [sending, setSending, clearSending] = useSessionPending(current?.id);
-  const [deleting, setDeleting] = useSessionPending(current?.id);
+  const [deleting, setDeleting, clearDeleting] = useSessionPending(current?.id);
   const [stopping, setStopping] = useSessionPending(current?.id);
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
@@ -149,6 +149,7 @@ export function App() {
     function onPairingExpired() {
       pairingRevision.current++;
       clearSending();
+      clearDeleting();
       setPendingModels({});
       setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
@@ -573,9 +574,11 @@ export function App() {
   async function removeSession(){
     if (!current || deleting || busy) return;
     const sid=current.id;
+    const revision = pairingRevision.current;
     try {
       setDeleting(sid, true);
       await deleteSession(sid);
+      if (revision !== pairingRevision.current) return;
       // Clear confirmed deletions even when the follow-up list request fails.
       removedSessions.current.add(sid);
       delete draft.current[sid];
@@ -598,8 +601,8 @@ export function App() {
       if(selectionRequest.current)return;
 
       await restoreAfterDeletion(true);
-    }catch(e){setError(String(e));}
-    finally { setDeleting(sid, false); }
+    }catch(e){if (revision === pairingRevision.current) setError(String(e));}
+    finally { if (revision === pairingRevision.current) setDeleting(sid, false); }
   }
   async function exportSession() {
     if (!current || pendingExport.current) return;

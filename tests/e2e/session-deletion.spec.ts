@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './helpers';
+import { test, expect, rePairFixture } from './helpers';
 
 async function confirmDeletion(page: Page) {
   await page.getByRole('button', { name: 'Session tools' }).click();
@@ -297,3 +297,39 @@ test('stale list containing only the removed row does not create a session', asy
   expect(reads).toBe(2);
   expect(creates).toBe(0);
 });
+
+for (const status of [200, 409]) {
+  test('expired deletion preserves a re-paired draft ' + status, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('pending draft');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let deletions = 0;
+    await page.route('**/api/sessions/*', async route => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      deletions++;
+      await held;
+      await route.fulfill({ status, json: status === 200
+        ? { ok: true } : { detail: 'Expired rejection' } });
+    });
+    const settled = page.waitForResponse(r => r.request().method() === 'DELETE');
+    try {
+      await confirmDeletion(page);
+      await expect.poll(() => deletions).toBe(1);
+      await page.route('**/api/sessions/*', route =>
+        route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+      await page.locator('.session-row.active').click();
+      await rePairFixture(page);
+      await expect(input).toBeEditable({ timeout: 2000 });
+      await expect(input).toHaveValue('pending draft');
+      await input.fill('new draft');
+    } finally {
+      release();
+    }
+    await (await settled).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(input).toHaveValue('new draft');
+    await expect(page.getByText('Expired rejection', { exact: false })).toHaveCount(0);
+    expect(deletions).toBe(1);
+  });
+}
