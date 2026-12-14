@@ -89,3 +89,45 @@ test('oversized session export reports the limit without a download', async ({ p
   await expect(page.getByRole('alert')).toContainText(message);
   expect((await state.jsonValue()).created).toBe(0);
 });
+
+const message = { role: 'user', content: 'fixture note', created_at: 123, attachment_ids: ['fixture-id'] };
+for (const [kind, data] of [
+  ['null', null],
+  ['invalid messages', { ...fixture, messages: {} }],
+  ['incomplete message', { ...fixture, messages: [{ role: 'user' }] }],
+  ['unexpected metadata', { ...fixture, messages: [{ ...message, metadata: 'private fixture' }] }],
+  ['unexpected root field', { ...fixture, internal: 'private fixture' }],
+  ['invalid attachment', { ...fixture, messages: [{ ...message, attachment_ids: [null] }] }],
+] as const) {
+  test('invalid session export rejects ' + kind + ' before allocating a URL', async ({ page }) => {
+    const state = await interceptDownloads(page);
+    await page.route(endpoint, route => route.fulfill({
+      contentType: 'application/json', body: JSON.stringify(data),
+    }));
+    await startExport(page);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Could not verify the session export', { timeout: 2000 });
+    await expect(alert).not.toContainText('private fixture');
+    expect((await state.jsonValue()).created).toBe(0);
+  });
+}
+
+test('session export preserves synthetic transcript and attachment references', async ({ page }) => {
+  const data = { ...fixture, messages: [message] };
+  await page.route(endpoint, route => route.fulfill({ json: data }));
+  await interceptDownloads(page);
+  const captured = await page.evaluateHandle(() => {
+    const result = { text: '' };
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      if (blob instanceof Blob && blob.type === 'application/json') {
+        void blob.text().then(text => { result.text = text; });
+      }
+      return create(blob);
+    };
+    return result;
+  });
+  await startExport(page);
+  await expect.poll(() => captured.evaluate(value => value.text)).not.toBe('');
+  expect(JSON.parse((await captured.jsonValue()).text)).toEqual(data);
+});

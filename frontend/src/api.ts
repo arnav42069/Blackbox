@@ -69,6 +69,24 @@ export async function api(path: string, init: RequestInit = {}) {
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
 }
+// Keep the downloaded file limited to the fields in the local export contract.
+function validExportMessage(message: any) {
+  return typeof message?.role === 'string' && typeof message.content === 'string' &&
+    Number.isFinite(message.created_at) && Array.isArray(message.attachment_ids) &&
+    message.attachment_ids.every((id: unknown) => typeof id === 'string') &&
+    Object.keys(message).length === 4;
+}
+
+export async function readSessionExport(sid: string) {
+  const data = await api(`/sessions/${sid}/export`);
+  if (typeof data?.title !== 'string' || typeof data.model !== 'string' ||
+      !Array.isArray(data.messages) || !data.messages.every(validExportMessage) ||
+      Object.keys(data).length !== 3) {
+    throw new Error('Could not verify the session export. No file was created.');
+  }
+  return data;
+}
+
 export async function deleteSession(sid: string) {
   const path = `/sessions/${sid}`;
   const receipt = await api(path, { method: 'DELETE' });

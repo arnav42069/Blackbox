@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -572,7 +572,7 @@ export function App() {
     const revision = exportRevision.current;
     const active = () => paired() && currentID.current === sid && exportRevision.current === revision;
     try {
-      const result = await api(`/sessions/${sid}/export`);
+      const result = await readSessionExport(sid);
       if (!active()) return;
       const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
