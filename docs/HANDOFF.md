@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 71 — Keep creation warnings independent of message errors
-Issue: creation-warning
+Phase: 72 — Verify late session creation after pairing expiry
+Issue: late-creation-expiry
 Consecutive failures: 0
 Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
 Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-Simulate lost session creation followed by a rejected message. Verify both warnings remain independently dismissible with draft intact and one creation attempt.
+Hold a synthetic creation response. Trigger a 401 by selecting the active row. Release the creation response and verify no list refresh or hidden pairing warning for both success and rejection.
 
-## Phase 71 backlog
+## Phase 72 backlog
 
-Goal — users retain delivery uncertainty information while continuing work.
+Goal — expired tabs stay on the pairing screen without further reads from late creation.
 
-1. create and send share setError. A message erases creation uncertainty. Reproduce with intercepted requests.
-2. Separate creation warnings, clear on pairing expiry and prevent stale callbacks. Preserve startup propagation.
-3. Run creation, pairing and keyboard regressions.
+1. The current 401 test covers expiry during list refresh only. Simulate expiry before POST settlement.
+2. Check retained pairing message, no follow-up and one POST.
+3. Run creation timing and pairing tests.
+
+## Phase 71 results
+
+Done in 9e3508a. Creation and message warnings dismiss independently. A request identity guard invalidates late creation callbacks at pairing expiry. The baseline erased uncertainty on rejection.
 
 ## Phase 70 results
 
@@ -294,6 +298,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 9e3508a. Changed frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation message-refresh -g "creation|keyboard dismissal" (14 passed). git diff --cached --check passed.
 
 Phase 71 baseline 8d45f3c reproduced lost creation uncertainty after message rejection. Guard late creation responses by request identity and clear creation state on expiry. Build passed. Browser batch pending.
 
