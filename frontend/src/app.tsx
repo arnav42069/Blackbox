@@ -89,6 +89,7 @@ export function App() {
   const [events,setEvents]=useState<any[]>([]);
   const [text,setText]=useState('');
   const [images,setImages]=useState<DraftImage[]>([]);
+  const catalogRequest = useRef<symbol | null>(null);
   const pairingRevision = useRef(0);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
   const modelSelect = useRef<HTMLSelectElement>(null);
@@ -165,6 +166,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       pairingRevision.current++;
+      catalogRequest.current = null;
       clearSending();
       clearDeleting();
       clearStopping();
@@ -198,29 +200,39 @@ export function App() {
   useEffect(()=>{imageRef.current=images;},[images]);
   useEffect(()=>()=>{imageRef.current.forEach(i=>URL.revokeObjectURL(i.url));},[]);
   async function refreshModels(){
-    const p=await api('/preflight');
-    setRelease(p.release ?? null);
-    setDependencyMessages(p.dependencies?.messages || []);
-    setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
-    let installed: {name:string}[] | undefined;
-    let message=p.ollama.message;
-    if(p.ollama.connected){
-      try {installed=await api('/models');}
-      catch(e){if(e instanceof ApiConnectionError) throw e; message=String(e);}
+    const request = Symbol();
+    catalogRequest.current = request;
+    try {
+      const p=await api('/preflight');
+      if (catalogRequest.current !== request) return;
+      let installed: {name:string}[] | undefined;
+      let message=p.ollama.message;
+      if(p.ollama.connected){
+        try {installed=await api('/models');}
+        catch(e){if(e instanceof ApiConnectionError) throw e; message=String(e);}
+      }
+      if (catalogRequest.current !== request) return;
+      setRelease(p.release ?? null);
+      setDependencyMessages(p.dependencies?.messages || []);
+      setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
+      setConnected(installed!==undefined);
+      setConnection(message);
+      setModels(installed ?? []);
+      const alternatives=installed?.map(model=>model.name) ?? [];
+      setCurrent((old:any)=>{
+        if(!old)return old;
+        const model_availability=!installed
+          ? {status:'unknown',message,alternatives}
+          : alternatives.includes(old.model)
+            ? {status:'available'}
+            : {status:'missing',message:`Saved model ${old.model} is unavailable. Select an installed alternative explicitly.`,alternatives};
+        return {...old,model_availability};
+      });
+    } catch (error) {
+      if (catalogRequest.current === request) throw error;
+    } finally {
+      if (catalogRequest.current === request) catalogRequest.current = null;
     }
-    setConnected(installed!==undefined);
-    setConnection(message);
-    setModels(installed ?? []);
-    const alternatives=installed?.map(model=>model.name) ?? [];
-    setCurrent((old:any)=>{
-      if(!old)return old;
-      const model_availability=!installed
-        ? {status:'unknown',message,alternatives}
-        : alternatives.includes(old.model)
-          ? {status:'available'}
-          : {status:'missing',message:`Saved model ${old.model} is unavailable. Select an installed alternative explicitly.`,alternatives};
-      return {...old,model_availability};
-    });
   }
   useEffect(() => {
     if (!authenticated || !needsCatalogRefresh) return;
@@ -228,7 +240,7 @@ export function App() {
     let timeout: ReturnType<typeof setTimeout>;
     let attempts = 0;
     async function retryCatalog() {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !catalogRequest.current) {
         attempts++;
         await refreshModels().catch(() => {});
       }

@@ -265,3 +265,41 @@ for (const status of [200, 409]) {
     expect(patches).toBe(1);
   });
 }
+
+for (const recovery of ['manual', 're-pair']) {
+  test('late automatic catalog cannot undo ' + recovery + ' recovery', async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let reads = 0;
+    await page.route('**/api/models', async route => {
+      const attempt = ++reads;
+      if (attempt > 2) return route.continue();
+      if (attempt === 2) await held;
+      await route.fulfill({ json: [], headers: { 'x-fixture-read': String(attempt) } });
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    const installed = page.getByLabel('Model', { exact: true }).locator('option:enabled');
+    await input.fill('keep editing');
+    const late = page.waitForResponse(r => r.headers()['x-fixture-read'] === '2');
+    try {
+      await expect.poll(() => reads, { timeout: 10000 }).toBe(2);
+      if (recovery === 'manual') {
+        await page.getByRole('button', { name: 'Retry connection' }).click();
+      } else {
+        await page.route('**/api/sessions/*', route =>
+          route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+        await page.locator('.session-row.active').click();
+        await rePairFixture(page);
+      }
+      await expect(installed).toHaveText('fixture:4b');
+    } finally {
+      release();
+    }
+    await (await late).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(installed).toHaveText('fixture:4b', { timeout: 1000 });
+    await expect(input).toHaveValue('keep editing');
+    expect(reads).toBe(3);
+  });
+}
