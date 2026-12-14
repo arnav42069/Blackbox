@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 86 — Handle malformed local model catalogs safely
 Issue: catalog-validation
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
+Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
