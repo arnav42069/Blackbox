@@ -4,8 +4,8 @@ State: active
 Phase: 64 — Allow cancellation of stalled exports
 Issue: export-cancel-control
 Consecutive failures: 0
-Lease owner: d0ae1ec0-15c8-4d7b-803b-391ed78dc9ad
-Lease expires UTC: 2026-12-14T01:10:59Z
+Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
+Lease expires UTC: 2026-12-14T05:40:51Z
 
 ## Next prompt
 
