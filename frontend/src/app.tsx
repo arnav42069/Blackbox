@@ -78,6 +78,7 @@ export function App() {
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
   const [startupError,setStartupError]=useState('');
+  const [checkingCatalog, setCheckingCatalog] = useState(true);
   const [startupGeneration,retryStartup]=useState(0);
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
@@ -380,6 +381,7 @@ export function App() {
   useEffect(()=>{
     if(!authenticated)return;
     let disposed=false;
+    setCheckingCatalog(true);
     setStartupError('');
     (async()=>{
       try {
@@ -387,12 +389,14 @@ export function App() {
         if(disposed)return;
         setPrefs(config);
         await refreshModels();
+        if(disposed)return;
+        setCheckingCatalog(false);
         const list=await loadSessions();
         if(disposed || !list)return;
         setSessions(list);
         if(list.length) await select(list[0].id,{propagate:true});
         else await create(true);
-      }catch(e){if(!disposed)setStartupError(String(e));}
+      }catch(e){if(!disposed){setCheckingCatalog(false);setStartupError(String(e));}}
     })();
     return ()=>{disposed=true;};
   },[authenticated,startupGeneration]);
@@ -764,7 +768,8 @@ export function App() {
           }}
           close={() => setAssessmentOpen(false)} />}
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
-          {!startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><RecoveryButton label="Retry connection" recover={()=>refreshModels().catch(e=>setError(String(e)))}/></div>}
+          {checkingCatalog && <div role="status">Checking model availability…</div>}
+          {!checkingCatalog && !startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><RecoveryButton label="Retry connection" recover={()=>refreshModels().catch(e=>setError(String(e)))}/></div>}
           {current?.model_availability?.status!=='available'&&current?.model_availability?.message&&<div class="banner error" role="alert">{current.model_availability.message}{current.model_availability.alternatives?.length>0&&<p>Installed alternatives: {current.model_availability.alternatives.join(', ')}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<RecoveryButton label="Refresh models" recover={()=>refreshModels().catch(e=>setError(String(e)))}/>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}

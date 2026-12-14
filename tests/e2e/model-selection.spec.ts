@@ -346,3 +346,32 @@ for (const label of ['Retry connection', 'Refresh models']) {
     expect({ preflights, catalogs }).toEqual({ preflights: 2, catalogs: 2 });
   });
 }
+
+test('startup waits for preflight before offering connection recovery', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let reads = 0;
+  await page.route('**/api/preflight', async route => {
+    if (++reads > 1) return route.continue();
+    const response = await route.fetch();
+    const value = await response.json();
+    value.ollama = { connected: false, message: 'Fixture offline' };
+    await held;
+    await route.fulfill({ json: value });
+  });
+  const retry = page.getByRole('button', { name: 'Retry connection' });
+  try {
+    await page.reload();
+    await expect.poll(() => reads).toBe(1);
+    await expect(page.getByText('Checking model availability…')).toBeVisible();
+    await expect(retry).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(retry).toBeVisible();
+  await expect(page.locator('.session-row.active')).toHaveCount(1);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByLabel('Model', { exact: true }).locator('option:enabled')).toHaveText('fixture:4b');
+  expect(reads).toBe(2);
+});
