@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 81 — Prevent duplicate manual recovery reads
 Issue: manual-read-pending
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 22017c67-1a81-4608-bc88-e3a5b86b9a5a
+Lease expires UTC: 2026-12-14T06:10:17Z
 
 ## Next prompt
 
