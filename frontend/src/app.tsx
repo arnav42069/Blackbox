@@ -226,7 +226,7 @@ export function App() {
           const catalog = await api('/models');
           if (Array.isArray(catalog) && catalog.every(row =>
             typeof row?.name === 'string' && row.name.trim().length > 0
-          )) {
+          ) && new Set(catalog.map(row => row.name)).size === catalog.length) {
             installed = catalog;
           } else {
             message = 'Could not verify the model list. Retry the connection.';

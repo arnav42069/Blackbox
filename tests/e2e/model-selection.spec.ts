@@ -557,3 +557,35 @@ test('vision fallback offers only verified models', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('fixture:4b');
 });
+
+test('conflicting duplicate models block image submission until catalog recovery', async ({ page }) => {
+  let duplicate = true;
+  let posts = 0;
+  await page.route('**/api/models', route => route.fulfill({ json: [
+    { name: 'fixture:4b', vision: true },
+    { name: duplicate ? 'fixture:4b' : 'Fixture:4b', vision: false },
+  ] }));
+  await page.route('**/api/sessions/*/messages', route => {
+    posts++;
+    return route.abort();
+  });
+  await page.reload();
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep draft');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'pixel.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
+  });
+  await input.press('Enter');
+  const run = page.getByRole('button', { name: 'RUN', exact: true });
+  await expect(run).toBeDisabled({ timeout: 1500 });
+  duplicate = false;
+  await page.getByRole('button', { name: 'Retry connection' }).click({ timeout: 2000 });
+  await expect(run).toBeEnabled();
+  const model = page.getByLabel('Model', { exact: true });
+  await expect(model.locator('option:enabled')).toHaveText(['fixture:4b', 'Fixture:4b']);
+  await expect(model).toHaveValue('fixture:4b');
+  await expect(input).toHaveValue('keep draft');
+  await expect(page.getByAltText('Preview pixel.png')).toBeVisible();
+  expect(posts).toBe(0);
+});
