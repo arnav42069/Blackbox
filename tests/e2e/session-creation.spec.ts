@@ -230,3 +230,30 @@ test('mobile creation uncertainty is readable without closing Sessions', async (
   await expect(input).toHaveValue('keep this draft');
   expect(creates).toBe(1);
 });
+
+test('creation uncertainty survives an unrelated message rejection', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('original draft');
+  let creates = 0;
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    creates++;
+    return route.abort('connectionreset');
+  });
+  await page.route('**/api/sessions/*/messages', route =>
+    route.fulfill({ status: 409, json: { detail: 'Message rejected' } }));
+  await page.getByRole('button', { name: '+ New session' }).click();
+  const uncertain = page.getByRole('alert').filter({ hasText: 'Delivery is uncertain' });
+  await expect(uncertain).toBeVisible();
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const rejected = page.getByRole('alert').filter({ hasText: 'Message rejected' });
+  await expect(rejected).toBeVisible();
+  await expect(uncertain).toBeVisible({ timeout: 1500 });
+  await rejected.getByRole('button', { name: 'Dismiss error' }).press('Enter');
+  await expect(rejected).toHaveCount(0);
+  await uncertain.getByRole('button', { name: 'Dismiss creation error' }).press('Enter');
+  await expect(uncertain).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('original draft');
+  expect(creates).toBe(1);
+});

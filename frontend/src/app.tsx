@@ -64,7 +64,8 @@ export function App() {
   const [startupGeneration,retryStartup]=useState(0);
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
-  const creatingRef = useRef(false);
+  const creatingRef = useRef<{sid:null} | null>(null);
+  const [creationError, setCreationError] = useState('');
   const [creating, setCreating] = useState(false);
   const [sessions,setSessions]=useState<any[]>([]);
   const [current,setCurrent]=useState<any>(null);
@@ -148,6 +149,9 @@ export function App() {
       // Reopening after pairing is not a refresh of the current draft.
       clearExport();
       currentID.current='';
+      creatingRef.current = null;
+      setCreating(false);
+      setCreationError('');
       removedSessions.current.clear();
       selectionRequest.current=null;
       listRevision.current++;
@@ -306,28 +310,33 @@ export function App() {
   }
   async function create(propagate=false){
     if (creatingRef.current) return;
-    creatingRef.current = true;
-    setCreating(true);
     const request={sid:null};
+    creatingRef.current = request;
+    setCreating(true);
     selectionRequest.current=request;
     try {
       const session = await createSession();
+      if (creatingRef.current !== request) return;
       try {
         await refreshSessions();
       }catch(e){
         // The POST succeeded. Keep its saved row reachable without retrying the write.
+        if (creatingRef.current !== request) return;
         if(!paired())throw e;
         setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
-        setError(`Session created. Could not refresh the session list. ${String(e)}`);
+        setCreationError(`Session created. Could not refresh the session list. ${String(e)}`);
       }
       if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
     }catch(e){
+      if (creatingRef.current !== request) return;
       if(propagate)throw e;
       if (selectionRequest.current === request) panels.closeDrawer('sessions');
-      setError(String(e));
+      setCreationError(String(e));
     }finally{
-      creatingRef.current = false;
-      setCreating(false);
+      if (creatingRef.current === request) {
+        creatingRef.current = null;
+        setCreating(false);
+      }
       if(selectionRequest.current===request)selectionRequest.current=null;
     }
   }
@@ -722,6 +731,9 @@ export function App() {
         </div>
         <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
           <div class="draft-extras">
+            {creationError&&<div class="banner error" role="alert">{creationError}
+              <button class="dismiss" onClick={e=>{setCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
+            </div>}
             {selectionError&&<div class="banner error" role="alert">{selectionError}
               <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
             </div>}
