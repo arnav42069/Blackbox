@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 52 — Release temporary session export URLs
-Issue: export-url-cleanup
+Phase: 53 — Prevent silently truncated session exports
+Issue: export-limit
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-In tests/e2e/session-export.spec.ts intercept GET /sessions/*/export with synthetic data. Stub anchor click to throw and track only the synthetic JSON blob URL. Verify the URL is revoked and the draft survives. Do not download any real data.
+Use tests/integration/test_session_export.py with the paired ASGI client and synthetic rows at 10000 and 10001 messages. Require complete chronological output at the existing cap and HTTP 422 above it.
 
-## Phase 52 backlog
+## Phase 53 backlog
 
-Goal — a failed local export releases temporary browser resources and leaves the session usable.
+Goal — users never mistake a partial transcript for a complete export.
 
-1. app.tsx exportSession schedules URL cleanup only after click returns. Demonstrate the leak with a throwing click.
-2. Ensure cleanup on success and failure while retaining the successful download delay. Verify no stale error follows navigation.
-3. Run build, units and synthetic export tests with intercepted clicks.
+1. Independent review found app.py exports only db.messages(sid, 10000). Baseline returned 200 with 10001 rows.
+2. Fetch one extra row, reject overflow explicitly without content and preserve redaction. Check browser error and no download.
+3. Run focused Python tests and synthetic export browser checks.
+
+## Phase 52 results
+
+Done in 52a7266. Baseline leaked the URL on thrown click and applied late success and failure after navigation. Scheduled cleanup and navigation invalidation passed.
 
 ## Phase 51 results
 
@@ -218,6 +222,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 52a7266. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export (4 passed). git diff --cached --check passed.
 Phase 52 baseline 5e083eb failed three synthetic export tests. Recreate tests/e2e/session-export.spec.ts with intercepted JSON, click and URL tracking. In frontend/src/app.tsx schedule revocation in finally and invalidate stale responses on navigation, deletion and pairing expiry.
 
 Last verified code 5e083eb. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Corrected an unintended local edit to message submission before final rebuild. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion message-refresh -g "stale list|deletion recovery|successful deletion|late deletion|confirmed message survives" (8 passed), session-deletion -g "stale list" (2 passed). git diff --cached --check passed.
