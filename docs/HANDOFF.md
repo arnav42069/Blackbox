@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 93 — Prevent duplicate Settings saves
-Issue: settings-pending
+Phase: 94 — Keep pending saves scoped to the current pairing
+Issue: settings-lifetime
 Consecutive failures: 0
 Lease owner: 84d773aa-bc35-4335-9abc-fcb32024d6a8
 Lease expires UTC: 2026-12-14T10:50:52Z
 
 ## Next prompt
 
-Hold an intercepted Settings PATCH and attempt repeated Save and form submit. Verify one request, failed save retains edits and allows explicit retry. Never forward fixture writes.
+Hold a mocked Settings PATCH, close the dialog, and try to reopen it. Verify no second save is possible until settlement, preserve opener focus and allow reopening with the confirmed preferences. Test expiry before settlement.
 
-## Phase 93 backlog
+## Phase 94 backlog
 
-Goal — avoid conflicting repeated writes while saving local preferences.
+Goal — a dismissed save cannot close a later dialog or apply obsolete preferences after pairing changes.
 
-1. SettingsDialog disables Save only during probing and submit has no pending guard. Reproduce duplicate PATCH requests.
-2. Add synchronous exclusion and pending feedback. Preserve edits on failure and focus restoration.
-3. Verify failed and successful synthetic saves and no replay.
+1. Pending flags are dialog-local and callbacks unconditionally close the current dialog. Reproduce with deferred fixture data.
+2. Track the pending request in App. Keep the opener focusable and report pending status. Invalidate on pairing expiry and prevent stale callbacks.
+3. Test success, failure and previous keyboard guards.
+
+## Phase 93 results
+
+Done in e99a7a9. The pending Save and fields now disable until completion. Tab and Shift+Tab stay on Close. A failed request preserved edits for one explicit retry and successful save restored focus.
 
 ## Phase 92 results
 
@@ -382,6 +386,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e99a7a9. Changed frontend/src/components/Dialogs.tsx and tests/e2e/settings-transport.spec.ts. Build and 14 units passed. Three browser tests passed for pending settings save, restored missing model and vision fallback. git diff --cached --check passed.
 
 Phase 93 at d075c15 left Save enabled while a simulated PATCH was held. Verify synchronous duplicate protection, editable retry after conflict and opener focus. No fixture writes forwarded.
 
