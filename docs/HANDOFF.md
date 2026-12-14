@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 65 — Keep focus when export controls disappear
-Issue: export-focus
+Phase: 66 — Restore focus after dismissing draft warnings
+Issue: dismiss-focus
 Consecutive failures: 0
 Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
 Lease expires UTC: 2026-12-14T05:40:51Z
 
 ## Next prompt
 
-Hold a synthetic export, focus Cancel export and release it. Verify focus returns to Session tools on success and failure, including after keyboard dismissal. Preserve focus when the user moved to the draft.
+Trigger a synthetic rejected message using tests/e2e/message-refresh.spec.ts. Use Enter on Dismiss error and verify the draft is preserved and Message regains focus.
 
-## Phase 65 backlog
+## Phase 66 backlog
 
-Goal — keyboard users retain their place after export controls disappear.
+Goal — keyboard users can resume editing after dismissing an alert.
 
-1. The cancel button unmounts on settlement without a focus target. Simulate both outcomes with intercepted downloads.
-2. Return focus only when the disappearing control owns focus. Verify dismissal and typing.
-3. Run build, units and export tests.
+1. app.tsx removes global error and message refresh alerts without moving focus. Input errors already call resumeEditing. Reproduce with synthetic messages.
+2. Reuse resumeEditing for keyboard dismissal while avoiding touch keyboard activation. Preserve all existing warnings and no replay.
+3. Run build, unit, mobile and draft regressions.
+
+## Phase 65 results
+
+Done in d874b6a. Both baseline failures fixed. Typing retains focus.
 
 ## Phase 64 results
 
@@ -270,6 +274,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d874b6a. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "export completion focus|keyboard cancellation|pending export" (5 passed). git diff --cached --check passed.
 
 Phase 65 baseline 251e6c7 lost focus on success and failure. Typing retained focus. Recreate synthetic completion cases if interrupted.
 
