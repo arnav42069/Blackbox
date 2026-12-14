@@ -440,3 +440,39 @@ for (const reason of ['offline', 'invalid catalog']) {
     expect(posts).toBe(1);
   });
 }
+
+for (const [kind, invalid] of [
+  ['null', null], ['missing service', { conversation_protocol: 1 }],
+  ['string flag', { conversation_protocol: 1, ollama: { connected: 'false', message: 'Connected' } }],
+] as const) {
+  test('invalid preflight recovers from ' + kind, async ({ page }) => {
+    let available = false;
+    let catalogs = 0;
+    let posts = 0;
+    await page.route('**/api/preflight', route => available ? route.continue()
+      : route.fulfill({ contentType: 'application/json', body: JSON.stringify(invalid) }));
+    await page.route('**/api/models', route => {
+      catalogs++;
+      return route.continue();
+    });
+    await page.route('**/api/sessions/*/messages', route => {
+      posts++;
+      return route.abort();
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    const retry = page.getByRole('button', { name: 'Retry connection' });
+    const run = page.getByRole('button', { name: 'RUN', exact: true });
+    await expect(retry).toBeVisible({ timeout: 2500 });
+    await expect(page.locator('.transcript')).toContainText('Could not verify the Ollama connection');
+    await input.fill('keep offline');
+    await expect(run).toBeDisabled();
+    await input.press('Enter');
+    expect(catalogs).toBe(0);
+    available = true;
+    await retry.click();
+    await expect(run).toBeEnabled();
+    await expect(input).toHaveValue('keep offline');
+    expect({ catalogs, posts }).toEqual({ catalogs: 1, posts: 0 });
+  });
+}

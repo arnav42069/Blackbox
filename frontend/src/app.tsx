@@ -207,12 +207,15 @@ export function App() {
     try {
       const p=await api('/preflight');
       if (catalogRequest.current !== request) return;
-      setRelease(p.release ?? null);
-      setDependencyMessages(p.dependencies?.messages || []);
-      setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
+      setRelease(p?.release ?? null);
+      setDependencyMessages(p?.dependencies?.messages || []);
+      setProtocolWarning(p?.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
       let installed: {name:string}[] | undefined;
-      let message=p.ollama.message;
-      if(p.ollama.connected){
+      const service = p?.ollama;
+      let message = typeof service?.connected === 'boolean' &&
+        typeof service.message === 'string' && service.message.trim()
+        ? service.message : 'Could not verify the Ollama connection. Retry the connection.';
+      if(service?.connected === true){
         try {
           const catalog = await api('/models');
           if (Array.isArray(catalog) && catalog.every(row =>
