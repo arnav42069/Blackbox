@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 86 — Handle malformed local model catalogs safely
-Issue: catalog-validation
+Phase: 87 — Keep offline drafts from submitting by keyboard
+Issue: offline-submit
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Intercept /api/models with a non-array and an array containing null in model-selection.spec.ts. Check for page errors, preserve saved selection and draft, then recover from a valid catalog without writes.
+Intercept message requests while Ollama is offline and while the catalog is malformed. Press Enter with a draft, verify zero POST requests, then recover and confirm a single explicit submission using synthetic responses only.
 
-## Phase 86 backlog
+## Phase 87 backlog
 
-Goal — a malformed model response should leave the workspace usable and offer a clear retry.
+Goal — pressing Enter must respect the same offline restriction as RUN.
 
-1. refreshModels assigns unchecked data to models before mapping names. The selector also calls some and map. Reproduce invalid shapes with local fixtures.
-2. Validate the collection and nonblank names before updating state. Preserve existing model choice and distinguish unknown availability from a confirmed missing model.
-3. Verify malformed startup and manual recovery, valid empty lists, no page errors and no model writes.
+1. RUN is disabled when disconnected but textarea invokes send directly without a connection check. Reproduce with synthetic intercepts.
+2. Guard submission and retain draft, keyboard editing and current retry behavior.
+3. Verify offline and malformed recovery, normal submissions and no replay.
+
+## Phase 86 results
+
+Done in 7e5db9c. Non-arrays, null entries and blank names now enter recoverable unknown availability. The saved model and draft survived retry with no model writes or browser errors.
 
 ## Phase 85 results
 
@@ -354,6 +358,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 7e5db9c. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "invalid catalog recovers|manual catalog recovery|restored missing model|restored session recovers" (7 passed). git diff --cached --check passed.
 
 Phase 86 at 09858d0 reproduced browser errors for non-array and null entries and no recovery for blank names. Validate catalog names before updating model state and verify offline retry without PATCH. Tests pending.
 
