@@ -169,28 +169,34 @@ test('an inactive receipt preserves the current session recovery notice', async 
   }
 });
 
-test('wrong session identity preserves the active draft until navigation succeeds', async ({ page }) => {
-  const input = page.getByLabel('Message', { exact: true });
-  const rows = page.locator('.session-row');
-  await input.fill('first draft');
-  await page.getByRole('button', { name: '+ New session' }).click();
-  await expect(input).toHaveValue('');
-  await input.fill('second draft');
-  await page.route('**/api/sessions/*', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), id: 'unexpected-session' } });
-  }, { times: 1 });
-  await rows.nth(1).click();
-  const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session' });
-  await expect(warning).toBeVisible({ timeout: 2000 });
-  await expect(input).toHaveValue('second draft');
-  await expect(rows.first()).toHaveClass(/active/);
-  await rows.nth(1).click();
-  await expect(input).toHaveValue('first draft');
-  await expect(warning).toHaveCount(0);
-  await rows.first().click();
-  await expect(input).toHaveValue('second draft');
-});
+for (const [reason, override] of [
+  ['wrong session identity', { id: 'unexpected-session' }],
+  ['missing session events', { events: undefined }],
+  ['invalid session messages', { messages: {} }],
+] as const) {
+  test(reason + ' preserves the active draft until navigation succeeds', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    const rows = page.locator('.session-row');
+    await input.fill('first draft');
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(input).toHaveValue('');
+    await input.fill('second draft');
+    await page.route('**/api/sessions/*', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), ...override } });
+    }, { times: 1 });
+    await rows.nth(1).click();
+    const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session' });
+    await expect(warning).toBeVisible({ timeout: 2000 });
+    await expect(input).toHaveValue('second draft');
+    await expect(rows.first()).toHaveClass(/active/);
+    await rows.nth(1).click();
+    await expect(input).toHaveValue('first draft');
+    await expect(warning).toHaveCount(0);
+    await rows.first().click();
+    await expect(input).toHaveValue('second draft');
+  });
+}
 
 test('wrong session identity after a confirmed message allows read-only recovery', async ({ page }) => {
   const input = page.getByLabel('Message', { exact: true });

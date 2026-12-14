@@ -27,7 +27,7 @@ function attachmentError(file: File, count: number): InputError | null {
 
 async function readSession(sid: string, signal?: AbortSignal) {
   const snapshot = await api(`/sessions/${sid}`, { signal });
-  if (snapshot?.id !== sid) {
+  if (snapshot?.id !== sid || !Array.isArray(snapshot.events) || !Array.isArray(snapshot.messages)) {
     throw new Error('Could not verify the session. Refresh or select it again.');
   }
   return snapshot;
