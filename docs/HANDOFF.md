@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 60 — Keep local requests responsive during export
-Issue: export-event-loop
+Phase: 61 — Release database access before decoding export records
+Issue: export-lock
 Consecutive failures: 0
 Lease owner: d0ae1ec0-15c8-4d7b-803b-391ed78dc9ad
 Lease expires UTC: 2026-12-14T01:10:59Z
 
 ## Next prompt
 
-Use the paired synthetic ASGI fixture in tests/integration/test_session_export.py. Instrument the export cleaner with a bounded threading event to prove the event loop can serve an independent read while cleanup is held. Do not use real transcripts.
+Run tests/integration/test_session_export.py -k outside_database. Hold synthetic attachment decoding in the export worker. Require the event loop thread to acquire the database lock immediately.
 
-## Phase 60 backlog
+## Phase 61 backlog
 
-Goal — large local exports do not freeze unrelated requests.
+Goal — unrelated reads can proceed while the export validates attachment references.
 
-1. backend/blackbox/app.py runs synchronous cleanup in an async route. Cleaning 10000 synthetic messages of 870 characters took about 2.16 seconds locally.
-2. Move cleanup and JSON encoding off the event loop without weakening pairing, session checks, field projection, size cap or redaction. Use a bounded test so failures cannot hang.
-3. Run storage, isolation, redaction and synthetic concurrency tests. Check the browser response contract.
+1. The held decode test failed because the session snapshot lock covers up to 10001 JSON parses.
+2. Keep session and row capture together. Decode only after releasing the lock and checking the size limit. Preserve 404, 422 and redaction behavior.
+3. Run storage, export and concurrency tests.
+
+## Phase 60 results
+
+Done in dc5c510. Held cleanup blocked the loop on baseline. A synchronous FastAPI worker now captures a consistent session and transcript before redaction and JSON encoding. A concurrent read and later write passed without altering the exported snapshot.
 
 ## Phase 59 results
 
@@ -250,6 +254,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code dc5c510. Changed backend/blackbox/app.py, tests/integration/test_session_export.py and tests/e2e/session-export.spec.ts. Storage and export pytest (15 passed, 5 dependency warnings), frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "fresh fixture|oversized|preserves synthetic" (3 passed). git diff --cached --check passed.
 Phase 60 baseline 51a23cf held the event loop until the cleaner timeout. In backend/blackbox/app.py use a synchronous FastAPI handler and JSONResponse. Capture session and messages together under the database lock. Test held cleanup and concurrent GET in tests/integration/test_session_export.py and a fresh paired fixture with intercepted click in tests/e2e/session-export.spec.ts. Storage and export tests passed 15 checks.
 
 Last verified code e4529db. Changed frontend/src/api.ts and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export chat-tool-loop -g "malformed export error|oversized session export|synthetic retry pairing|pending export" (6 passed). git diff --cached --check passed.
