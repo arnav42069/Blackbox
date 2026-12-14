@@ -735,7 +735,7 @@ export function App() {
               <button class="dismiss" onClick={e=>{setCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
             </div>}
             {selectionError&&<div class="banner error" role="alert">{selectionError}
-              <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
+              <button class="dismiss" onClick={e=>{setSelectionError('');resumeEditing(e);}} aria-label="Dismiss session error">×</button>
             </div>}
             {exporting && <div class="banner">
               <span role="status">Preparing export…</span>

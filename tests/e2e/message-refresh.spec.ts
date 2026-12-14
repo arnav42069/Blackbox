@@ -293,18 +293,30 @@ for (const saved of [false, true]) {
   });
 }
 
-test('mobile session failure leaves the warning reachable', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const input = page.getByLabel('Message', { exact: true });
-  await input.fill('unsent draft');
-  await page.getByRole('button', { name: 'Open Sessions', exact: true }).click({ timeout: 3000 });
-  await page.route('**/api/sessions/*', route =>
-    route.fulfill({ status: 503, json: { detail: 'Selection unavailable' } }), { times: 1 });
-  await page.locator('.session-row.active').click();
-  await expect(page.getByRole('alert')).toContainText('Selection unavailable');
-  await expect(page.locator("#workspace-sessions")).not.toHaveClass(/open/);
-  await page.getByRole('alert').click({ trial: true, timeout: 2000 });
-  await page.getByRole('button', { name: 'Dismiss session error' }).click({ timeout: 2000 });
-  await expect(input).toHaveValue('unsent draft');
-  await expect(page.locator('.session-row.active')).toHaveCount(1);
-});
+for (const method of ['keyboard', 'pointer']) {
+  test('mobile session failure dismissed by ' + method, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('unsent draft');
+    await page.getByRole('button', { name: 'Open Sessions', exact: true }).click({ timeout: 3000 });
+    const active = page.locator('.session-row.active');
+    const original = await active.elementHandle();
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({ status: 503, json: { detail: 'Selection unavailable' } }), { times: 1 });
+    await page.locator('.session-row.active').click();
+    await expect(page.getByRole('alert')).toContainText('Selection unavailable');
+    await expect(page.locator('#workspace-sessions')).not.toHaveClass(/open/);
+    await page.getByRole('alert').click({ trial: true, timeout: 2000 });
+    const dismiss = page.getByRole('button', { name: 'Dismiss session error' });
+    if (method === 'keyboard') {
+      await dismiss.press('Enter');
+      await expect(input).toBeFocused();
+    } else {
+      await dismiss.click({ timeout: 2000 });
+      await expect(input).not.toBeFocused();
+    }
+    await expect(dismiss).toHaveCount(0);
+    await expect(input).toHaveValue('unsent draft');
+    expect(await original.evaluate(row => row.matches(".session-row.active"))).toBe(true);
+  });
+}
