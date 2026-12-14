@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 57 — Index session history and stabilize message ordering
-Issue: session-message-index
+Phase: 58 — Report damaged attachment references safely
+Issue: export-attachment-integrity
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-Use an isolated temporary Database and EXPLAIN QUERY PLAN for the export and recent-message reads. Add a session_id, created_at index and verify equal timestamps keep insertion order and latest-N semantics.
+In tests/integration/test_session_export.py insert synthetic invalid attachment_ids_json values including null, a malformed string and non-string array members. Require a clear content-free HTTP 422 response instead of returning an unusable file.
 
-## Phase 57 backlog
+## Phase 58 backlog
 
-Goal — loading a single conversation avoids scanning all message history.
+Goal — the export endpoint reports corrupt references without leaking local content or silently discarding data.
 
-1. SQLite reports SCAN messages and USE TEMP B-TREE FOR ORDER BY for both ordered session queries. Check timestamp ties with multiple sessions.
-2. Add an idempotent index and explicit rowid tiebreakers. Verify existing databases reopen without data loss.
-3. Run export and history tests, inspect query plans and relevant storage regressions.
+1. export_messages decodes JSON without checking its shape. The frontend requires string arrays. Test malformed data and cross-session isolation.
+2. Validate only projected attachment references. Keep database values intact and preserve valid empty arrays.
+3. Run storage and export tests and verify the frontend handles the error.
+
+## Phase 57 results
+
+Done in 96f2b08. Latest two messages previously omitted the newest tied row. Explicit insertion order and the new index fixed the regression. Both SQLite plans changed from full scans with temporary sorting to indexed session lookups.
 
 ## Phase 56 results
 
@@ -238,6 +242,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 96f2b08. Changed backend/blackbox/storage/db.py and tests/unit/test_storage.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (8 passed, 5 dependency warnings). Temporary database EXPLAIN QUERY PLAN confirmed both indexed queries. git diff --cached --check passed.
 
 Last verified code 0200037. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py and tests/integration/test_session_export.py. python -m pytest -q tests/integration/test_session_export.py (4 passed, 5 dependency warnings). git diff --cached --check passed.
 
