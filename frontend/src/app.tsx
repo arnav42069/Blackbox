@@ -212,8 +212,19 @@ export function App() {
       let installed: {name:string}[] | undefined;
       let message=p.ollama.message;
       if(p.ollama.connected){
-        try {installed=await api('/models');}
-        catch(e){if(e instanceof ApiConnectionError) throw e; message=String(e);}
+        try {
+          const catalog = await api('/models');
+          if (Array.isArray(catalog) && catalog.every(row =>
+            typeof row?.name === 'string' && row.name.trim().length > 0
+          )) {
+            installed = catalog;
+          } else {
+            message = 'Could not verify the model list. Retry the connection.';
+          }
+        } catch(e) {
+          if(e instanceof ApiConnectionError) throw e;
+          message=String(e);
+        }
       }
       if (catalogRequest.current !== request) return;
       setConnected(installed!==undefined);

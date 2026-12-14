@@ -375,3 +375,35 @@ test('startup waits for preflight before offering connection recovery', async ({
   await expect(page.getByLabel('Model', { exact: true }).locator('option:enabled')).toHaveText('fixture:4b');
   expect(reads).toBe(2);
 });
+
+for (const [kind, invalid] of [
+  ['non-array', {}], ['null row', [null]], ['blank name', [{ name: '   ' }]],
+] as const) {
+  test('invalid catalog recovers from ' + kind, async ({ page }) => {
+    let reads = 0;
+    let writes = 0;
+    page.on('request', request => {
+      if (request.method() === 'PATCH') writes++;
+    });
+    await page.route('**/api/models', route => ++reads <= 2
+      ? route.fulfill({ json: invalid }) : route.continue());
+    await page.reload();
+    const model = page.getByLabel('Model', { exact: true });
+    const input = page.getByLabel('Message', { exact: true });
+    const retry = page.getByRole('button', { name: 'Retry connection' });
+    await expect(retry).toBeVisible({ timeout: 2500 });
+    await expect(model).toHaveValue('fixture:4b');
+    await input.fill('preserved draft');
+    await retry.click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(retry).toBeEnabled();
+    await expect(page.locator('.transcript')).toContainText('Could not verify the model list');
+    await expect(model.locator('option:enabled')).toHaveCount(0);
+    await expect(model).toHaveValue('fixture:4b');
+    await retry.click();
+    await expect(model.locator('option:enabled')).toHaveText('fixture:4b');
+    await expect(input).toHaveValue('preserved draft');
+    await expect(retry).toHaveCount(0);
+    expect(writes).toBe(0);
+  });
+}
