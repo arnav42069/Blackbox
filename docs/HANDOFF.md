@@ -355,6 +355,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 86 at 09858d0 reproduced browser errors for non-array and null entries and no recovery for blank names. Validate catalog names before updating model state and verify offline retry without PATCH. Tests pending.
+
 Last verified code 09858d0. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection message-refresh -g "startup waits|restored session recovers|invalid session list at startup" (6 passed). git diff --cached --check passed.
 
 Phase 85 at 1657dae offered connection retry as soon as prefs arrived. Verify checking status through held preflight, offline recovery and disposed startup guard. Browser batch pending.
