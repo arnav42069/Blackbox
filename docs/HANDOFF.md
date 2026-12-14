@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 80 — Return to editing after keyboard background refresh
-Issue: refresh-editing
+Phase: 81 — Prevent duplicate manual recovery reads
+Issue: manual-read-pending
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-In synthetic retry recovery tests, activate Refresh session and Refresh session list via Enter. Verify draft focus, two reads and a single write.
+Hold the second GET in synthetic retry recovery tests for both detail and list. Attempt a repeated manual refresh while pending and measure GET counts. Preserve independent automatic reads and writes.
 
-## Phase 80 backlog
+## Phase 81 backlog
 
-Goal — keyboard users can resume typing when the recovery control disappears.
+Goal — repeated activation during a slow recovery should not stack requests or obscure the current result.
 
-1. In app.tsx both current-session background refresh buttons disappear without restoring focus. Compare saved message recovery.
-2. Use resumeEditing at keyboard activation only. Do not move focus at asynchronous completion.
-3. Run synthetic retry recovery tests and units.
+1. Current-session recovery buttons remain enabled until refreshBackground resolves. Reproduce on a delayed synthetic read and inspect counts.
+2. If duplicated, guard only manual recovery per target and session. Restore availability on failure and invalidate on navigation or pairing expiry.
+3. Verify one manual read per pending target, retry after failure, draft focus, no replay and unaffected automatic recovery.
+
+## Phase 80 results
+
+Done in f7f4c83. Keyboard activation restores draft focus for detail and list recovery. Both paths completed with two reads and one original write.
 
 ## Phase 79 results
 
@@ -330,6 +334,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code f7f4c83. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry recovers failed" (2 passed). git diff --cached --check passed.
 
 Last verified code 7f34e12. Changed tests/e2e/chat-tool-loop.spec.ts only. Frontend npm run test:e2e -- chat-tool-loop -g "expired retry|synthetic retry rejection" (4 passed) on verified f1fc182 build. git diff --cached --check passed.
 
