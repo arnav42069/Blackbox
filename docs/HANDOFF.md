@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 43 — Validate session identity before applying reads
-Issue: session-read-identity
+Phase: 44 — Recover from incomplete session history
+Issue: history-shape
 Consecutive failures: 0
 Lease owner: 4b9ac14a-47de-4248-9b09-3b5293b78f10
 Lease expires UTC: 2026-12-14T00:32:10Z
 
 ## Next prompt
 
-Intercept a session detail GET during navigation in tests/e2e/message-refresh.spec.ts. Return a different id and verify the active draft and selection survive. Retry the read successfully.
+Check the GET detail contract and intercept a matching-id snapshot with missing events or non-array messages. Require a recoverable warning and preserve the current draft.
 
-## Phase 43 backlog
+## Phase 44 backlog
 
-Goal — a mismatched session response must never switch the displayed conversation or misdirect a draft.
+Goal — incomplete detail responses cannot break the transcript or lose drafts.
 
-1. app.tsx select records sid but applies an unchecked response. Verify a wrong id fails safely.
-2. Share identity validation across selection, stream restore, background and message detail reads. Test confirmed messages without replay.
-3. Run build, units and synthetic recovery checks.
+1. app.tsx sets events directly and calls events.at during render. Confirm the backend returns arrays.
+2. Guard readSession before applying invalid history. Test navigation and successful read retry with synthetic fixtures.
+3. Run frontend build, unit and message-refresh checks.
+
+## Phase 43 results
+
+Done in d5e5b10. Baseline wrong-id navigation failed. Selection, stream restore, background and message refresh now check identity. Both draft preservation and read-only recovery passed.
 
 ## Phase 42 results
 
@@ -182,6 +186,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d5e5b10. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop -g "wrong session identity|confirmed message|synthetic stop|synthetic retry recovers" (8 passed), message-refresh -g "wrong session identity" (2 passed). git diff --cached --check passed.
 
 Last verified code 0f80566. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop message-refresh -g "synthetic stop|synthetic retry|pending sends|inactive receipt" (9 passed), chat-tool-loop -g "synthetic stop" (2 passed). git diff --cached --check passed.
 
