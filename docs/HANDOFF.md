@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 91 — Exclude unverified vision fallback options
-Issue: fallback-vision
+Phase: 92 — Reject ambiguous model identities
+Issue: duplicate-model-name
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Mock one model with vision string false and a second verified model. Inspect Settings vision fallback choices without saving. Ensure only the verified model and empty choice are offered.
+Intercept /api/models with duplicate names carrying conflicting vision flags. Verify the catalog is rejected, no image request can be issued, and a unique catalog restores the original model and draft. Use only synthetic intercepted submissions.
 
-## Phase 91 backlog
+## Phase 92 backlog
 
-Goal — Settings and composer agree about verified fallback models.
+Goal — a single saved model name must identify one capability record.
 
-1. SettingsDialog filters by truthiness despite the strict composer guard. Reproduce with mixed flag types.
-2. Require literal true for the fallback options. Preserve empty selection and valid choices.
-3. Test settings choices and intercepted image submission cases.
+1. Catalog validation accepts duplicate names. Selection uses find while fallback verification uses some, so conflicting records can disagree.
+2. Reject duplicate names before assigning catalog state and reuse the malformed response recovery path. Preserve distinct case-sensitive names and valid empty lists.
+3. Verify conflicting duplicate records, unique catalog recovery and verified fallback tests.
+
+## Phase 91 results
+
+Done in b27a7e9. Settings offers the empty choice and verified fallback only. No preferences were saved. Selected model and image submission regressions passed.
 
 ## Phase 90 results
 
@@ -374,6 +378,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code b27a7e9. Changed frontend/src/components/Dialogs.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "vision fallback offers|image submission requires verified" (4 passed). git diff --cached --check passed.
 
 Last verified code 994d463. Changed frontend/src/app.tsx, frontend/src/components/Dialogs.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "image submission requires verified|restored session recovers" (4 passed). git diff --cached --check passed.
 
