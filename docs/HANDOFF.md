@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 58 — Report damaged attachment references safely
-Issue: export-attachment-integrity
+Phase: 59 — Reliable errors for malformed API responses
+Issue: api-error-fallback
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-In tests/integration/test_session_export.py insert synthetic invalid attachment_ids_json values including null, a malformed string and non-string array members. Require a clear content-free HTTP 422 response instead of returning an unusable file.
+Use tests/e2e/session-export.spec.ts to intercept 503 with null or structured error details. Show HTTP status when no valid message exists. Preserve normal string errors and pairing behavior.
 
-## Phase 58 backlog
+## Phase 59 backlog
 
-Goal — the export endpoint reports corrupt references without leaking local content or silently discarding data.
+Goal — failed requests show usable feedback without JavaScript exceptions or unexpected object contents.
 
-1. export_messages decodes JSON without checking its shape. The frontend requires string arrays. Test malformed data and cross-session isolation.
-2. Validate only projected attachment references. Keep database values intact and preserve valid empty arrays.
-3. Run storage and export tests and verify the frontend handles the error.
+1. frontend/src/api.ts reads body.error on null and converts objects to strings. Reproduce with three synthetic fixtures.
+2. Prefer nonblank error.message and detail strings. Fall back to HTTP status only.
+3. Build and run unit and focused browser regressions.
+
+## Phase 58 results
+
+Done in 99c2c6d. Six invalid attachment cases previously returned success or inconsistent errors. Export now rejects them with a content-free HTTP 422 and preserves stored records.
 
 ## Phase 57 results
 
@@ -242,6 +246,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 99c2c6d. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py, frontend/src/api.ts and tests/integration/test_session_export.py and tests/e2e/session-export.spec.ts. Storage and export pytest (14 passed, 5 dependency warnings), frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export (15 passed). git diff --cached --check passed.
 
 Last verified code 96f2b08. Changed backend/blackbox/storage/db.py and tests/unit/test_storage.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (8 passed, 5 dependency warnings). Temporary database EXPLAIN QUERY PLAN confirmed both indexed queries. git diff --cached --check passed.
 
