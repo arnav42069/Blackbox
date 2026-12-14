@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 89 — Keep optional diagnostics safe to display
-Issue: preflight-metadata
+Phase: 90 — Require explicit verification before submitting images
+Issue: vision-boolean
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Mock /api/preflight with malformed dependency messages and release fields. Open Terminal metadata and Settings. Verify valid messages survive, invalid fields do not crash rendering and drafts remain unchanged.
+Mock a model catalog with vision set to the string false. Attach a synthetic PNG and intercept messages locally. Confirm no image request is attempted, draft and preview survive, and metadata does not claim verification.
 
-## Phase 89 backlog
+## Phase 90 backlog
 
-Goal — users can inspect diagnostics and settings even with incomplete local metadata.
+Goal — malformed capability flags never authorize sending a draft image.
 
-1. Terminal metadata calls map on an unchecked messages field. Settings slices an unchecked commit. Reproduce with invalid values.
-2. Only accept nonblank strings for dependency notices and version. Normalize missing or malformed commits to unstamped without fabricating release data.
-3. Run malformed and valid metadata tests and retain protocol warnings.
+1. The composer and capabilityStatus use truthiness while the report browser requires true. Reproduce with synthetic data only.
+2. Require literal true on selected and fallback vision flags and in capability labels. Keep valid verified behavior.
+3. Test malformed, false and true flags with all submissions intercepted.
+
+## Phase 89 results
+
+Done in 3167bca. Invalid release data no longer breaks Settings. Mixed notices retain only nonblank strings. Valid release labels and protocol warnings passed.
 
 ## Phase 88 results
 
@@ -366,6 +370,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 3167bca. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "preflight metadata renders|old backend conversation protocol|restored missing model" (5 passed). git diff --cached --check passed.
 
 Phase 89 at a6292dc failed invalid and mixed metadata tests. Valid notices passed. Filter dependency strings and validate release primitives before rendering. Settings and protocol regressions pending.
 
