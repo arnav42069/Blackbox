@@ -383,6 +383,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 93 at d075c15 left Save enabled while a simulated PATCH was held. Verify synchronous duplicate protection, editable retry after conflict and opener focus. No fixture writes forwarded.
+
 Last verified code d075c15. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend build, 14 unit tests and 8 browser tests passed for conflicting duplicate, invalid catalog, vision fallback and image submission. git diff --cached --check passed.
 
 Phase 92 baseline b27a7e9 left RUN enabled with conflicting duplicate model names. Check exact case-sensitive uniqueness before publishing the catalog. Synthetic image and recovery tests pending.
