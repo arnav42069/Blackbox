@@ -371,6 +371,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 90 at 3167bca confirmed one intercepted image POST for a string false capability. Require literal true in composer and capability labels. Run synthetic string, boolean false and true cases without forwarding uploads.
+
 Last verified code 3167bca. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "preflight metadata renders|old backend conversation protocol|restored missing model" (5 passed). git diff --cached --check passed.
 
 Phase 89 at a6292dc failed invalid and mixed metadata tests. Valid notices passed. Filter dependency strings and validate release primitives before rendering. Settings and protocol regressions pending.
