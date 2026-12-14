@@ -263,3 +263,35 @@ test('pairing expiry cancels a held export and preserves the pairing warning', a
     release();
   }
 });
+
+test('keyboard cancellation of a stalled export preserves focus and allows retry', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('unchanged draft');
+  let reads = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(endpoint, async route => {
+    if (++reads === 1) await gate;
+    await route.fulfill({ json: fixture });
+  });
+  const cancel = page.getByRole('button', { name: 'Cancel export' });
+  try {
+    await startExport(page);
+    await expect.poll(() => reads).toBe(1);
+    await expect(cancel).toBeVisible({ timeout: 2000 });
+    const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/export'));
+    await cancel.press('Enter');
+    await failed;
+    await expect(page.getByRole('button', { name: 'Session tools' })).toBeFocused();
+    await expect(cancel).toHaveCount(0);
+    await expect(input).toHaveValue('unchanged draft');
+    expect((await state.jsonValue()).created).toBe(0);
+    await startExport(page);
+    await expect.poll(() => state.evaluate(value => value.clicks)).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(reads).toBe(2);
+});

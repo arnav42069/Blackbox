@@ -720,7 +720,13 @@ export function App() {
             {selectionError&&<div class="banner error" role="alert">{selectionError}
               <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
             </div>}
-            {exporting && <div role="status">Preparing export…</div>}
+            {exporting && <div class="banner">
+              <span role="status">Preparing export…</span>
+              <button type="button" onClick={() => {
+                clearExport();
+                tools.trigger.current?.focus();
+              }}>Cancel export</button>
+            </div>}
             {exportError && <div class="banner error" role="alert">{exportError}
               <button type="button" class="dismiss" onClick={() => setExportError('')} aria-label="Dismiss export error">×</button>
             </div>}
