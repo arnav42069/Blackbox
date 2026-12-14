@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 87 — Keep offline drafts from submitting by keyboard
-Issue: offline-submit
+Phase: 88 — Treat malformed connection checks as unavailable
+Issue: preflight-connection
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Intercept message requests while Ollama is offline and while the catalog is malformed. Press Enter with a draft, verify zero POST requests, then recover and confirm a single explicit submission using synthetic responses only.
+Intercept /api/preflight with null, missing Ollama and a string connected flag. Verify unknown availability and Retry connection, no catalog GET or keyboard submission until a valid refresh.
 
-## Phase 87 backlog
+## Phase 88 backlog
 
-Goal — pressing Enter must respect the same offline restriction as RUN.
+Goal — invalid connection data cannot enable sends or block workspace recovery.
 
-1. RUN is disabled when disconnected but textarea invokes send directly without a connection check. Reproduce with synthetic intercepts.
-2. Guard submission and retain draft, keyboard editing and current retry behavior.
-3. Verify offline and malformed recovery, normal submissions and no replay.
+1. refreshModels dereferences p.ollama and trusts truthy connected values. Exercise invalid startup and refresh data.
+2. Require literal true before catalog reads. Retain string offline messages and strict protocol warnings. Provide a generic retry notice otherwise.
+3. Test recovery, no writes, draft retention and existing offline cases.
+
+## Phase 87 results
+
+Done in 525f3e4. Before the fix both offline and malformed catalog states issued one intercepted POST on Enter despite disabled RUN. Both now issue zero until explicit submission after recovery.
 
 ## Phase 86 results
 
@@ -358,6 +362,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 525f3e4. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "Enter respects disabled|pending model change|Ollama unavailable|restored session recovers" (6 passed). git diff --cached --check passed.
 
 Last verified code 7e5db9c. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "invalid catalog recovers|manual catalog recovery|restored missing model|restored session recovers" (7 passed). git diff --cached --check passed.
 
