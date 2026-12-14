@@ -190,6 +190,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+Phase 45 baseline 5782cba produced uncaught errors on malformed list reads after send and at startup. In frontend/src/app.tsx validate arrays and unique nonblank row IDs inside the revision check. In tests/e2e/message-refresh.spec.ts check synthetic invalid session lists, read-only recovery and no automatic creation.
 
 Last verified code 5782cba. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh (10 passed). git diff --cached --check passed.
 
