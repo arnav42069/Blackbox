@@ -550,7 +550,15 @@ export function App() {
     const attachments=fromComposer?images:[];
     e?.preventDefault();
     if (submissionBlocked || (!message.trim() && !attachments.length)) return;
-    if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
+    if (attachments.length && capability?.vision !== true &&
+        !models.some(m => m.name === prefs?.vision_model && m.vision === true)) {
+      const diagnostic = capability?.probes?.diagnostics?.vision?.message;
+      setError(typeof diagnostic === 'string' && diagnostic.trim() ? diagnostic :
+        capability?.vision_advertised === true
+          ? 'Vision is advertised but not verified. Open Settings and select Probe capabilities.'
+          : 'The selected model does not advertise vision. Select a vision-capable model.');
+      return;
+    }
     const revision = pairingRevision.current;
     const sid=current.id;
     clearMessageRefresh();

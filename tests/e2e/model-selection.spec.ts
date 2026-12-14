@@ -513,3 +513,30 @@ for (const kind of ['invalid fields', 'mixed notices', 'valid fields']) {
     await expect(input).toHaveValue('keep editing');
   });
 }
+
+for (const vision of ['false', false, true]) {
+  test('image submission requires verified vision ' + typeof vision + ' ' + vision, async ({ page }) => {
+    let posts = 0;
+    await page.route('**/api/models', route => route.fulfill({
+      json: [{ name: 'fixture:4b', vision, vision_advertised: true }],
+    }));
+    await page.route('**/api/sessions/*/messages', route => {
+      posts++;
+      return route.fulfill({ status: 409, json: { detail: 'Intercepted fixture' } });
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('private draft');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'pixel.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
+    });
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    expect(posts).toBe(vision === true ? 1 : 0);
+    await expect(input).toHaveValue('private draft');
+    await expect(page.getByAltText('Preview pixel.png')).toBeVisible();
+    await page.getByRole('button', { name: 'Terminal / Chat', exact: true }).click();
+    await expect(page.locator('.scope-strip')).toContainText(vision === true ? 'Vision verified' : 'Vision unprobed');
+  });
+}
