@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 69 — Expose session read failures on small screens
 Issue: drawer-read-error
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
+Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
