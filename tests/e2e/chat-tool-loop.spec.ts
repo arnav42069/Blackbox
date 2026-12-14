@@ -1,4 +1,4 @@
-import {test,expect} from './helpers';
+import {test,expect,rePairFixture} from './helpers';
 
 test('chat executes host tool with evidence and persists history',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
@@ -498,3 +498,44 @@ test('synthetic stop rejection unlocks only the originating session', async ({ p
   await expect(page.getByRole('alert')).toContainText('Synthetic cancellation rejected');
   await expect(stop).toBeEnabled();
 });
+
+for (const status of [200, 409]) {
+  test('expired stop cannot affect re-paired controls ' + status, async ({ page }) => {
+    const stop = page.getByRole('button', { name: 'STOP', exact: true });
+    const active = page.locator('.session-row.active');
+    let reads = 0;
+    await page.route('**/api/sessions/*', async route => {
+      reads++;
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), status: 'running' } });
+    });
+    await active.click();
+    await expect(stop).toBeEnabled();
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let writes = 0;
+    await page.route('**/api/sessions/*/cancel', async route => {
+      writes++;
+      await held;
+      await route.fulfill({ status, json: status === 200
+        ? { status: 'idle' } : { detail: 'Expired stop rejection' } });
+    });
+    const settled = page.waitForResponse('**/api/sessions/*/cancel');
+    try {
+      await stop.click();
+      await expect.poll(() => writes).toBe(1);
+      await page.route('**/api/sessions/*', route =>
+        route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+      await active.click();
+      await rePairFixture(page);
+      await expect(stop).toBeEnabled({ timeout: 2000 });
+    } finally {
+      release();
+    }
+    await (await settled).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(stop).toBeEnabled();
+    await expect(page.getByText('Expired stop rejection', { exact: false })).toHaveCount(0);
+    expect({ reads, writes }).toEqual({ reads: 2, writes: 1 });
+  });
+}

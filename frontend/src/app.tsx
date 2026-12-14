@@ -79,7 +79,7 @@ export function App() {
   const pendingModel = current && pendingModels[current.id];
   const [sending, setSending, clearSending] = useSessionPending(current?.id);
   const [deleting, setDeleting, clearDeleting] = useSessionPending(current?.id);
-  const [stopping, setStopping] = useSessionPending(current?.id);
+  const [stopping, setStopping, clearStopping] = useSessionPending(current?.id);
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
   const [dependencyMessages,setDependencyMessages]=useState<string[]>([]);
@@ -150,6 +150,7 @@ export function App() {
       pairingRevision.current++;
       clearSending();
       clearDeleting();
+      clearStopping();
       setPendingModels({});
       setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
@@ -521,15 +522,16 @@ export function App() {
   async function stop(){
     if (!current || stopping) return;
     const sid = current.id;
+    const revision = pairingRevision.current;
     setStopping(sid, true);
     setError('');
     try {
       await api(`/sessions/${sid}/cancel`, { method: 'POST' });
-      await refreshBackground(sid, 'session');
+      if (revision === pairingRevision.current) await refreshBackground(sid, 'session');
     } catch (e) {
-      if (paired() && currentID.current === sid) setError(String(e));
+      if (revision === pairingRevision.current && paired() && currentID.current === sid) setError(String(e));
     } finally {
-      setStopping(sid, false);
+      if (revision === pairingRevision.current) setStopping(sid, false);
     }
   }
   async function model(value:string){
