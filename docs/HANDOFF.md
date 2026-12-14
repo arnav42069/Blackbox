@@ -363,6 +363,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 88 baseline 525f3e4 lacked Retry connection with a null preflight, missing Ollama or string flag. Require boolean true before catalog requests and show recoverable unknown status. Verification pending.
+
 Last verified code 525f3e4. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "Enter respects disabled|pending model change|Ollama unavailable|restored session recovers" (6 passed). git diff --cached --check passed.
 
 Last verified code 7e5db9c. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "invalid catalog recovers|manual catalog recovery|restored missing model|restored session recovers" (7 passed). git diff --cached --check passed.
