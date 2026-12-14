@@ -84,3 +84,87 @@ test('pairing expiry takes priority after a confirmed message', async ({ page })
   await expect(page.getByText('Message saved', { exact: false })).toHaveCount(0);
   expect(posts).toBe(1);
 });
+
+test('pending sends lock only their session and settle independently', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const run = page.getByRole('button', { name: 'RUN', exact: true });
+  const rows = page.locator('.session-row');
+  await input.fill('older draft');
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  await input.fill('newer draft');
+  const releases: Array<() => void> = [];
+  await page.route('**/api/sessions/*/messages', async route => {
+    await new Promise<void>(resolve => releases.push(resolve));
+    await route.fulfill({ status: 409, json: { detail: 'Synthetic submission rejected' } });
+  });
+  try {
+    await run.click();
+    await expect.poll(() => releases.length).toBe(1);
+    await expect(input).toBeDisabled();
+    await rows.nth(1).click();
+    await expect(input).toHaveValue('older draft');
+    await expect(input).toBeEditable({timeout: 2000});
+    await expect(page.getByRole('button', {name:'STOP', exact:true})).toHaveCount(0);
+    await input.fill('edited older draft');
+    await run.click();
+    await expect.poll(() => releases.length).toBe(2);
+    await rows.first().click();
+    await expect(input).toHaveValue('newer draft');
+    await expect(input).toBeDisabled();
+    const second = page.waitForResponse('**/api/sessions/*/messages');
+    releases[1]();
+    await (await second).finished();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(input).toBeDisabled();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    releases[0]();
+    await expect(input).toBeEditable();
+    await expect(page.getByRole('alert')).toContainText('Synthetic submission rejected');
+    await rows.nth(1).click();
+    await expect(input).toHaveValue('edited older draft');
+    await expect(input).toBeEditable();
+    expect(releases).toHaveLength(2);
+  } finally {
+    for (const release of releases) release();
+  }
+});
+
+test('an inactive receipt preserves the current session recovery notice', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const run = page.getByRole('button', { name: 'RUN', exact: true });
+  await input.fill('active draft');
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  await page.route('**/api/sessions/*/messages', async route => {
+    const index = ++writes;
+    if (index === 1) await gate;
+    await route.fulfill({ json: { run_id: 'confirmed-' + index } });
+  });
+  try {
+    await input.fill('slow send');
+    await run.click();
+    await expect.poll(() => writes).toBe(1);
+    await page.locator('.session-row').nth(1).click();
+    await expect(input).toHaveValue('active draft');
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({ status: 503, json: {detail: 'Active read failed'} }), {times: 1});
+    await run.click();
+    const warning = page.getByRole('alert').filter({ hasText: 'Active read failed' });
+    await expect(warning).toBeVisible();
+    await input.fill('next draft');
+    const list = page.waitForResponse('**/api/sessions');
+    release();
+    await list;
+    await expect(warning).toBeVisible();
+    await warning.getByRole('button', {name: 'Refresh session'}).click();
+    await expect(warning).toHaveCount(0);
+    await expect(input).toHaveValue('next draft');
+    expect(writes).toBe(2);
+  } finally {
+    release();
+  }
+});

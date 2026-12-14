@@ -337,16 +337,21 @@ for (const navigate of [false, true]) {
       await gate;
       await route.fulfill({ status: 409, json: { detail: 'Synthetic retry rejected' } });
     });
+    const response = page.waitForResponse('**/api/sessions/*/retry');
     try {
       await requestRetry(page);
       await expect.poll(() => writes).toBe(1);
       if (navigate) {
         await page.locator('.session-row:not(.active)').first().click();
         await expect(input).toHaveValue('other draft');
+        await expect(input).toBeEditable({ timeout: 2000 });
+        await expect(page.getByRole('button', { name: 'STOP', exact: true })).toHaveCount(0);
       }
     } finally {
       release();
     }
+    await (await response).finished();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     await expect(input).toBeEnabled();
     const alert = page.getByRole('alert').filter({ hasText: 'Synthetic retry rejected' });
     if (navigate) await expect(alert).toHaveCount(0);

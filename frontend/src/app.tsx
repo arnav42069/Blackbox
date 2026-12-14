@@ -51,7 +51,16 @@ export function App() {
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
-  const [sending,setSending]=useState(false);
+  const [submissions, setSubmissions] = useState(new Set<string>());
+  const sending = submissions.has(current?.id);
+  function setSending(sid: string, pending: boolean) {
+    setSubmissions(previous => {
+      const next = new Set(previous);
+      if (pending) next.add(sid);
+      else next.delete(sid);
+      return next;
+    });
+  }
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
   const [dependencyMessages,setDependencyMessages]=useState<string[]>([]);
@@ -397,7 +406,8 @@ export function App() {
   }
   // A receipt confirms the write. Recovery may only repeat the reads.
   async function refreshAfterMessage(sid:string){
-    clearMessageRefresh();
+    // An inactive receipt must not clear another session's recovery notice.
+    if (currentID.current === sid) clearMessageRefresh();
     const revision=messageReadRevision.current;
     const active=()=>paired() && currentID.current===sid && revision===messageReadRevision.current;
     let target='session';
@@ -421,7 +431,7 @@ export function App() {
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
     const sid=current.id;
     clearMessageRefresh();
-    setError('');setSending(true);
+    setError('');setSending(sid, true);
     const form=new FormData();
     form.append('text',message);
     if (fromComposer && assessmentDraft.current[sid]) form.append('assessment_id', assessmentDraft.current[sid]);
@@ -438,7 +448,7 @@ export function App() {
       }
       await refreshAfterMessage(sid);
     }catch(e){if(currentID.current===sid)setError(String(e));}
-    finally{setSending(false);}
+    finally{setSending(sid, false);}
   }
   async function stop(){
     if(!current)return;
@@ -507,14 +517,14 @@ export function App() {
   async function retry(){
     if(!current||busy||pendingModel)return;
     const sid=current.id;
-    setSending(true);setError('');
+    setSending(sid, true);setError('');
     try {
       await retryMessage(sid);
       await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
     } catch (e) {
       if (paired() && currentID.current === sid) setError(String(e));
     } finally {
-      setSending(false);
+      setSending(sid, false);
     }
   }
   const scope=current?.scope;
