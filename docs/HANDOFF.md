@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 75 — Isolate pending model changes across pairing expiry
-Issue: model-expiry
+Phase: 76 — Protect drafts from expired message receipts
+Issue: send-expiry
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-Use synthetic model-selection fixtures to hold PATCH, trigger 401 on a session read and inspect pending model state after simulated fixture re-pairing. Never record pairing data.
+Hold a synthetic message POST, trigger 401 via active session selection, re-pair using rePairFixture and edit the draft. Release success and rejection separately. Confirm no replay, draft loss or stale alert.
 
-## Phase 75 backlog
+## Phase 76 backlog
 
-Goal — a model request from an expired tab cannot block or update a newly paired session.
+Goal — users regain an editable draft after pairing and late responses cannot overwrite it.
 
-1. onPairingExpired clears creation requests but leaves pendingModels and modelError. Model callbacks match session ID alone. Reproduce using isolated fixture data.
-2. Scope callbacks to the original pairing and clear pending state at expiry. Preserve active-session validation and selection guards.
-3. Verify delayed success and rejection, normal model changes and no duplicate writes.
+1. send removes drafts by session ID alone and pending sends survive expiry. Simulate both receipt paths.
+2. Clear pending sends on expiry. Guard send and retry settlement by pairing revision including finally. Preserve manual submission only.
+3. Verify message refresh and retry cases.
+
+## Phase 75 results
+
+Done in 089d3e3. Both disabled selector baselines now pass. Pairing expiry clears pending models and late settlements cannot modify newer state.
 
 ## Phase 74 results
 
@@ -310,6 +314,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 089d3e3. Changed frontend/src/app.tsx and tests/e2e/{helpers,model-selection.spec}.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (8 passed). git diff --cached --check passed.
 
 Phase 75 baseline 73b1222 left Model disabled after re-pairing for both delayed success and rejection. Recreate with isolated helper and mocked pair response, guard PATCH settlement by pairing revision. Verification pending.
 
