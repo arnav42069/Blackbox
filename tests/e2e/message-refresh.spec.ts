@@ -28,10 +28,11 @@ for (const target of ['session', 'session list']) {
 
     await input.fill('next draft');
     const refreshed = page.waitForResponse('**/api/sessions');
-    await warning.getByRole('button', { name: 'Refresh session', exact: true }).click();
+    await warning.getByRole('button', { name: 'Refresh session', exact: true }).press('Enter');
     expect((await refreshed).ok()).toBeTruthy();
     await expect(warning).toHaveCount(0);
     await expect(input).toHaveValue('next draft');
+    await expect(input).toBeFocused();
     expect(reads).toBe(2);
     expect(posts).toBe(1);
   });

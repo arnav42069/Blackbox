@@ -752,7 +752,7 @@ export function App() {
             </div>}
             {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
               <button class="dismiss" onClick={e=>{clearMessageRefresh();resumeEditing(e);}} aria-label="Dismiss message refresh error">×</button>
-              <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
+              <button type="button" onClick={e=>{resumeEditing(e);void refreshAfterMessage(current.id);}}>Refresh session</button>
             </div>}
             {inputError&&<div class="banner error" role="alert">{inputError.message}
               <button class="dismiss" onClick={e=>{setInputError(null);resumeEditing(e);}} aria-label="Dismiss input error">×</button>
