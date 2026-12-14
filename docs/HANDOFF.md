@@ -367,6 +367,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 89 at a6292dc failed invalid and mixed metadata tests. Valid notices passed. Filter dependency strings and validate release primitives before rendering. Settings and protocol regressions pending.
+
 Last verified code a6292dc. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection chat-tool-loop -g "invalid preflight recovers|Ollama unavailable|old backend conversation protocol|startup waits" (6 passed). git diff --cached --check passed.
 
 Phase 88 baseline 525f3e4 lacked Retry connection with a null preflight, missing Ollama or string flag. Require boolean true before catalog requests and show recoverable unknown status. Verification pending.
