@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 48 — Prevent repeated session creation
-Issue: creation-pending
+Phase: 49 — Protect drafts during deletion
+Issue: pending-deletion
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-Hold an intercepted POST /sessions in tests/e2e/session-creation.spec.ts. Assert New session is disabled, editing continues and rejection restores the button for an explicit retry.
+Hold an intercepted DELETE in tests/e2e/session-deletion.spec.ts and check composer, attachments, RUN and session tools cannot change the session while deletion is unresolved. Simulate rejection and navigation.
 
-## Phase 48 backlog
+## Phase 49 backlog
 
-Goal — one creation per click while the workspace remains usable.
+Goal — users cannot type new work into a session about to be removed.
 
-1. New session only checks sending. Reproduce with a delayed synthetic response.
-2. Guard pending creation through refresh and selection. Retain later manual navigation and unlock in finally.
-3. Build, unit and creation and deletion checks.
+1. A held DELETE currently leaves the original input editable. Reproduce without forwarding requests.
+2. Track pending deletion per session and announce its status. Keep other sessions usable and restore after rejection.
+3. Run build, units and navigation and deletion checks.
+
+## Phase 48 results
+
+Done in f57de7d. Held creation reproduced an enabled button. Pending creation now locks the button until refresh or rejection and preserves manual navigation.
 
 ## Phase 47 results
 
@@ -202,6 +206,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code f57de7d. Changed frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (19 passed). git diff --cached --check passed.
 
 Last verified code e8e2abb. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion (9 passed). git diff --cached --check passed.
 
