@@ -247,3 +247,53 @@ for (const empty of [true, false]) {
     expect(creates).toBe(0);
   });
 }
+
+test('stale list after confirmed deletion cannot reopen the removed session', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('remaining draft');
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  let removed = '';
+  let deletes = 0;
+  let reopened = 0;
+  await page.route('**/api/sessions/*', route => {
+    const sid = new URL(route.request().url()).pathname.split('/').pop()!;
+    if (route.request().method() === 'DELETE') {
+      deletes++;
+      removed = sid;
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (sid === removed) reopened++;
+    return route.continue();
+  });
+  // The synthetic deletion leaves the fixture server's first row stale.
+  await confirmDeletion(page);
+  await expect(input).toHaveValue('remaining draft', { timeout: 2500 });
+  expect(reopened).toBe(0);
+  expect(deletes).toBe(1);
+});
+
+test('stale list containing only the removed row does not create a session', async ({ page }) => {
+  let removed = '';
+  let creates = 0;
+  let reads = 0;
+  await page.route('**/api/sessions/*', route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    removed = new URL(route.request().url()).pathname.split('/').pop()!;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() !== 'GET') {
+      creates++;
+      return route.abort();
+    }
+    return route.fulfill({ json: ++reads === 1 ? [{ id: removed }] : [] });
+  });
+  await confirmDeletion(page);
+  await expect(page.getByRole('alert')).toContainText('out of date');
+  await page.getByRole('button', { name: 'Refresh session list' }).click();
+  await expect(page.locator('.session-row')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(reads).toBe(2);
+  expect(creates).toBe(0);
+});

@@ -96,6 +96,8 @@ export function App() {
   // A create reserves the same navigation slot as an explicit selection.
   const selectionRequest=useRef<{sid:string|null}|null>(null);
   const listRevision=useRef(0);
+  // Session IDs are unique. Ignore delayed rows for deletions confirmed in this workspace.
+  const removedSessions = useRef(new Set<string>());
   const transition=useRef<any>(null);
   const reconciled=(snapshot:any)=>reconcileSession(snapshot,transition.current);
   const draft=useRef<Record<string,string>>({});
@@ -130,6 +132,7 @@ export function App() {
     function onPairingExpired() {
       // Reopening after pairing is not a refresh of the current draft.
       currentID.current='';
+      removedSessions.current.clear();
       selectionRequest.current=null;
       listRevision.current++;
       clearDetailRead();
@@ -204,8 +207,13 @@ export function App() {
             new Set(list.map(row => row.id)).size !== list.length) {
           throw new Error('Could not verify the session list. Refresh or reconnect the workspace.');
         }
+        const remaining = list.filter(row => !removedSessions.current.has(row.id));
+        if (list.length && !remaining.length) {
+          // A stale response is not proof that the workspace is empty.
+          throw new Error('The session list is out of date. Refresh it again.');
+        }
         setListReadError('');
-        return list;
+        return remaining;
       }
     }catch(e){
       if(revision===listRevision.current)throw e;
@@ -531,6 +539,7 @@ export function App() {
       setDeleting(sid, true);
       await deleteSession(sid);
       // Clear confirmed deletions even when the follow-up list request fails.
+      removedSessions.current.add(sid);
       delete draft.current[sid];
       delete assessmentDraft.current[sid];
       listRevision.current++;
