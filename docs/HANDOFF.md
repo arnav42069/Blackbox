@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 85 — Keep startup distinct from a failed connection
-Issue: startup-catalog
+Phase: 86 — Handle malformed local model catalogs safely
+Issue: catalog-validation
 Consecutive failures: 0
 Lease owner: 22017c67-1a81-4608-bc88-e3a5b86b9a5a
 Lease expires UTC: 2026-12-14T06:10:17Z
 
 ## Next prompt
 
-Hold initial preflight on reload. Verify Retry connection is absent while probing, visible on an offline result, and model recovery works. Check disposal after awaiting refreshModels before starting the session list read.
+Intercept /api/models with a non-array and an array containing null in model-selection.spec.ts. Check for page errors, preserve saved selection and draft, then recover from a valid catalog without writes.
 
-## Phase 85 backlog
+## Phase 86 backlog
 
-Goal — avoid offering a duplicate connection request before startup has a result.
+Goal — a malformed model response should leave the workspace usable and offer a clear retry.
 
-1. Startup sets prefs before the first preflight, so an empty model list immediately offers Retry connection. Hold the initial request.
-2. Display loading status during startup catalog discovery. Guard startup continuation after disposal.
-3. Verify delayed startup, connection recovery and failed startup regression cases.
+1. refreshModels assigns unchecked data to models before mapping names. The selector also calls some and map. Reproduce invalid shapes with local fixtures.
+2. Validate the collection and nonblank names before updating state. Preserve existing model choice and distinguish unknown availability from a confirmed missing model.
+3. Verify malformed startup and manual recovery, valid empty lists, no page errors and no model writes.
+
+## Phase 85 results
+
+Done in 09858d0. Slow startup now shows checking status before offering retry. A disposed startup no longer starts another session list read after catalog resolution.
 
 ## Phase 84 results
 
@@ -350,6 +354,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 09858d0. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection message-refresh -g "startup waits|restored session recovers|invalid session list at startup" (6 passed). git diff --cached --check passed.
 
 Phase 85 at 1657dae offered connection retry as soon as prefs arrived. Verify checking status through held preflight, offline recovery and disposed startup guard. Browser batch pending.
 
