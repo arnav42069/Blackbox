@@ -25,6 +25,14 @@ function attachmentError(file: File, count: number): InputError | null {
   return null;
 }
 
+async function readSession(sid: string, signal?: AbortSignal) {
+  const snapshot = await api(`/sessions/${sid}`, { signal });
+  if (snapshot?.id !== sid) {
+    throw new Error('Could not verify the session. Refresh or select it again.');
+  }
+  return snapshot;
+}
+
 function useSessionPending(id?: string) {
   const [pendingIds, setPendingIds] = useState(new Set<string>());
   function setPending(sid: string, pending: boolean) {
@@ -220,7 +228,7 @@ export function App() {
     }
     const revision=++detailRevision.current;
     try {
-      const snapshot=await api(`/sessions/${sid}`);
+      const snapshot=await readSession(sid);
       if(active() && revision===detailRevision.current)applySnapshot(snapshot);
     }catch(e){
       if(active() && revision===detailRevision.current)setDetailReadError(String(e));
@@ -230,7 +238,7 @@ export function App() {
     const request={sid};
     selectionRequest.current=request;
     try {
-      const value=await api(`/sessions/${sid}`);
+      const value=await readSession(sid);
       if(request!==selectionRequest.current)return;
       // Successful navigation resolves read errors, never an uncertain write.
       setSelectionError('');
@@ -320,7 +328,7 @@ export function App() {
     const after=Math.max(0,...events.map(e=>e.event_id));
     setStreamError('');
     const restoreSnapshot=async (signal:AbortSignal)=>{
-      const snapshot=await api(`/sessions/${sid}`,{signal});
+      const snapshot=await readSession(sid, signal);
       if(currentID.current!==sid || signal.aborted)return;
       applySnapshot(snapshot);
       setEvents(old=>mergeJournal(old,snapshot.events));
@@ -414,7 +422,7 @@ export function App() {
     let target='session';
     try {
       if(active()){
-        const snapshot=await api(`/sessions/${sid}`);
+        const snapshot=await readSession(sid);
         if(!active())return;
         applySnapshot(snapshot);
       }

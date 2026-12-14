@@ -168,3 +168,47 @@ test('an inactive receipt preserves the current session recovery notice', async 
     release();
   }
 });
+
+test('wrong session identity preserves the active draft until navigation succeeds', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const rows = page.locator('.session-row');
+  await input.fill('first draft');
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  await input.fill('second draft');
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), id: 'unexpected-session' } });
+  }, { times: 1 });
+  await rows.nth(1).click();
+  const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session' });
+  await expect(warning).toBeVisible({ timeout: 2000 });
+  await expect(input).toHaveValue('second draft');
+  await expect(rows.first()).toHaveClass(/active/);
+  await rows.nth(1).click();
+  await expect(input).toHaveValue('first draft');
+  await expect(warning).toHaveCount(0);
+  await rows.first().click();
+  await expect(input).toHaveValue('second draft');
+});
+
+test('wrong session identity after a confirmed message allows read-only recovery', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  let writes = 0;
+  await page.route('**/api/sessions/*/messages', route => {
+    writes++;
+    return route.fulfill({ json: { run_id: 'confirmed' } });
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({ json: { id: 'unexpected-session' } }), { times: 1 });
+  await input.fill('confirmed draft');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session' });
+  await expect(warning).toContainText('Message saved');
+  await expect(input).toHaveValue('');
+  await input.fill('next draft');
+  await warning.getByRole('button', { name: 'Refresh session', exact: true }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(input).toHaveValue('next draft');
+  expect(writes).toBe(1);
+});
