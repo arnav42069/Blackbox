@@ -184,6 +184,17 @@ class Database:
             row["metadata"] = json.loads(row.pop("metadata_json"))
         return rows
 
+    def export_messages(self, sid: str, limit: int):
+        """Read only public transcript fields, ordered by insertion for equal timestamps."""
+        rows = self.rows(
+            "SELECT role, content, created_at, attachment_ids_json FROM messages "
+            "WHERE session_id=? ORDER BY created_at, rowid LIMIT ?",
+            (sid, limit),
+        )
+        for row in rows:
+            row["attachment_ids"] = json.loads(row.pop("attachment_ids_json"))
+        return rows
+
     def message(self, sid, role, content, attachments=None, metadata=None):
         mid = uid()
         self.execute("INSERT INTO messages VALUES (?,?,?,?,?,?,?)", (mid, sid, role, content, now(), json.dumps(attachments or []), json.dumps(metadata or {})))

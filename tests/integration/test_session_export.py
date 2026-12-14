@@ -6,9 +6,10 @@ async def test_export_never_silently_drops_earlier_messages(app, client):
     sid = db.create_session('fixture:4b')['id']
     path = f'/api/sessions/{sid}/export'
     insert = "INSERT INTO messages VALUES (?, ?, 'user', ?, ?, '[]', '{}')"
-    db.conn.executemany(insert, (
-        (str(i), sid, f'fixture message {i}', i) for i in range(10000)
-    ))
+    with db.transaction():
+        db.conn.executemany(insert, (
+            (str(i), sid, f'fixture message {i}', i) for i in range(10000)
+        ))
     response = await client.get(path)
     assert response.status_code == 200
     messages = response.json()['messages']
@@ -36,3 +37,26 @@ async def test_export_is_scoped_and_redacted(app, client):
     assert response.json()['messages'] == [{
         'role': 'user', 'content': 'password=[REDACTED]', 'created_at': 1, 'attachment_ids': [],
     }]
+
+
+async def test_export_ignores_unavailable_internal_metadata(app, client):
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    db.execute(
+        "INSERT INTO messages VALUES (?, ?, 'user', ?, 1, ?, ?)",
+        ('fixture', sid, 'retained content', '["reference"]', 'unreadable internal metadata'),
+    )
+    response = await client.get(f'/api/sessions/{sid}/export')
+    assert response.status_code == 200
+    assert response.json()['messages'] == [{
+        'role': 'user', 'content': 'retained content', 'created_at': 1, 'attachment_ids': ['reference'],
+    }]
+
+
+async def test_export_orders_equal_timestamps_by_insertion(app, client):
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    for mid, ts in [('last', 2), ('z', 1), ('a', 1)]:
+        db.execute("INSERT INTO messages VALUES (?, ?, 'user', ?, ?, '[]', '{}')", (mid, sid, mid, ts))
+    response = await client.get(f'/api/sessions/{sid}/export')
+    assert [row['content'] for row in response.json()['messages']] == ['z', 'a', 'last']

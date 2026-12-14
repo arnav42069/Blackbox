@@ -559,14 +559,13 @@ def create_app(settings: Settings | None = None, transport=None):
         from .storage.files import clean_value
         s = session(sid)
         limit = 10_000
-        messages = db.messages(sid, limit + 1)
+        messages = db.export_messages(sid, limit + 1)
         if len(messages) > limit:
             raise HTTPException(422, f"Session exceeds the {limit:,}-message export limit. No file was created.")
-        fields = ('role', 'content', 'created_at', 'attachment_ids')
         return clean_value({
             'title': s['title'],
             'model': s['model'],
-            'messages': [{key: message[key] for key in fields} for message in messages],
+            'messages': messages,
         })
 
     @app.get("/api/sessions/{sid}/events")
