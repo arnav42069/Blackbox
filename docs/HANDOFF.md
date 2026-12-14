@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 47 — Preserve drafts on unconfirmed deletion
-Issue: delete-receipt
+Phase: 48 — Prevent repeated session creation
+Issue: creation-pending
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-In tests/e2e/session-deletion.spec.ts intercept DELETE and return HTTP 200 with ok false. Verify one DELETE, no fallback requests, original draft and preview intact. Never forward DELETE.
+Hold an intercepted POST /sessions in tests/e2e/session-creation.spec.ts. Assert New session is disabled, editing continues and rejection restores the button for an explicit retry.
 
-## Phase 47 backlog
+## Phase 48 backlog
 
-Goal — private local drafts are cleared only on confirmed deletion.
+Goal — one creation per click while the workspace remains usable.
 
-1. Backend app.py returns ok true but removeSession ignores the response. Test negative, missing, null and nonboolean receipts.
-2. Require strict confirmation before cleanup and use existing delivery uncertainty messaging.
-3. Build and run units and deletion regressions including confirmed cleanup and navigation.
+1. New session only checks sending. Reproduce with a delayed synthetic response.
+2. Guard pending creation through refresh and selection. Retain later manual navigation and unlock in finally.
+3. Build, unit and creation and deletion checks.
+
+## Phase 47 results
+
+Done in e8e2abb. A negative receipt reproduced draft loss. Only boolean true confirms deletion. Four malformed receipt checks retained drafts and previews with one intercepted DELETE each.
 
 ## Phase 46 results
 
@@ -198,6 +202,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e8e2abb. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion (9 passed). git diff --cached --check passed.
 
 Last verified code 1fed892. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (14 passed). git diff --cached --check passed.
 
