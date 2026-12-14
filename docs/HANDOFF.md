@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 45 — Protect the session list during failed refreshes
-Issue: session-list-shape
+Phase: 46 — Guard new session receipts
+Issue: creation-receipt
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-Intercept GET /sessions after a synthetic confirmed send in tests/e2e/message-refresh.spec.ts. Return an object instead of an array. Require prior rows, draft and recovery button to survive. Retry only GET and assert one message POST.
+Run the synthetic unconfirmed session creation tests in tests/e2e/session-creation.spec.ts. Intercept POST with null, missing, blank and non-string IDs. Reject invalid receipts before fallback insertion or detail reads.
 
-## Phase 45 backlog
+## Phase 46 backlog
 
-Goal — malformed list responses leave the workspace usable and never create sessions implicitly.
+Goal — uncertain creation leaves the original session and draft usable.
 
-1. loadSessions returns unchecked JSON while the sidebar calls sessions.map. Reproduce with synthetic responses.
-2. Validate array and row IDs before clearing errors. Test startup and background refresh separately, preserving superseded read handling and valid empty lists.
-3. Run build, units and focused browser checks.
+1. Independent review found create() trusts session.id and can insert null after failed refresh. Reproduce with an intercepted POST and unavailable list.
+2. Use the existing API uncertainty warning for malformed successful receipts and do not replay. Check pairing and valid creation paths.
+3. Run build, unit and creation tests.
+
+## Phase 45 results
+
+Done in f0473b0. Malformed responses previously triggered browser errors at startup and after a send. The latest read now requires unique nonblank IDs and an array. Recovery retains rows and drafts and never repeats the message.
 
 ## Phase 44 results
 
@@ -190,6 +194,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code f0473b0. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh session-creation session-deletion (25 passed). git diff --cached --check passed.
 Phase 45 baseline 5782cba produced uncaught errors on malformed list reads after send and at startup. In frontend/src/app.tsx validate arrays and unique nonblank row IDs inside the revision check. In tests/e2e/message-refresh.spec.ts check synthetic invalid session lists, read-only recovery and no automatic creation.
 
 Last verified code 5782cba. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh (10 passed). git diff --cached --check passed.
