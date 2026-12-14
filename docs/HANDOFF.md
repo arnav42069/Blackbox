@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 84 — Limit duplicate manual model refreshes
-Issue: catalog-click
+Phase: 85 — Keep startup distinct from a failed connection
+Issue: startup-catalog
 Consecutive failures: 0
 Lease owner: 22017c67-1a81-4608-bc88-e3a5b86b9a5a
 Lease expires UTC: 2026-12-14T06:10:17Z
 
 ## Next prompt
 
-Hold the manual preflight after Retry connection, repeat activation and count requests. Cover Refresh models as well. Restore preflight notices immediately on a current response even when models fail.
+Hold initial preflight on reload. Verify Retry connection is absent while probing, visible on an offline result, and model recovery works. Check disposal after awaiting refreshModels before starting the session list read.
 
-## Phase 84 backlog
+## Phase 85 backlog
 
-Goal — a slow catalog read cannot stack manual requests or hide preflight warnings.
+Goal — avoid offering a duplicate connection request before startup has a result.
 
-1. Both buttons still accept repeated clicks during a pending manual request. Intercept slow preflight for both offline and missing-model cases.
-2. Use RecoveryButton on manual actions only. Publish preflight warnings before waiting for models with ownership checked.
-3. Verify the draft and saved selection remain unchanged and successful recovery makes the model selectable.
+1. Startup sets prefs before the first preflight, so an empty model list immediately offers Retry connection. Hold the initial request.
+2. Display loading status during startup catalog discovery. Guard startup continuation after disposal.
+3. Verify delayed startup, connection recovery and failed startup regression cases.
+
+## Phase 84 results
+
+Done in 1657dae. Both slow manual catalog buttons ignored repeated activation. Protocol warnings appeared before the catalog settled and the draft stayed intact.
 
 ## Phase 83 results
 
@@ -346,6 +350,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 1657dae. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "manual catalog recovery|restored session recovers|restored missing model" (4 passed). git diff --cached --check passed.
 
 Last verified code c166d43. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "late automatic catalog|restored session recovers|saved model becomes|expired model request" (6 passed). git diff --cached --check passed.
 
