@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 56 — Read only transcript fields during export
-Issue: export-projection
+Phase: 57 — Index session history and stabilize message ordering
+Issue: session-message-index
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-Run the synthetic unavailable metadata test in tests/integration/test_session_export.py. Use a bounded database projection for the export contract, avoiding internal metadata decoding. Preserve the cap and redaction.
+Use an isolated temporary Database and EXPLAIN QUERY PLAN for the export and recent-message reads. Add a session_id, created_at index and verify equal timestamps keep insertion order and latest-N semantics.
 
-## Phase 56 backlog
+## Phase 57 backlog
 
-Goal — unrelated internal metadata cannot prevent a valid transcript from being saved.
+Goal — loading a single conversation avoids scanning all message history.
 
-1. A synthetic malformed metadata_json record returned HTTP 400 because db.messages decodes unused fields.
-2. Add a dedicated ordered limited query in storage/db.py. Test retained attachment references, redaction, session isolation and the message boundary.
-3. Check focused backend tests and query plan.
+1. SQLite reports SCAN messages and USE TEMP B-TREE FOR ORDER BY for both ordered session queries. Check timestamp ties with multiple sessions.
+2. Add an idempotent index and explicit rowid tiebreakers. Verify existing databases reopen without data loss.
+3. Run export and history tests, inspect query plans and relevant storage regressions.
+
+## Phase 56 results
+
+Done in 0200037. Unused malformed metadata previously produced HTTP 400. Export now reads only the required fields and orders equal timestamps by insertion. Batched synthetic fixture inserts in a transaction.
 
 ## Phase 55 results
 
@@ -234,6 +238,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 0200037. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py and tests/integration/test_session_export.py. python -m pytest -q tests/integration/test_session_export.py (4 passed, 5 dependency warnings). git diff --cached --check passed.
 
 Last verified code 85fe664. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "pending export|export errors|late export|releases the URL" (6 passed). git diff --cached --check passed.
 
