@@ -93,7 +93,14 @@ export function App() {
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
-  const exportRevision = useRef(0);
+  const pendingExport = useRef<object | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  function clearExport() {
+    pendingExport.current = null;
+    setExporting(false);
+    setExportError('');
+  }
   // A create reserves the same navigation slot as an explicit selection.
   const selectionRequest=useRef<{sid:string|null}|null>(null);
   const listRevision=useRef(0);
@@ -132,7 +139,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       // Reopening after pairing is not a refresh of the current draft.
-      exportRevision.current++;
+      clearExport();
       currentID.current='';
       removedSessions.current.clear();
       selectionRequest.current=null;
@@ -264,7 +271,7 @@ export function App() {
       clearMessageRefresh();
       setStartupError('');
       if(currentID.current!==sid){
-        exportRevision.current++;
+        clearExport();
         clearImages();
         setModelError('');
         setListReadError('');
@@ -550,7 +557,7 @@ export function App() {
       if(selectionRequest.current?.sid===sid)selectionRequest.current=null;
       if(currentID.current!==sid)return;
 
-      exportRevision.current++;
+      clearExport();
       currentID.current='';
       clearDetailRead();
       setListReadError('');
@@ -567,10 +574,13 @@ export function App() {
     finally { setDeleting(sid, false); }
   }
   async function exportSession() {
-    if (!current) return;
+    if (!current || pendingExport.current) return;
     const sid = current.id;
-    const revision = exportRevision.current;
-    const active = () => paired() && currentID.current === sid && exportRevision.current === revision;
+    const request = { sid };
+    pendingExport.current = request;
+    setExporting(true);
+    setExportError('');
+    const active = () => paired() && currentID.current === sid && pendingExport.current === request;
     try {
       const result = await readSessionExport(sid);
       if (!active()) return;
@@ -586,7 +596,12 @@ export function App() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch (e) {
-      if (active()) setError(String(e));
+      if (active()) setExportError(String(e));
+    } finally {
+      if (pendingExport.current === request) {
+        pendingExport.current = null;
+        setExporting(false);
+      }
     }
   }
   async function retry(){
@@ -618,7 +633,7 @@ export function App() {
     {label:'Report browser', action:()=>setReportBrowserOpen(!reportBrowserOpen)},
     {label:'Defensive assessment', action:()=>setAssessmentOpen(!assessmentOpen)},
     {label:'Retry last message', action:retry, disabled:busy||!!pendingModel},
-    {label:'Export', action:exportSession},
+    {label:'Export', action:exportSession, disabled:exporting},
     {label:'Delete session', action:()=>{if(window.confirm('Delete this session and its saved evidence?')) void removeSession();}, disabled:busy},
   ];
   if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Run <code>blackbox pair</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>{setError('');setPairCode('');setAuthenticated(true);}).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
@@ -699,6 +714,10 @@ export function App() {
           <div class="draft-extras">
             {selectionError&&<div class="banner error" role="alert">{selectionError}
               <button class="dismiss" onClick={()=>setSelectionError('')} aria-label="Dismiss session error">×</button>
+            </div>}
+            {exporting && <div role="status">Preparing export…</div>}
+            {exportError && <div class="banner error" role="alert">{exportError}
+              <button type="button" class="dismiss" onClick={() => setExportError('')} aria-label="Dismiss export error">×</button>
             </div>}
             {pendingModel&&<div role="status">Changing model to {pendingModel}…</div>}
             {modelError&&<div class="banner error" role="alert">{modelError}

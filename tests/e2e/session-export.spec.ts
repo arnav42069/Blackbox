@@ -131,3 +131,58 @@ test('session export preserves synthetic transcript and attachment references', 
   await expect.poll(() => captured.evaluate(value => value.text)).not.toBe('');
   expect(JSON.parse((await captured.jsonValue()).text)).toEqual(data);
 });
+
+test('pending export prevents duplicate clicks and recovers from rejection', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  const input = page.getByLabel('Message', { exact: true });
+  const button = page.getByRole('button', { name: 'Export', exact: true });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let reads = 0;
+  await page.route(endpoint, async route => {
+    if (++reads === 1) {
+      await gate;
+      return route.fulfill({ status: 503, json: { detail: 'Export unavailable' } });
+    }
+    return route.fulfill({ json: fixture });
+  });
+  try {
+    await startExport(page);
+    await expect.poll(() => reads).toBe(1);
+    await input.fill('keep editing');
+    await page.getByRole('button', { name: 'Session tools' }).click();
+    await expect(button).toBeDisabled({ timeout: 2000 });
+    await button.evaluate(node => (node as HTMLButtonElement).click());
+    await expect(page.getByRole('status').filter({ hasText: 'Preparing export' })).toBeVisible();
+  } finally {
+    release();
+  }
+  const warning = page.getByRole('alert').filter({ hasText: 'Export unavailable' });
+  await expect(warning).toBeVisible();
+  await expect(button).toBeEnabled();
+  expect(reads).toBe(1);
+  await button.click();
+  await expect.poll(() => state.evaluate(value => value.clicks)).toBe(1);
+  await expect(warning).toHaveCount(0);
+  await expect(input).toHaveValue('keep editing');
+  expect(reads).toBe(2);
+});
+
+test('export errors preserve uncertain message delivery and clear on navigation', async ({ page }) => {
+  await interceptDownloads(page);
+  await page.route(endpoint, route => route.fulfill({ status: 503, json: { detail: 'Export failed' } }));
+  await page.route('**/api/sessions/*/messages', route => route.fulfill({ json: {} }));
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('unconfirmed');
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  const delivery = page.getByRole('alert').filter({ hasText: 'Delivery is uncertain' });
+  await expect(delivery).toBeVisible();
+  await startExport(page);
+  const warning = page.getByRole('alert').filter({ hasText: 'Export failed' });
+  await expect(warning).toBeVisible();
+  await expect(delivery).toBeVisible();
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(input).toHaveValue('');
+  await expect(warning).toHaveCount(0);
+  await expect(delivery).toBeVisible();
+});
