@@ -64,6 +64,8 @@ export function App() {
   const [startupGeneration,retryStartup]=useState(0);
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
+  const creatingRef = useRef(false);
+  const [creating, setCreating] = useState(false);
   const [sessions,setSessions]=useState<any[]>([]);
   const [current,setCurrent]=useState<any>(null);
   const [events,setEvents]=useState<any[]>([]);
@@ -275,6 +277,9 @@ export function App() {
     }
   }
   async function create(propagate=false){
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
     const request={sid:null};
     selectionRequest.current=request;
     try {
@@ -292,6 +297,8 @@ export function App() {
       if(propagate)throw e;
       setError(String(e));
     }finally{
+      creatingRef.current = false;
+      setCreating(false);
       if(selectionRequest.current===request)selectionRequest.current=null;
     }
   }
@@ -583,7 +590,7 @@ export function App() {
       <button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button>
     </header>
     <div class="panes" ref={panels.panes}>
-      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
+      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
       <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat">
         <div class="terminal-heading" ref={metadata.root}>

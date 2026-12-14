@@ -77,6 +77,7 @@ test('a failed creation refresh keeps a later choice and both drafts', async ({ 
   try {
     await add.click();
     await refresh;
+    await expect(add).toBeDisabled();
     await rows.nth(1).click();
     await expect(input).toHaveValue('first draft');
   } finally {
@@ -180,3 +181,33 @@ for (const [kind, receipt] of [
     expect(reads).toBe(0);
   });
 }
+
+test('pending creation prevents repeated requests and unlocks after rejection', async ({ page }) => {
+  const add = page.getByRole('button', { name: '+ New session' });
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('original');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    writes++;
+    await gate;
+    await route.fulfill({ status: 409, json: { detail: 'Creation rejected ' + writes } });
+  });
+  try {
+    await add.click();
+    await expect.poll(() => writes).toBe(1);
+    await expect(add).toBeDisabled({ timeout: 2000 });
+    await add.evaluate(button => (button as HTMLButtonElement).click());
+    await input.fill('still editing');
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toContainText('Creation rejected 1');
+  await expect(add).toBeEnabled();
+  await expect(input).toHaveValue('still editing');
+  await add.click();
+  await expect(page.getByRole('alert')).toContainText('Creation rejected 2');
+  expect(writes).toBe(2);
+});
