@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 50 — Read-only recovery after confirmed deletion
-Issue: deletion-list-recovery
+Phase: 51 — Prevent reopening removed sessions
+Issue: stale-deletion-list
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-In tests/e2e/session-deletion.spec.ts intercept DELETE with ok true and fail the list read twice. Require a Session deleted alert and Refresh session list action. Verify recovery with empty and remaining lists.
+Intercept only DELETE with ok true in tests/e2e/session-deletion.spec.ts and leave the fixture list stale. Assert the removed row never reopens and the remaining draft is selected.
 
-## Phase 50 backlog
+## Phase 51 backlog
 
-Goal — users recover from a failed sidebar refresh without repeating a deletion or creating an unwanted session.
+Goal — stale lists cannot undo local cleanup after confirmed deletion.
 
-1. removeSession currently reports only a generic error after clearing selection. Reproduce a failed list read.
-2. Keep the initial fallback and manual selection precedence. Retry only reads and restore an existing draft where available.
-3. Run build, units and deletion tests.
+1. restoreAfterDeletion selects the first returned row without checking the deleted ID. Reproduce with two sessions.
+2. Exclude confirmed deletions from subsequent list reads and check retries and navigation.
+3. Run frontend build, units and targeted deletion tests.
+
+## Phase 50 results
+
+Done in d9cead2. Generic errors previously left the workspace without a recovery action. Repeated list failures now support read-only retry with both empty and populated results.
 
 ## Phase 49 results
 
@@ -210,6 +214,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d9cead2. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion (12 passed). git diff --cached --check passed.
 
 Last verified code 9375384. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (20 passed). git diff --cached --check passed.
 
