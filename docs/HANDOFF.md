@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 68 — Return to model selection after keyboard dismissal
-Issue: model-dismiss-focus
+Phase: 69 — Expose session read failures on small screens
+Issue: drawer-read-error
 Consecutive failures: 0
 Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
 Lease expires UTC: 2026-12-14T05:40:51Z
 
 ## Next prompt
 
-Extend unconfirmed model changes in model-selection.spec.ts to dismiss with Enter and verify Model regains focus without additional writes or lost drafts.
+At 390x844 open Sessions, intercept the active row GET with a synthetic 503, click the row and verify Dismiss session error is actionable without manually closing the drawer. Preserve draft and active session.
 
-## Phase 68 backlog
+## Phase 69 backlog
 
-Goal — users can retry an unconfirmed model selection by keyboard.
+Goal — mobile users can see and dismiss session selection failures.
 
-1. Dismiss model error removes the focused control without a focus destination. Cover keyboard and pointer dismissal.
-2. Focus the enabled model selector for keyboard activation only. Preserve pending model and session guards.
-3. Run model selection regressions, build and units.
+1. app.tsx closes the drawer only on success and renders selection errors in chat. Check hit testing on failure.
+2. If obscured, close the Sessions drawer on current selection failure without changing session, draft or stale guards.
+3. Verify mobile failure, desktop invalid reads and successful navigation.
+
+## Phase 68 results
+
+Done in b129639. Keyboard dismissal restores Model focus. Pointer dismissal leaves it alone. Draft and write counts verified.
 
 ## Phase 67 results
 
@@ -282,6 +286,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code b129639. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed). git diff --cached --check passed.
 
 Last verified code d8ce44b. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh -g "confirmed message survives|inactive receipt|keyboard dismissal" (5 passed). git diff --cached --check passed.
 
