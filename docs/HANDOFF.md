@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 92 — Reject ambiguous model identities
-Issue: duplicate-model-name
+Phase: 93 — Prevent duplicate Settings saves
+Issue: settings-pending
 Consecutive failures: 0
 Lease owner: 84d773aa-bc35-4335-9abc-fcb32024d6a8
 Lease expires UTC: 2026-12-14T10:50:52Z
 
 ## Next prompt
 
-Intercept /api/models with duplicate names carrying conflicting vision flags. Verify the catalog is rejected, no image request can be issued, and a unique catalog restores the original model and draft. Use only synthetic intercepted submissions.
+Hold an intercepted Settings PATCH and attempt repeated Save and form submit. Verify one request, failed save retains edits and allows explicit retry. Never forward fixture writes.
 
-## Phase 92 backlog
+## Phase 93 backlog
 
-Goal — a single saved model name must identify one capability record.
+Goal — avoid conflicting repeated writes while saving local preferences.
 
-1. Catalog validation accepts duplicate names. Selection uses find while fallback verification uses some, so conflicting records can disagree.
-2. Reject duplicate names before assigning catalog state and reuse the malformed response recovery path. Preserve distinct case-sensitive names and valid empty lists.
-3. Verify conflicting duplicate records, unique catalog recovery and verified fallback tests.
+1. SettingsDialog disables Save only during probing and submit has no pending guard. Reproduce duplicate PATCH requests.
+2. Add synchronous exclusion and pending feedback. Preserve edits on failure and focus restoration.
+3. Verify failed and successful synthetic saves and no replay.
+
+## Phase 92 results
+
+Done in d075c15. Duplicate names left RUN enabled before the fix. Catalog rejection now blocks image posting and preserves the draft and preview through recovery with distinct case-sensitive names.
 
 ## Phase 91 results
 
@@ -378,6 +382,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d075c15. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend build, 14 unit tests and 8 browser tests passed for conflicting duplicate, invalid catalog, vision fallback and image submission. git diff --cached --check passed.
 
 Phase 92 baseline b27a7e9 left RUN enabled with conflicting duplicate model names. Check exact case-sensitive uniqueness before publishing the catalog. Synthetic image and recovery tests pending.
 
