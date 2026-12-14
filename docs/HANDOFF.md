@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 49 — Protect drafts during deletion
-Issue: pending-deletion
+Phase: 50 — Read-only recovery after confirmed deletion
+Issue: deletion-list-recovery
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-Hold an intercepted DELETE in tests/e2e/session-deletion.spec.ts and check composer, attachments, RUN and session tools cannot change the session while deletion is unresolved. Simulate rejection and navigation.
+In tests/e2e/session-deletion.spec.ts intercept DELETE with ok true and fail the list read twice. Require a Session deleted alert and Refresh session list action. Verify recovery with empty and remaining lists.
 
-## Phase 49 backlog
+## Phase 50 backlog
 
-Goal — users cannot type new work into a session about to be removed.
+Goal — users recover from a failed sidebar refresh without repeating a deletion or creating an unwanted session.
 
-1. A held DELETE currently leaves the original input editable. Reproduce without forwarding requests.
-2. Track pending deletion per session and announce its status. Keep other sessions usable and restore after rejection.
-3. Run build, units and navigation and deletion checks.
+1. removeSession currently reports only a generic error after clearing selection. Reproduce a failed list read.
+2. Keep the initial fallback and manual selection precedence. Retry only reads and restore an existing draft where available.
+3. Run build, units and deletion tests.
+
+## Phase 49 results
+
+Done in 9375384. Held deletion left the input editable. Pending deletion now locks only the affected composer and announces status. Rejection restores editing.
 
 ## Phase 48 results
 
@@ -206,6 +210,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 9375384. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (20 passed). git diff --cached --check passed.
 
 Last verified code f57de7d. Changed frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation session-deletion (19 passed). git diff --cached --check passed.
 
