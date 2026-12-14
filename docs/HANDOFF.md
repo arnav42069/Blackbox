@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 78 — Keep Stop available across pairing changes
-Issue: stop-expiry
+Phase: 79 — Keep new sends locked when an obsolete retry finishes
+Issue: retry-overlap
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-Use the synthetic running fixture in chat-tool-loop.spec.ts. Hold cancel, expire via selection and re-pair. Verify Stop remains available and no late error or refresh is applied.
+Hold a synthetic retry across expiry and re-pairing, submit a new intercepted message and release the old retry. Verify the composer stays disabled until the new request settles and neither request replays.
 
-## Phase 78 backlog
+## Phase 79 backlog
 
-Goal — an old cancellation cannot block the current run controls.
+Goal — avoid duplicate submissions when requests overlap across pairings.
 
-1. stopping survives expiry and stop uses session identity only. Intercept both delayed outcomes.
-2. Reset pending stops and guard cleanup and reads by pairing revision.
-3. Verify current-session cancellation regressions and no repeat requests.
+1. Retry and send share pending flags. Phase 76 covers standalone messages but not overlapping retry cleanup.
+2. Exercise success and rejection, assert draft retention and no stale alerts.
+3. Verify synthetic retry and overlap regressions.
+
+## Phase 78 results
+
+Done in f1fc182. Both disabled Stop baselines now pass. No extra cancellation or detail read after stale settlement.
 
 ## Phase 77 results
 
@@ -322,6 +326,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code f1fc182. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "expired stop|synthetic stop" (4 passed). git diff --cached --check passed.
 
 Last verified code 9eef9b6. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion -g "expired deletion|pending deletion|late deletion response|successful deletion" (6 passed). git diff --cached --check passed.
 
