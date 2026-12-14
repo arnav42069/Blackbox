@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 61 — Release database access before decoding export records
-Issue: export-lock
+Phase: 62 — Keep damaged transcript fields out of downloads
+Issue: export-record-integrity
 Consecutive failures: 0
 Lease owner: d0ae1ec0-15c8-4d7b-803b-391ed78dc9ad
 Lease expires UTC: 2026-12-14T01:10:59Z
 
 ## Next prompt
 
-Run tests/integration/test_session_export.py -k outside_database. Hold synthetic attachment decoding in the export worker. Require the event loop thread to acquire the database lock immediately.
+Use isolated fixture records with missing content or a nonfinite timestamp in tests/integration/test_session_export.py. Verify HTTP 422 without echoing content and preserve valid empty text and timestamps.
 
-## Phase 61 backlog
+## Phase 62 backlog
 
-Goal — unrelated reads can proceed while the export validates attachment references.
+Goal — callers receive an actionable error instead of invalid JSON or a failed serialization.
 
-1. The held decode test failed because the session snapshot lock covers up to 10001 JSON parses.
-2. Keep session and row capture together. Decode only after releasing the lock and checking the size limit. Preserve 404, 422 and redaction behavior.
-3. Run storage, export and concurrency tests.
+1. SQLite columns allow nulls but readSessionExport requires strings and finite timestamps. Reproduce with fixture rows and session headers.
+2. Validate the projected fields before JSONResponse, leave stored records intact and keep attachment errors distinct.
+3. Run focused backend tests and check frontend error handling.
+
+## Phase 61 results
+
+Done in 0b6e3cc. A held attachment decode blocked database access on baseline. The snapshot lock now covers only session and row capture. The cap is checked before decoding.
 
 ## Phase 60 results
 
@@ -254,6 +258,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 0b6e3cc. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py, tests/unit/test_storage.py and tests/integration/test_session_export.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (16 passed, 5 dependency warnings). git diff --cached --check passed.
 
 Last verified code dc5c510. Changed backend/blackbox/app.py, tests/integration/test_session_export.py and tests/e2e/session-export.spec.ts. Storage and export pytest (15 passed, 5 dependency warnings), frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "fresh fixture|oversized|preserves synthetic" (3 passed). git diff --cached --check passed.
 Phase 60 baseline 51a23cf held the event loop until the cleaner timeout. In backend/blackbox/app.py use a synchronous FastAPI handler and JSONResponse. Capture session and messages together under the database lock. Test held cleanup and concurrent GET in tests/integration/test_session_export.py and a fresh paired fixture with intercepted click in tests/e2e/session-export.spec.ts. Storage and export tests passed 15 checks.
