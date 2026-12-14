@@ -49,3 +49,29 @@ def test_diagnostic_connection_does_not_interrupt_running_database(tmp_path):
     assert diagnostic.session(sid)['scope']['authorization_attested']
     diagnostic.close()
     db.close()
+
+
+def test_recent_history_keeps_latest_ties_after_index_upgrade(tmp_path):
+    path = tmp_path / 'history.db'
+    db = Database(path)
+    try:
+        sid = db.create_session('fixture:4b')['id']
+        other = db.create_session('fixture:4b')['id']
+        for mid, owner in [('z', sid), ('a', sid), ('x', other), ('b', sid)]:
+            db.execute("INSERT INTO messages VALUES (?, ?, 'user', ?, 1, '[]', '{}')", (mid, owner, mid))
+        # Simulate reopening a populated database created before the index.
+        db.execute('DROP INDEX IF EXISTS messages_session_created')
+    finally:
+        db.close()
+
+    db = Database(path)
+    try:
+        assert [row['id'] for row in db.messages(sid, 2)] == ['a', 'b']
+        assert [row['content'] for row in db.export_messages(sid, 10)] == ['z', 'a', 'b']
+        assert db.messages(sid, 0) == []
+        assert [row['id'] for row in db.messages(other)] == ['x']
+        assert [row['name'] for row in db.rows('PRAGMA index_info(messages_session_created)')] == [
+            'session_id', 'created_at',
+        ]
+    finally:
+        db.close()

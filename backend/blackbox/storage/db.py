@@ -35,6 +35,7 @@ class Database:
         CREATE TABLE IF NOT EXISTS messages (
             id TEXT PRIMARY KEY, session_id TEXT REFERENCES sessions ON DELETE CASCADE,
             role TEXT, content TEXT, created_at REAL, attachment_ids_json TEXT, metadata_json TEXT);
+        CREATE INDEX IF NOT EXISTS messages_session_created ON messages(session_id, created_at);
         CREATE TABLE IF NOT EXISTS attachments (
             id TEXT PRIMARY KEY, session_id TEXT REFERENCES sessions ON DELETE CASCADE,
             path TEXT, mime TEXT, dimensions TEXT, size_bytes INTEGER, created_at REAL);
@@ -178,7 +179,12 @@ class Database:
         return s
 
     def messages(self, sid, limit=100):
-        rows = self.rows("SELECT * FROM (SELECT * FROM messages WHERE session_id=? ORDER BY created_at DESC LIMIT ?) ORDER BY created_at", (sid, limit))
+        rows = self.rows(
+            "SELECT * FROM messages WHERE session_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (sid, limit),
+        )
+        # Read the newest records with one index scan, then present them chronologically.
+        rows.reverse()
         for row in rows:
             row["attachment_ids"] = json.loads(row.pop("attachment_ids_json"))
             row["metadata"] = json.loads(row.pop("metadata_json"))
