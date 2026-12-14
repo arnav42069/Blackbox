@@ -351,6 +351,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 85 at 1657dae offered connection retry as soon as prefs arrived. Verify checking status through held preflight, offline recovery and disposed startup guard. Browser batch pending.
+
 Last verified code 1657dae. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "manual catalog recovery|restored session recovers|restored missing model" (4 passed). git diff --cached --check passed.
 
 Last verified code c166d43. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "late automatic catalog|restored session recovers|saved model becomes|expired model request" (6 passed). git diff --cached --check passed.
