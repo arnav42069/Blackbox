@@ -205,6 +205,9 @@ export function App() {
     try {
       const p=await api('/preflight');
       if (catalogRequest.current !== request) return;
+      setRelease(p.release ?? null);
+      setDependencyMessages(p.dependencies?.messages || []);
+      setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
       let installed: {name:string}[] | undefined;
       let message=p.ollama.message;
       if(p.ollama.connected){
@@ -212,9 +215,6 @@ export function App() {
         catch(e){if(e instanceof ApiConnectionError) throw e; message=String(e);}
       }
       if (catalogRequest.current !== request) return;
-      setRelease(p.release ?? null);
-      setDependencyMessages(p.dependencies?.messages || []);
-      setProtocolWarning(p.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
       setConnected(installed!==undefined);
       setConnection(message);
       setModels(installed ?? []);
@@ -764,8 +764,8 @@ export function App() {
           }}
           close={() => setAssessmentOpen(false)} />}
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
-          {!startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Retry connection</button></div>}
-          {current?.model_availability?.status!=='available'&&current?.model_availability?.message&&<div class="banner error" role="alert">{current.model_availability.message}{current.model_availability.alternatives?.length>0&&<p>Installed alternatives: {current.model_availability.alternatives.join(', ')}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Refresh models</button>}</div>}
+          {!startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><RecoveryButton label="Retry connection" recover={()=>refreshModels().catch(e=>setError(String(e)))}/></div>}
+          {current?.model_availability?.status!=='available'&&current?.model_availability?.message&&<div class="banner error" role="alert">{current.model_availability.message}{current.model_availability.alternatives?.length>0&&<p>Installed alternatives: {current.model_availability.alternatives.join(', ')}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<RecoveryButton label="Refresh models" recover={()=>refreshModels().catch(e=>setError(String(e)))}/>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}

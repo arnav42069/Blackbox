@@ -303,3 +303,46 @@ for (const recovery of ['manual', 're-pair']) {
     expect(reads).toBe(3);
   });
 }
+
+for (const label of ['Retry connection', 'Refresh models']) {
+  test('manual catalog recovery blocks duplicate ' + label, async ({ page }) => {
+    let preflights = 0;
+    let catalogs = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/preflight', async route => {
+      const response = await route.fetch();
+      const value = await response.json();
+      if (++preflights > 1) value.conversation_protocol = 0;
+      await route.fulfill({ json: value });
+    });
+    await page.route('**/api/models', async route => {
+      if (++catalogs === 1) return route.fulfill({ json: label === 'Retry connection' ? [] : [{ name: 'other' }] });
+      await held;
+      await route.continue();
+    });
+    await page.route('**/api/sessions/*', async route => {
+      const response = await route.fetch();
+      const value = await response.json();
+      value.model_availability = { status: 'missing', message: 'Fixture unavailable', alternatives: [] };
+      await route.fulfill({ json: value });
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('keep this draft');
+    const button = page.getByRole('button', { name: label, exact: true });
+    try {
+      await button.click({ timeout: 3000 });
+      await expect.poll(() => catalogs).toBe(2);
+      await button.evaluate(node => (node as HTMLButtonElement).click());
+      await expect(button).toBeDisabled({ timeout: 1500 });
+      await expect(page.getByText(/running backend lacks/)).toBeVisible({ timeout: 1500 });
+    } finally {
+      release();
+    }
+    await expect(button).toHaveCount(0);
+    await expect(page.getByLabel('Model', { exact: true }).locator('option:enabled')).toHaveText('fixture:4b');
+    await expect(input).toHaveValue('keep this draft');
+    expect({ preflights, catalogs }).toEqual({ preflights: 2, catalogs: 2 });
+  });
+}
