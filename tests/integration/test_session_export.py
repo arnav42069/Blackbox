@@ -1,5 +1,7 @@
 """Session exports use only synthetic local records and the paired test client."""
 
+import pytest
+
 
 async def test_export_never_silently_drops_earlier_messages(app, client):
     db = app.state.db
@@ -60,3 +62,18 @@ async def test_export_orders_equal_timestamps_by_insertion(app, client):
         db.execute("INSERT INTO messages VALUES (?, ?, 'user', ?, ?, '[]', '{}')", (mid, sid, mid, ts))
     response = await client.get(f'/api/sessions/{sid}/export')
     assert [row['content'] for row in response.json()['messages']] == ['z', 'a', 'last']
+
+
+@pytest.mark.parametrize('raw', [None, 'invalid fixture', 'null', '{}', '["fixture", 2]', '[" "]'])
+async def test_export_rejects_damaged_references_without_disclosing_content(app, client, raw):
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    db.execute("INSERT INTO messages VALUES (?, ?, 'user', ?, 1, ?, '{}')",
+               ('bad', sid, 'private fixture', raw))
+    response = await client.get(f'/api/sessions/{sid}/export')
+    assert response.status_code == 422
+    assert 'attachment references' in response.json()['error']['message']
+    assert 'fixture' not in response.text
+    assert db.one("SELECT attachment_ids_json FROM messages WHERE id='bad'")['attachment_ids_json'] == raw
+    other = db.create_session('fixture:4b')['id']
+    assert (await client.get(f'/api/sessions/{other}/export')).json()['messages'] == []

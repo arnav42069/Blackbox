@@ -559,7 +559,10 @@ def create_app(settings: Settings | None = None, transport=None):
         from .storage.files import clean_value
         s = session(sid)
         limit = 10_000
-        messages = db.export_messages(sid, limit + 1)
+        try:
+            messages = db.export_messages(sid, limit + 1)
+        except (ValueError, RecursionError):
+            raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
         if len(messages) > limit:
             raise HTTPException(422, f"Session exceeds the {limit:,}-message export limit. No file was created.")
         return clean_value({

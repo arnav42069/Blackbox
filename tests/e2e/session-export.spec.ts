@@ -186,3 +186,12 @@ test('export errors preserve uncertain message delivery and clear on navigation'
   await expect(warning).toHaveCount(0);
   await expect(delivery).toBeVisible();
 });
+
+test('damaged attachment references show an export error without a file', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  const message = 'Cannot export this session because its attachment references are invalid.';
+  await page.route(endpoint, route => route.fulfill({ status: 422, json: { error: { message } } }));
+  await startExport(page);
+  await expect(page.getByRole('alert')).toContainText(message);
+  expect((await state.jsonValue()).created).toBe(0);
+});

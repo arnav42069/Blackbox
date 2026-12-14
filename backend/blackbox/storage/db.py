@@ -198,7 +198,13 @@ class Database:
             (sid, limit),
         )
         for row in rows:
-            row["attachment_ids"] = json.loads(row.pop("attachment_ids_json"))
+            raw = row.pop("attachment_ids_json")
+            if not isinstance(raw, str):
+                raise ValueError("Missing attachment references")
+            ids = json.loads(raw)
+            if not isinstance(ids, list) or any(not isinstance(item, str) or not item.strip() for item in ids):
+                raise ValueError("Invalid attachment references")
+            row["attachment_ids"] = ids
         return rows
 
     def message(self, sid, role, content, attachments=None, metadata=None):

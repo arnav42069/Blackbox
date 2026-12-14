@@ -73,7 +73,7 @@ export async function api(path: string, init: RequestInit = {}) {
 function validExportMessage(message: any) {
   return typeof message?.role === 'string' && typeof message.content === 'string' &&
     Number.isFinite(message.created_at) && Array.isArray(message.attachment_ids) &&
-    message.attachment_ids.every((id: unknown) => typeof id === 'string') &&
+    message.attachment_ids.every((id: unknown) => typeof id === 'string' && id.trim().length > 0) &&
     Object.keys(message).length === 4;
 }
 
