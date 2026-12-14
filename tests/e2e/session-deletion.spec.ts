@@ -221,12 +221,16 @@ for (const empty of [true, false]) {
       removed = new URL(route.request().url()).pathname.split('/').pop()!;
       return route.fulfill({ json: { ok: true } });
     });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/api/sessions', async route => {
       if (route.request().method() !== 'GET') {
         creates++;
         return route.abort();
       }
-      if (++lists < 3) return route.fulfill({ status: 503, json: { detail: 'Unavailable ' + lists } });
+      const attempt = ++lists;
+      if (attempt === 2) await gate;
+      if (attempt < 3) return route.fulfill({ status: 503, json: { detail: 'Unavailable ' + attempt } });
       const response = await route.fetch();
       const rows = (await response.json()).filter((row: { id: string }) => row.id !== removed);
       await route.fulfill({ json: empty ? [] : rows });
@@ -236,7 +240,14 @@ for (const empty of [true, false]) {
     await expect(warning).toContainText('Unavailable 1', { timeout: 2000 });
     await expect(input).toHaveValue('');
     const refresh = warning.getByRole('button', { name: 'Refresh session list' });
-    await refresh.click();
+    try {
+      await refresh.click();
+      await expect.poll(() => lists).toBe(2);
+      await refresh.evaluate(button => (button as HTMLButtonElement).click());
+      await expect(refresh).toBeDisabled({ timeout: 1500 });
+    } finally {
+      release();
+    }
     await expect(warning).toContainText('Unavailable 2');
     await refresh.click();
     await expect(warning).toHaveCount(0);

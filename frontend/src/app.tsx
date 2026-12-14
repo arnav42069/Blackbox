@@ -800,7 +800,7 @@ export function App() {
             </div>}
             {!current && listReadError && <div class="banner error" role="alert">
               Session deleted. Could not refresh the session list. {listReadError}
-              <button type="button" onClick={() => restoreAfterDeletion(false)}>Refresh session list</button>
+              <RecoveryButton label="Refresh session list" recover={() => restoreAfterDeletion(false)}/>
             </div>}
             {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
               <RecoveryButton key={current.id} label="Refresh session list" recover={e=>{
