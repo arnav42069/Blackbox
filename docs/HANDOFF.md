@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 51 — Prevent reopening removed sessions
-Issue: stale-deletion-list
+Phase: 52 — Release temporary session export URLs
+Issue: export-url-cleanup
 Consecutive failures: 0
 Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
 Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
-Intercept only DELETE with ok true in tests/e2e/session-deletion.spec.ts and leave the fixture list stale. Assert the removed row never reopens and the remaining draft is selected.
+In tests/e2e/session-export.spec.ts intercept GET /sessions/*/export with synthetic data. Stub anchor click to throw and track only the synthetic JSON blob URL. Verify the URL is revoked and the draft survives. Do not download any real data.
 
-## Phase 51 backlog
+## Phase 52 backlog
 
-Goal — stale lists cannot undo local cleanup after confirmed deletion.
+Goal — a failed local export releases temporary browser resources and leaves the session usable.
 
-1. restoreAfterDeletion selects the first returned row without checking the deleted ID. Reproduce with two sessions.
-2. Exclude confirmed deletions from subsequent list reads and check retries and navigation.
-3. Run frontend build, units and targeted deletion tests.
+1. app.tsx exportSession schedules URL cleanup only after click returns. Demonstrate the leak with a throwing click.
+2. Ensure cleanup on success and failure while retaining the successful download delay. Verify no stale error follows navigation.
+3. Run build, units and synthetic export tests with intercepted clicks.
+
+## Phase 51 results
+
+Done in 5e083eb. Stale rows previously reopened confirmed deletions. The app filters removed IDs in memory until pairing expires or the app reloads. A stale-only result now offers read-only recovery without automatic creation.
 
 ## Phase 50 results
 
@@ -214,6 +218,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 5e083eb. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Corrected an unintended local edit to message submission before final rebuild. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion message-refresh -g "stale list|deletion recovery|successful deletion|late deletion|confirmed message survives" (8 passed), session-deletion -g "stale list" (2 passed). git diff --cached --check passed.
 
 Last verified code d9cead2. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion (12 passed). git diff --cached --check passed.
 
