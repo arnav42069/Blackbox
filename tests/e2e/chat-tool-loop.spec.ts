@@ -539,3 +539,50 @@ for (const status of [200, 409]) {
     expect({ reads, writes }).toEqual({ reads: 2, writes: 1 });
   });
 }
+
+for (const status of [200, 409]) {
+  test('expired retry leaves a newer send locked ' + status, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    let releaseRetry!: () => void;
+    let releaseSend!: () => void;
+    const retryGate = new Promise<void>(resolve => { releaseRetry = resolve; });
+    const sendGate = new Promise<void>(resolve => { releaseSend = resolve; });
+    let retries = 0;
+    let sends = 0;
+    await page.route('**/api/sessions/*/retry', async route => {
+      retries++;
+      await retryGate;
+      await route.fulfill({ status, json: status === 200
+        ? { run_id: 'expired' } : { detail: 'Expired retry rejection' } });
+    });
+    await page.route('**/api/sessions/*/messages', async route => {
+      sends++;
+      await sendGate;
+      await route.fulfill({ status: 409, json: { detail: 'Current rejection' } });
+    });
+    const settled = page.waitForResponse('**/api/sessions/*/retry');
+    try {
+      await requestRetry(page);
+      await expect.poll(() => retries).toBe(1);
+      await page.route('**/api/sessions/*', route =>
+        route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+      await page.locator('.session-row.active').click();
+      await rePairFixture(page);
+      await input.fill('new draft', { timeout: 3000 });
+      await page.getByRole('button', { name: 'RUN', exact: true }).click();
+      await expect.poll(() => sends).toBe(1);
+      releaseRetry();
+      await (await settled).finished();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(input).toBeDisabled();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally {
+      releaseRetry();
+      releaseSend();
+    }
+    await expect(page.getByRole('alert')).toContainText('Current rejection');
+    await expect(input).toBeEditable();
+    await expect(input).toHaveValue('new draft');
+    expect({ retries, sends }).toEqual({ retries: 1, sends: 1 });
+  });
+}
