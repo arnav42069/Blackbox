@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 79 — Keep new sends locked when an obsolete retry finishes
-Issue: retry-overlap
+Phase: 80 — Return to editing after keyboard background refresh
+Issue: refresh-editing
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-Hold a synthetic retry across expiry and re-pairing, submit a new intercepted message and release the old retry. Verify the composer stays disabled until the new request settles and neither request replays.
+In synthetic retry recovery tests, activate Refresh session and Refresh session list via Enter. Verify draft focus, two reads and a single write.
 
-## Phase 79 backlog
+## Phase 80 backlog
 
-Goal — avoid duplicate submissions when requests overlap across pairings.
+Goal — keyboard users can resume typing when the recovery control disappears.
 
-1. Retry and send share pending flags. Phase 76 covers standalone messages but not overlapping retry cleanup.
-2. Exercise success and rejection, assert draft retention and no stale alerts.
-3. Verify synthetic retry and overlap regressions.
+1. In app.tsx both current-session background refresh buttons disappear without restoring focus. Compare saved message recovery.
+2. Use resumeEditing at keyboard activation only. Do not move focus at asynchronous completion.
+3. Run synthetic retry recovery tests and units.
+
+## Phase 79 results
+
+Done in 7f34e12. Late retry success and rejection leave the newer send locked. Only the current rejection appears. Each request executed once.
 
 ## Phase 78 results
 
@@ -326,6 +330,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 7f34e12. Changed tests/e2e/chat-tool-loop.spec.ts only. Frontend npm run test:e2e -- chat-tool-loop -g "expired retry|synthetic retry rejection" (4 passed) on verified f1fc182 build. git diff --cached --check passed.
 
 Last verified code f1fc182. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "expired stop|synthetic stop" (4 passed). git diff --cached --check passed.
 
