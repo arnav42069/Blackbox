@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, Literal
 import json
+import math
 import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -569,6 +570,12 @@ def create_app(settings: Settings | None = None, transport=None):
             messages = db.decode_export_messages(rows)
         except (ValueError, RecursionError):
             raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
+        if not isinstance(s['title'], str) or not isinstance(s['model'], str) or any(
+            not isinstance(row['role'], str) or not isinstance(row['content'], str)
+            or not isinstance(row['created_at'], (int, float)) or not math.isfinite(row['created_at'])
+            for row in messages
+        ):
+            raise HTTPException(422, "Cannot export this session because it contains invalid transcript data.")
         return JSONResponse(clean_value({
             'title': s['title'],
             'model': s['model'],

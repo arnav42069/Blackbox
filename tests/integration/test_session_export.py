@@ -146,3 +146,32 @@ async def test_export_decodes_attachment_references_outside_database_lock(app, c
         release.set()
         response = await asyncio.wait_for(task, timeout=3)
     assert response.json()['messages'][0]['attachment_ids'] == ['marker']
+
+
+@pytest.mark.parametrize(('field', 'value'), [
+    ('title', None), ('model', None), ('content', None), ('role', None),
+    ('created_at', None), ('created_at', float('inf')), ('created_at', 'invalid'),
+])
+async def test_export_rejects_unusable_fields_without_partial_data(app, client, field, value):
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    mid = db.message(sid, 'user', 'private fixture')
+    table, key = ('sessions', sid) if field in ('title', 'model') else ('messages', mid)
+    db.execute(f'UPDATE {table} SET {field}=? WHERE id=?', (value, key))
+    response = await client.get(f'/api/sessions/{sid}/export')
+    assert response.status_code == 422
+    assert 'invalid transcript' in response.json()['error']['message']
+    assert 'fixture' not in response.text
+    assert db.one(f'SELECT {field} FROM {table} WHERE id=?', (key,))[field] == value
+
+
+async def test_export_keeps_empty_message_and_zero_timestamp(app, client):
+    db = app.state.db
+    sid = db.create_session('fixture:4b')['id']
+    mid = db.message(sid, 'assistant', '')
+    db.execute('UPDATE messages SET created_at=0 WHERE id=?', (mid,))
+    response = await client.get(f'/api/sessions/{sid}/export')
+    assert response.status_code == 200
+    assert response.json()['messages'] == [{
+        'role': 'assistant', 'content': '', 'created_at': 0, 'attachment_ids': [],
+    }]
