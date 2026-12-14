@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 59 — Reliable errors for malformed API responses
-Issue: api-error-fallback
+Phase: 60 — Keep local requests responsive during export
+Issue: export-event-loop
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-Use tests/e2e/session-export.spec.ts to intercept 503 with null or structured error details. Show HTTP status when no valid message exists. Preserve normal string errors and pairing behavior.
+Use the paired synthetic ASGI fixture in tests/integration/test_session_export.py. Instrument the export cleaner with a bounded threading event to prove the event loop can serve an independent read while cleanup is held. Do not use real transcripts.
 
-## Phase 59 backlog
+## Phase 60 backlog
 
-Goal — failed requests show usable feedback without JavaScript exceptions or unexpected object contents.
+Goal — large local exports do not freeze unrelated requests.
 
-1. frontend/src/api.ts reads body.error on null and converts objects to strings. Reproduce with three synthetic fixtures.
-2. Prefer nonblank error.message and detail strings. Fall back to HTTP status only.
-3. Build and run unit and focused browser regressions.
+1. backend/blackbox/app.py runs synchronous cleanup in an async route. Cleaning 10000 synthetic messages of 870 characters took about 2.16 seconds locally.
+2. Move cleanup and JSON encoding off the event loop without weakening pairing, session checks, field projection, size cap or redaction. Use a bounded test so failures cannot hang.
+3. Run storage, isolation, redaction and synthetic concurrency tests. Check the browser response contract.
+
+## Phase 59 results
+
+Done in e4529db. Null HTTP error JSON previously caused a client exception. Structured or absent messages now fall back to HTTP status and normal strings and pairing behavior remain intact.
 
 ## Phase 58 results
 
@@ -246,6 +250,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e4529db. Changed frontend/src/api.ts and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export chat-tool-loop -g "malformed export error|oversized session export|synthetic retry pairing|pending export" (6 passed). git diff --cached --check passed.
 
 Last verified code 99c2c6d. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py, frontend/src/api.ts and tests/integration/test_session_export.py and tests/e2e/session-export.spec.ts. Storage and export pytest (14 passed, 5 dependency warnings), frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export (15 passed). git diff --cached --check passed.
 
