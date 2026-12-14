@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 67 — Keep keyboard focus during saved message recovery
-Issue: message-retry-focus
+Phase: 68 — Return to model selection after keyboard dismissal
+Issue: model-dismiss-focus
 Consecutive failures: 0
 Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
 Lease expires UTC: 2026-12-14T05:40:51Z
 
 ## Next prompt
 
-Extend confirmed message tests in message-refresh.spec.ts to press Enter on Refresh session. Verify Message focus, next draft, two reads and one POST for both failed read targets.
+Extend unconfirmed model changes in model-selection.spec.ts to dismiss with Enter and verify Model regains focus without additional writes or lost drafts.
 
-## Phase 67 backlog
+## Phase 68 backlog
 
-Goal — users can immediately continue typing when retry removes the saved message warning.
+Goal — users can retry an unconfirmed model selection by keyboard.
 
-1. refreshAfterMessage removes the initiating control synchronously. Cover both read targets.
-2. Restore keyboard focus via resumeEditing at activation only. Preserve revision guards and pointer behavior.
-3. Verify synthetic refresh and inactive receipt regressions.
+1. Dismiss model error removes the focused control without a focus destination. Cover keyboard and pointer dismissal.
+2. Focus the enabled model selector for keyboard activation only. Preserve pending model and session guards.
+3. Run model selection regressions, build and units.
+
+## Phase 67 results
+
+Done in d8ce44b. Session and list retries preserve draft focus and issue one submission each.
 
 ## Phase 66 results
 
@@ -278,6 +282,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d8ce44b. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh -g "confirmed message survives|inactive receipt|keyboard dismissal" (5 passed). git diff --cached --check passed.
 
 Last verified code c5eac2d. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh mobile-scroll -g "keyboard dismissal|mobile draft controls|confirmed message survives" (6 passed). git diff --cached --check passed.
 
