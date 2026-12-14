@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 90 — Require explicit verification before submitting images
-Issue: vision-boolean
+Phase: 91 — Exclude unverified vision fallback options
+Issue: fallback-vision
 Consecutive failures: 0
 Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
 Lease expires UTC: 2026-12-14T06:20:11Z
 
 ## Next prompt
 
-Mock a model catalog with vision set to the string false. Attach a synthetic PNG and intercept messages locally. Confirm no image request is attempted, draft and preview survive, and metadata does not claim verification.
+Mock one model with vision string false and a second verified model. Inspect Settings vision fallback choices without saving. Ensure only the verified model and empty choice are offered.
 
-## Phase 90 backlog
+## Phase 91 backlog
 
-Goal — malformed capability flags never authorize sending a draft image.
+Goal — Settings and composer agree about verified fallback models.
 
-1. The composer and capabilityStatus use truthiness while the report browser requires true. Reproduce with synthetic data only.
-2. Require literal true on selected and fallback vision flags and in capability labels. Keep valid verified behavior.
-3. Test malformed, false and true flags with all submissions intercepted.
+1. SettingsDialog filters by truthiness despite the strict composer guard. Reproduce with mixed flag types.
+2. Require literal true for the fallback options. Preserve empty selection and valid choices.
+3. Test settings choices and intercepted image submission cases.
+
+## Phase 90 results
+
+Done in 994d463. The baseline attempted an intercepted upload for string false. Both false cases now retain the draft and preview without posting. Verified true issues one intercepted POST.
 
 ## Phase 89 results
 
@@ -370,6 +374,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 994d463. Changed frontend/src/app.tsx, frontend/src/components/Dialogs.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "image submission requires verified|restored session recovers" (4 passed). git diff --cached --check passed.
 
 Phase 90 at 3167bca confirmed one intercepted image POST for a string false capability. Require literal true in composer and capability labels. Run synthetic string, boolean false and true cases without forwarding uploads.
 
