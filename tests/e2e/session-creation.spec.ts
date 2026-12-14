@@ -257,3 +257,37 @@ test('creation uncertainty survives an unrelated message rejection', async ({ pa
   await expect(input).toHaveValue('original draft');
   expect(creates).toBe(1);
 });
+
+for (const status of [200, 409]) {
+  test('late creation after pairing expiry ignores status ' + status, async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let creates = 0;
+    let refreshes = 0;
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() !== 'POST') {
+        refreshes++;
+        return route.fulfill({ json: [] });
+      }
+      creates++;
+      await held;
+      await route.fulfill({ status, json: status === 200 ? { id: 'late' } : { detail: 'Late rejection' } });
+    });
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+    const response = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/sessions'));
+    try {
+      await page.getByRole('button', { name: '+ New session' }).click();
+      await expect.poll(() => creates).toBe(1);
+      await page.locator('.session-row.active').click();
+      await expect(page.getByRole('alert')).toContainText('Pairing expired');
+    } finally {
+      release();
+    }
+    await (await response).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.getByRole('alert')).toContainText('Pairing expired');
+    await expect(page.getByRole('button', { name: 'Pair tab' })).toBeVisible();
+    expect({ creates, refreshes }).toEqual({ creates: 1, refreshes: 0 });
+  });
+}
