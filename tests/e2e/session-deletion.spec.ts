@@ -203,3 +203,47 @@ test('pending deletion protects the draft and restores editing on rejection', as
   await expect(tools).toBeEnabled();
   expect(deletes).toBe(1);
 });
+
+for (const empty of [true, false]) {
+  test('deletion recovery refreshes only reads with ' + (empty ? 'no rows' : 'a remaining row'), async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('other draft');
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(input).toHaveValue('');
+    await input.fill('discard on confirmation');
+    let deletes = 0;
+    let creates = 0;
+    let lists = 0;
+    let removed = '';
+    await page.route('**/api/sessions/*', route => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      deletes++;
+      removed = new URL(route.request().url()).pathname.split('/').pop()!;
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() !== 'GET') {
+        creates++;
+        return route.abort();
+      }
+      if (++lists < 3) return route.fulfill({ status: 503, json: { detail: 'Unavailable ' + lists } });
+      const response = await route.fetch();
+      const rows = (await response.json()).filter((row: { id: string }) => row.id !== removed);
+      await route.fulfill({ json: empty ? [] : rows });
+    });
+    await confirmDeletion(page);
+    const warning = page.getByRole('alert').filter({ hasText: 'Session deleted' });
+    await expect(warning).toContainText('Unavailable 1', { timeout: 2000 });
+    await expect(input).toHaveValue('');
+    const refresh = warning.getByRole('button', { name: 'Refresh session list' });
+    await refresh.click();
+    await expect(warning).toContainText('Unavailable 2');
+    await refresh.click();
+    await expect(warning).toHaveCount(0);
+    if (empty) await expect(page.locator('.session-row')).toHaveCount(0);
+    else await expect(input).toHaveValue('other draft');
+    expect(lists).toBe(3);
+    expect(deletes).toBe(1);
+    expect(creates).toBe(0);
+  });
+}

@@ -510,6 +510,20 @@ export function App() {
     }
     if (currentID.current === sid) await refreshBackground(sid, 'session list');
   }
+  async function restoreAfterDeletion(createIfEmpty: boolean) {
+    try {
+      const list = await loadSessions();
+      // Manual navigation takes precedence over automatic fallback.
+      if (!list || currentID.current || selectionRequest.current) return;
+      setSessions(list);
+      if (list.length) await select(list[0].id);
+      else if (createIfEmpty) await create();
+    } catch (e) {
+      if (paired() && !currentID.current && !selectionRequest.current) {
+        setListReadError(String(e));
+      }
+    }
+  }
   async function removeSession(){
     if (!current || deleting || busy) return;
     const sid=current.id;
@@ -535,12 +549,7 @@ export function App() {
       clearImages();
       if(selectionRequest.current)return;
 
-      const list=await loadSessions();
-      // A manual selection takes precedence over this automatic fallback.
-      if(!list || currentID.current || selectionRequest.current)return;
-      setSessions(list);
-      if(list.length)await select(list[0].id);
-      else await create();
+      await restoreAfterDeletion(true);
     }catch(e){setError(String(e));}
     finally { setDeleting(sid, false); }
   }
@@ -663,6 +672,10 @@ export function App() {
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
               <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
+            </div>}
+            {!current && listReadError && <div class="banner error" role="alert">
+              Session deleted. Could not refresh the session list. {listReadError}
+              <button type="button" onClick={() => restoreAfterDeletion(false)}>Refresh session list</button>
             </div>}
             {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
               <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
