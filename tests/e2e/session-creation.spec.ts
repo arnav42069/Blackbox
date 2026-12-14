@@ -149,3 +149,34 @@ test('a saved session with unavailable details can be opened without creating ag
   await expect(input).toHaveValue('draft in original session');
   expect(creates).toBe(1);
 });
+
+for (const [kind, receipt] of [
+  ['null', null], ['missing id', {}], ['blank id', { id: ' ' }], ['numeric id', { id: 42 }],
+] as const) {
+  test('unconfirmed session creation preserves the draft for ' + kind, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    const rows = page.locator('.session-row');
+    const before = await rows.allTextContents();
+    await input.fill('keep editing the original');
+    let creates = 0;
+    let reads = 0;
+    await page.route('**/api/sessions', route => {
+      if (route.request().method() === 'POST') {
+        creates++;
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(receipt) });
+      }
+      reads++;
+      return route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
+    });
+    await page.route('**/api/sessions/*', route => {
+      reads++;
+      return route.abort();
+    });
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(page.getByRole('alert')).toContainText('Delivery is uncertain', { timeout: 2500 });
+    await expect(input).toHaveValue('keep editing the original');
+    expect(await rows.allTextContents()).toEqual(before);
+    expect(creates).toBe(1);
+    expect(reads).toBe(0);
+  });
+}

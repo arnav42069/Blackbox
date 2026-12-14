@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, createSession, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -278,7 +278,7 @@ export function App() {
     const request={sid:null};
     selectionRequest.current=request;
     try {
-      const session=await api('/sessions',{method:'POST',body:JSON.stringify({})});
+      const session = await createSession();
       try {
         await refreshSessions();
       }catch(e){

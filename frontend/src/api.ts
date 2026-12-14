@@ -69,6 +69,13 @@ export async function api(path: string, init: RequestInit = {}) {
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
 }
+export async function createSession() {
+  const session = await api('/sessions', { method: 'POST', body: '{}' });
+  if (typeof session?.id !== 'string' || !session.id.trim()) {
+    throw new Error(`Invalid receipt from POST /api/sessions. ${uncertainDelivery}`);
+  }
+  return session;
+}
 export function submitMessage(sid: string, form: FormData) {
   return submitRun(`/sessions/${sid}/messages`, form);
 }
