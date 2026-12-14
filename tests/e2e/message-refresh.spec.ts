@@ -264,3 +264,30 @@ for (const [kind, payload] of [
     expect(reads).toBe(2);
   });
 }
+
+for (const saved of [false, true]) {
+  test('keyboard dismissal resumes editing after ' + (saved ? 'failed refresh' : 'rejection'), async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('fixture draft');
+    let posts = 0;
+    await page.route('**/api/sessions/*/messages', route => {
+      posts++;
+      return route.fulfill(saved
+        ? { json: { run_id: 'confirmed' } }
+        : { status: 409, json: { detail: 'Synthetic rejection' } });
+    });
+    if (saved) await page.route('**/api/sessions/*', route =>
+      route.fulfill({ status: 503, json: { detail: 'Refresh unavailable' } }));
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    const dismiss = page.getByRole('button', {
+      name: saved ? 'Dismiss message refresh error' : 'Dismiss error', exact: true,
+    });
+    await expect(dismiss).toBeVisible();
+    if (saved) await input.fill('next draft');
+    await dismiss.press('Enter');
+    await expect(dismiss).toHaveCount(0);
+    await expect(input).toHaveValue(saved ? 'next draft' : 'fixture draft');
+    await expect(input).toBeFocused({ timeout: 1500 });
+    expect(posts).toBe(1);
+  });
+}

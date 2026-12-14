@@ -739,7 +739,7 @@ export function App() {
             {modelError&&<div class="banner error" role="alert">{modelError}
               <button class="dismiss" onClick={()=>setModelError('')} aria-label="Dismiss model error">×</button>
             </div>}
-            {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
+            {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
               <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
             </div>}
@@ -751,7 +751,7 @@ export function App() {
               <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
             </div>}
             {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
-              <button class="dismiss" onClick={clearMessageRefresh} aria-label="Dismiss message refresh error">×</button>
+              <button class="dismiss" onClick={e=>{clearMessageRefresh();resumeEditing(e);}} aria-label="Dismiss message refresh error">×</button>
               <button type="button" onClick={()=>refreshAfterMessage(current.id)}>Refresh session</button>
             </div>}
             {inputError&&<div class="banner error" role="alert">{inputError.message}
