@@ -195,3 +195,21 @@ test('damaged attachment references show an export error without a file', async 
   await expect(page.getByRole('alert')).toContainText(message);
   expect((await state.jsonValue()).created).toBe(0);
 });
+
+for (const [kind, body] of [
+  ['null', null],
+  ['object detail', { detail: { reason: 'fixture' } }],
+  ['non-string message', { error: { message: ['fixture'] } }],
+] as const) {
+  test('malformed export error falls back to status for ' + kind, async ({ page }) => {
+    const state = await interceptDownloads(page);
+    await page.route(endpoint, route => route.fulfill({
+      status: 503, contentType: 'application/json', body: JSON.stringify(body),
+    }));
+    await startExport(page);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('HTTP 503', { timeout: 2000 });
+    await expect(alert).not.toContainText(/TypeError|fixture|object Object/);
+    expect((await state.jsonValue()).created).toBe(0);
+  });
+}

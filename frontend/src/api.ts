@@ -66,7 +66,12 @@ export async function api(path: string, init: RequestInit = {}) {
     }
     throw new ApiConnectionError(path, method, true);
   }
-  if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const message = [body?.error?.message, body?.detail].find(
+      value => typeof value === 'string' && value.trim().length > 0
+    );
+    throw new Error(message ?? `HTTP ${res.status}`);
+  }
   return body;
 }
 // Keep the downloaded file limited to the fields in the local export contract.
