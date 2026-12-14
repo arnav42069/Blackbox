@@ -202,7 +202,17 @@ test('unconfirmed model changes preserve the draft and never repeat a write', as
       await expect(input).toHaveValue('unsent');
       expect(writes).toBe(1);
     } else {
-      await page.getByRole('button', { name: 'Dismiss model error' }).click();
+      const dismiss = page.getByRole('button', { name: 'Dismiss model error' });
+      if (attempt === 2) {
+        await dismiss.press('Enter');
+        await expect(model).toBeFocused();
+      } else {
+        await dismiss.click();
+        await expect(model).not.toBeFocused();
+      }
+      await expect(warning).toHaveCount(0);
+      await expect(input).toHaveValue('unsent');
+      expect(writes).toBe(attempt);
     }
   }
   await model.selectOption('alternate:4b');

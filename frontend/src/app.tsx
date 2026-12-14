@@ -72,6 +72,7 @@ export function App() {
   const [text,setText]=useState('');
   const [images,setImages]=useState<DraftImage[]>([]);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
+  const modelSelect = useRef<HTMLSelectElement>(null);
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
   const [sending, setSending] = useSessionPending(current?.id);
@@ -649,7 +650,7 @@ export function App() {
       <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
-      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
+      <label class="sr-only" for="model">Model</label><select ref={modelSelect} id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
         onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
@@ -737,7 +738,10 @@ export function App() {
             </div>}
             {pendingModel&&<div role="status">Changing model to {pendingModel}…</div>}
             {modelError&&<div class="banner error" role="alert">{modelError}
-              <button class="dismiss" onClick={()=>setModelError('')} aria-label="Dismiss model error">×</button>
+              <button class="dismiss" onClick={e=>{
+                setModelError('');
+                if(e.detail===0)modelSelect.current?.focus();
+              }} aria-label="Dismiss model error">×</button>
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
