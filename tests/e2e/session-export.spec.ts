@@ -58,6 +58,19 @@ for (const fail of [true, false]) {
     await page.getByRole('button', { name: '+ New session' }).click();
     await expect(input).toHaveValue('');
     const state = await interceptDownloads(page);
+    // Simulate a transport that still delivers a response after cancellation.
+    const cancellation = await page.evaluateHandle(() => {
+      const status = { aborted: false };
+      const fetch = window.fetch.bind(window);
+      window.fetch = (resource, options) => {
+        if (typeof resource === 'string' && resource.endsWith('/export')) {
+          options?.signal?.addEventListener('abort', () => { status.aborted = true; }, { once: true });
+          return fetch(resource, { ...options, signal: undefined });
+        }
+        return fetch(resource, options);
+      };
+      return status;
+    });
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route(endpoint, async route => {
@@ -76,6 +89,7 @@ for (const fail of [true, false]) {
     }
     await (await response).finished();
     await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect((await cancellation.jsonValue()).aborted).toBe(true);
     expect((await state.jsonValue()).created).toBe(0);
     await expect(page.getByText(/Synthetic export failure/)).toHaveCount(0);
   });
@@ -224,4 +238,28 @@ test('fresh fixture session exports through the paired local API', async ({ page
   expect((await result.json()).messages).toEqual([]);
   await expect.poll(() => state.evaluate(value => value.clicks)).toBe(1);
   await expect.poll(() => state.evaluate(value => value.revoked)).toBe(1);
+});
+
+test('pairing expiry cancels a held export and preserves the pairing warning', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(endpoint, async route => {
+    await gate;
+    await route.fulfill({ json: fixture });
+  });
+  const request = page.waitForRequest(endpoint);
+  const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/export'));
+  try {
+    await startExport(page);
+    await request;
+    await page.route('**/api/sessions/*', route => route.fulfill({ status: 401, json: {} }), { times: 1 });
+    await page.locator('.session-row.active').click();
+    await expect(page.getByRole('button', { name: 'Pair tab' })).toBeVisible();
+    await failed;
+    await expect(page.getByRole('alert')).toContainText('Pairing expired');
+    expect((await state.jsonValue()).created).toBe(0);
+  } finally {
+    release();
+  }
 });

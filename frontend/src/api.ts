@@ -82,8 +82,9 @@ function validExportMessage(message: any) {
     Object.keys(message).length === 4;
 }
 
-export async function readSessionExport(sid: string) {
-  const data = await api(`/sessions/${sid}/export`);
+export async function readSessionExport(sid: string, signal: AbortSignal) {
+  const data = await api(`/sessions/${sid}/export`, { signal });
+  signal.throwIfAborted();
   if (typeof data?.title !== 'string' || typeof data.model !== 'string' ||
       !Array.isArray(data.messages) || !data.messages.every(validExportMessage) ||
       Object.keys(data).length !== 3) {

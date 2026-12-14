@@ -93,10 +93,15 @@ export function App() {
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
-  const pendingExport = useRef<object | null>(null);
+  const pendingExport = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    pendingExport.current?.abort();
+    pendingExport.current = null;
+  }, []);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   function clearExport() {
+    pendingExport.current?.abort();
     pendingExport.current = null;
     setExporting(false);
     setExportError('');
@@ -576,13 +581,13 @@ export function App() {
   async function exportSession() {
     if (!current || pendingExport.current) return;
     const sid = current.id;
-    const request = { sid };
+    const request = new AbortController();
     pendingExport.current = request;
     setExporting(true);
     setExportError('');
     const active = () => paired() && currentID.current === sid && pendingExport.current === request;
     try {
-      const result = await readSessionExport(sid);
+      const result = await readSessionExport(sid, request.signal);
       if (!active()) return;
       const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
