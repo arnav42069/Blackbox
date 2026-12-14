@@ -298,6 +298,7 @@ export function App() {
         ? `Session created, but it could not be opened. Select it in Sessions to try again. ${String(e)}`
         : String(e);
       if(propagate)throw created ? new Error(message) : e;
+      panels.closeDrawer('sessions');
       setSelectionError(message);
     }finally{
       if(request===selectionRequest.current)selectionRequest.current=null;
