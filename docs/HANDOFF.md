@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 73 — Resume editing after failed session navigation
-Issue: session-dismiss-focus
+Phase: 74 — Protect reopened drawers from late creation errors
+Issue: late-drawer
 Consecutive failures: 0
 Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
 Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-Use Enter to dismiss a selection warning in the mobile session failure test. Assert draft focus and unchanged active session. Keep pointer dismissal from opening the keyboard.
+Hold a creation POST on mobile. Reselect the active session, reopen Sessions and reject the held POST. Verify the drawer stays open and the warning survives manual close.
 
-## Phase 73 backlog
+## Phase 74 backlog
 
-Goal — resume the active draft when a failed switch leaves users in the original session.
+Goal — a late error cannot interrupt a later navigation.
 
-1. The selection alert removes its focused dismiss button without restoring focus. Cover keyboard and pointer paths.
-2. Reuse resumeEditing on dismissal and retain the retry path.
-3. Run mobile and desktop selection cases.
+1. The phase 70 drawer guard has no direct stale request regression. Hold one POST and open a newer drawer.
+2. Verify expanded state, draft preservation and one POST.
+3. Run mobile creation and delayed creation tests.
+
+## Phase 73 results
+
+Done in 8884a2b. Keyboard dismissal restores editing. Pointer dismissal does not focus the input. The initial text comparison varied with drawer visibility, so the test checks the original active row directly.
 
 ## Phase 72 results
 
@@ -302,6 +306,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 8884a2b. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh -g "mobile session failure|preserves the active draft|keyboard dismissal" (7 passed). git diff --cached --check passed.
 
 Last verified code 0186a34. Changed tests/e2e/session-creation.spec.ts only. Frontend npm run test:e2e -- session-creation -g "late creation|pairing expiration|pending creation" (4 passed) against the verified 9e3508a build. git diff --cached --check passed.
 
