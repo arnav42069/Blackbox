@@ -343,6 +343,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 83 baseline 4a7adcd reproduced obsolete empty catalog replacing a successful manual or re-pair recovery in both delayed tests. Guard preflight, models, errors and cleanup by request identity. Verification pending.
+
 Last verified code 4a7adcd. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion -g "deletion recovery refreshes|stale list|successful deletion" (6 passed). git diff --cached --check passed.
 
 Last verified code f2ea566. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry recovers failed|synthetic stop|synthetic retry rejection" (6 passed). git diff --cached --check passed.
