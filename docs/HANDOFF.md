@@ -271,6 +271,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 65 baseline 251e6c7 lost focus on success and failure. Typing retained focus. Recreate synthetic completion cases if interrupted.
+
 Last verified code 251e6c7. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "keyboard cancellation|pending export|late export|pairing expiry" (5 passed). git diff --cached --check passed.
 
 Last verified code 5e63f0d. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "late export|pairing expiry|pending export|fresh fixture|export errors" (6 passed). git diff --cached --check passed.
