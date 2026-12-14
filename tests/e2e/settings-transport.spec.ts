@@ -55,3 +55,47 @@ test('probe follows a changed Settings model and distinguishes declared and requ
   await expect(dialog.getByLabel('Model metadata')).toContainText('Requested context 8192 tokens');
   expect(sent).toBe(1);
 });
+
+test('pending settings save accepts only one write and supports explicit retry', async ({ page }) => {
+  let writes = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', async route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    const attempt = ++writes;
+    await held;
+    if (attempt === 1) return route.fulfill({ status: 409, json: { detail: 'Fixture conflict' } });
+    return route.fulfill({ json: route.request().postDataJSON() });
+  });
+  const open = page.getByRole('button', { name: 'Settings', exact: true });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const texture = dialog.getByLabel('Subtle header texture');
+  await texture.click();
+  const edited = await texture.isChecked();
+  const save = dialog.getByRole('button', { name: 'Save settings' });
+  try {
+    await save.click();
+    await expect.poll(() => writes).toBe(1);
+    await dialog.evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect(save).toBeDisabled({ timeout: 1500 });
+    await expect(dialog).toHaveAttribute('aria-busy', 'true');
+    await expect(texture).toBeDisabled();
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(close).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(dialog).toContainText('Fixture conflict');
+  await expect(save).toBeEnabled();
+  expect(await texture.isChecked()).toBe(edited);
+  expect(writes).toBe(1);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+  expect(writes).toBe(2);
+});

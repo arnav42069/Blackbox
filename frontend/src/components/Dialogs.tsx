@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { api } from '../api';
 
 function useModalFocus(close:()=>void) {
   useEffect(()=>{
     const prior=document.activeElement as HTMLElement;
     const modal=document.querySelector('.modal') as HTMLElement;
-    const controls=()=>Array.from(modal.querySelectorAll<HTMLElement>('button:not([disabled]),input,select,textarea,a[href]'));
+    const controls=()=>Array.from(modal.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]'));
     controls()[0]?.focus();
     function key(e:KeyboardEvent){
       if(e.key==='Escape'){e.preventDefault();close();}
@@ -96,7 +96,27 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     }
   }
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
-  async function submit(e:Event) {e.preventDefault();try {saved(await api('/config',{method:'PATCH',body:JSON.stringify(value)}));close();}catch(e){setLocalError(String(e));error(String(e));}}
+  const pendingSave = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  async function submit(e: Event) {
+    e.preventDefault();
+    if (pendingSave.current || probing) return;
+    pendingSave.current = true;
+    setSaving(true);
+    setLocalError('');
+    cancel.current?.focus();
+    try {
+      saved(await api('/config', { method: 'PATCH', body: JSON.stringify(value) }));
+      close();
+    } catch (e) {
+      setLocalError(String(e));
+      error(String(e));
+    } finally {
+      pendingSave.current = false;
+      setSaving(false);
+    }
+  }
   async function runProbe() {
     const target = probeTarget;
     setProbeError('');
@@ -120,9 +140,10 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
       setProbing(false);
     }
   }
-  return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" onSubmit={submit}><h2>Settings</h2>
+  return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" aria-busy={saving} onSubmit={submit}><h2>Settings</h2>
     {release && <p aria-label="Running release">BlackBox {release.version} · {release.commit ?
       <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
+    <fieldset disabled={saving} style={{display: "contents"}}>
     <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);setProbeTarget(model);setProbeResult(null);setProbe('');setProbeError('');}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <small class="field">Probe model <code>{probeTarget}</code></small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
@@ -147,6 +168,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     {profiles && <div role="status">{profiles.length===0 ? 'No SSH profiles configured.' :
       profiles.map(p=><p key={p.name}><code>{p.name}: {p.host}:{p.port}</code></p>)}</div>}
     <small class="field">SSH profiles are configured locally. Keys and credentials never enter model messages. See README.md.</small>
-    <div role="alert" class="error">{localError}</div><div class="row"><button type="button" onClick={close}>Cancel</button><button class="primary" disabled={probing}>Save settings</button></div>
+    </fieldset>
+    {saving && <p role="status">Saving settings…</p>}
+    <div role="alert" class="error">{localError}</div><div class="row"><button type="button" ref={cancel} onClick={close}>{saving ? 'Close' : 'Cancel'}</button><button class="primary" disabled={probing || saving}>Save settings</button></div>
   </form></div>;
 }
