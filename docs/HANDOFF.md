@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 63 — Cancel abandoned export reads
-Issue: export-cancellation
+Phase: 64 — Allow cancellation of stalled exports
+Issue: export-cancel-control
 Consecutive failures: 0
 Lease owner: d0ae1ec0-15c8-4d7b-803b-391ed78dc9ad
 Lease expires UTC: 2026-12-14T01:10:59Z
 
 ## Next prompt
 
-Hold a synthetic export GET and switch sessions. In tests/e2e/session-export.spec.ts verify fetch receives an abort signal on navigation and no URL or stale alert appears. Preserve paired local fixture coverage.
+Hold an intercepted export in tests/e2e/session-export.spec.ts. Provide a keyboard-accessible Cancel export button while pending. Verify cancellation releases the browser request, keeps the draft and permits a fresh export without navigation.
 
-## Phase 63 backlog
+## Phase 64 backlog
 
-Goal — leaving a conversation releases the in-flight browser request and avoids decoding discarded transcripts.
+Goal — a stalled download can be abandoned from the current conversation.
 
-1. clearExport currently forgets the request while readSessionExport awaits the entire JSON body. Check existing held response tests.
-2. Pass an AbortSignal through the existing API helper and cancel on navigation, deletion, pairing expiry and unmount. Keep failures local to active requests.
-3. Run frontend build, units, export checks and synthetic navigation tests.
+1. Export remains disabled on an indefinite read with no recovery in place. Baseline has only Preparing export status.
+2. Use clearExport for explicit cancellation. Keep keyboard focus usable and guard against stale completion overriding a retry.
+3. Run build, units and synthetic browser checks.
+
+## Phase 63 results
+
+Done in 5e63f0d. Navigation previously left the browser fetch running. AbortController now cancels it on navigation, confirmed deletion, pairing expiry and unmount. Verified late responses and pairing priority.
 
 ## Phase 62 results
 
@@ -262,6 +266,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 5e63f0d. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "late export|pairing expiry|pending export|fresh fixture|export errors" (6 passed). git diff --cached --check passed.
 
 Last verified code e4c4146. Changed backend/blackbox/app.py and tests/integration/test_session_export.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (24 passed, 5 dependency warnings). Browser validation for malformed JSON and HTTP 422 previously passed on the same frontend. git diff --cached --check passed.
 
