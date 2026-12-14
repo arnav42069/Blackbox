@@ -33,6 +33,23 @@ async function readSession(sid: string, signal?: AbortSignal) {
   return snapshot;
 }
 
+function RecoveryButton({ label, recover }: { label: string; recover: (event: MouseEvent) => Promise<void> }) {
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  async function activate(event: MouseEvent) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await recover(event);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  return <button type="button" disabled={busy} aria-busy={busy} onClick={activate}>{label}</button>;
+}
+
 function useSessionPending(id?: string) {
   const [pendingIds, setPendingIds] = useState(new Set<string>());
   function setPending(sid: string, pending: boolean) {
@@ -776,14 +793,20 @@ export function App() {
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
-              <button type="button" onClick={e=>{resumeEditing(e);void refreshBackground(current.id,'session');}}>Refresh session</button>
+              <RecoveryButton key={current.id} label="Refresh session" recover={e=>{
+                resumeEditing(e);
+                return refreshBackground(current.id,'session');
+              }}/>
             </div>}
             {!current && listReadError && <div class="banner error" role="alert">
               Session deleted. Could not refresh the session list. {listReadError}
               <button type="button" onClick={() => restoreAfterDeletion(false)}>Refresh session list</button>
             </div>}
             {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
-              <button type="button" onClick={e=>{resumeEditing(e);void refreshBackground(current.id,'session list');}}>Refresh session list</button>
+              <RecoveryButton key={current.id} label="Refresh session list" recover={e=>{
+                resumeEditing(e);
+                return refreshBackground(current.id,'session list');
+              }}/>
             </div>}
             {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
               <button class="dismiss" onClick={e=>{clearMessageRefresh();resumeEditing(e);}} aria-label="Dismiss message refresh error">×</button>

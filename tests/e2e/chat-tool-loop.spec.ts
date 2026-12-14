@@ -371,18 +371,34 @@ for (const list of [false, true]) {
       writes++;
       return route.fulfill({ json: { run_id: 'synthetic' } });
     });
-    await page.route(list ? '**/api/sessions' : '**/api/sessions/*', route => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(list ? '**/api/sessions' : '**/api/sessions/*', async route => {
       if (route.request().method() !== 'GET') return route.continue();
-      return ++reads === 1 ? route.fulfill({status: 503, json: {detail: 'Synthetic read failure'}}) : route.continue();
+      const attempt = ++reads;
+      if (attempt === 2) await gate;
+      return attempt <= 2 ? route.fulfill({status: 503, json: {detail: 'Synthetic read failure'}}) : route.continue();
     });
     await requestRetry(page);
     const alert = page.getByRole('alert').filter({ hasText: 'Synthetic read failure' });
     await expect(alert).toBeVisible();
-    await alert.getByRole('button', {name: list ? 'Refresh session list' : 'Refresh session', exact: true}).press('Enter', {timeout: 3000});
+    const refresh = alert.getByRole('button', {name: list ? 'Refresh session list' : 'Refresh session', exact: true});
+    try {
+      await refresh.press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      await refresh.evaluate(button => (button as HTMLButtonElement).click());
+      await expect(refresh).toBeDisabled({ timeout: 1500 });
+      await expect(input).toBeFocused();
+    } finally {
+      release();
+    }
+    await expect(refresh).toBeEnabled();
+    expect(reads).toBe(2);
+    await refresh.press('Enter');
     await expect(alert).toHaveCount(0);
     await expect(input).toHaveValue('unsent draft');
     await expect(input).toBeFocused();
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
     expect(writes).toBe(1);
   });
 }
