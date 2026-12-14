@@ -75,6 +75,7 @@ export function App() {
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
   const [sending, setSending] = useSessionPending(current?.id);
+  const [deleting, setDeleting] = useSessionPending(current?.id);
   const [stopping, setStopping] = useSessionPending(current?.id);
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
@@ -100,7 +101,8 @@ export function App() {
   const draft=useRef<Record<string,string>>({});
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
-  const canAttach=!!current && !busy;
+  const draftLocked = sending || deleting;
+  const canAttach=!!current && !busy && !deleting;
   const metadata=useDisclosure();
   const tools=useDisclosure();
   const composer=useComposerHeight(text,authenticated);
@@ -389,7 +391,7 @@ export function App() {
     setInputError(issue=>issue?.kind==='count'?null:issue);
   }
   function checkAttachmentAvailability(action: 'paste' | 'attach') {
-    if (!canAttach && current && !sending) {
+    if (!canAttach && current && !draftLocked) {
       const reason = action === 'paste' ? 'Paste cancelled.' : 'Images were not attached.';
       setInputError({kind:'file', message:reason + ' Try again after the run finishes.'});
     }
@@ -448,7 +450,7 @@ export function App() {
     const message=instruction ?? text;
     const fromComposer=instruction===undefined;
     const attachments=fromComposer?images:[];
-    e?.preventDefault();if(!current || busy || pendingModel || (!message.trim()&&!attachments.length))return;
+    e?.preventDefault();if(!current || busy || deleting || pendingModel || (!message.trim()&&!attachments.length))return;
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
     const sid=current.id;
     clearMessageRefresh();
@@ -486,7 +488,7 @@ export function App() {
     }
   }
   async function model(value:string){
-    if (!current || busy || pendingModel) return;
+    if (!current || busy || deleting || pendingModel) return;
     const sid=current.id;
     setModelError('');
     setPendingModels(old => ({...old, [sid]: value}));
@@ -509,9 +511,10 @@ export function App() {
     if (currentID.current === sid) await refreshBackground(sid, 'session list');
   }
   async function removeSession(){
-    if(!current)return;
+    if (!current || deleting || busy) return;
     const sid=current.id;
     try {
+      setDeleting(sid, true);
       await deleteSession(sid);
       // Clear confirmed deletions even when the follow-up list request fails.
       delete draft.current[sid];
@@ -539,10 +542,11 @@ export function App() {
       if(list.length)await select(list[0].id);
       else await create();
     }catch(e){setError(String(e));}
+    finally { setDeleting(sid, false); }
   }
   async function exportSession(){try {const result=await api(`/sessions/${current.id}/export`);const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blackbox-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
   async function retry(){
-    if(!current||busy||pendingModel)return;
+    if(!current||busy||deleting||pendingModel)return;
     const sid=current.id;
     setSending(sid, true);setError('');
     try {
@@ -579,7 +583,7 @@ export function App() {
       <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
-      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
+      <label class="sr-only" for="model">Model</label><select id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
         onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
@@ -629,7 +633,7 @@ export function App() {
           events={events.filter(event => ['run_finished', 'scope_saved', 'defensive_assessment_updated'].includes(event.type))}
           manual={prefs?.mode === 'manual'}
           prepare={(id, url) => {
-            if (prefs?.mode !== 'manual' || busy || text.trim() || images.length) return false;
+            if (prefs?.mode !== 'manual' || busy || deleting || text.trim() || images.length) return false;
             assessmentDraft.current[current.id] = id;
             changeText(`Read the HTTP headers at ${url} with one HEAD request.`);
             return true;
@@ -639,11 +643,12 @@ export function App() {
           {!startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Retry connection</button></div>}
           {current?.model_availability?.status!=='available'&&current?.model_availability?.message&&<div class="banner error" role="alert">{current.model_availability.message}{current.model_availability.alternatives?.length>0&&<p>Installed alternatives: {current.model_availability.alternatives.join(', ')}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<button onClick={()=>refreshModels().catch(e=>setError(String(e)))}>Refresh models</button>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
-          {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
+          {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}
           {protocolWarning&&<div class="banner error" role="alert">{protocolWarning}</div>}
           {startupError&&<div class="banner error" role="alert">{startupError} <button onClick={()=>retryStartup(n=>n+1)}>Reconnect workspace</button></div>}
           {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
+          {deleting && <div class="banner" role="status">Deleting session…</div>}
           {busy&&<div class="generating" role="status"><span class="stream-cursor">▍</span>{state}</div>}
         </div>
         <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
@@ -678,7 +683,7 @@ export function App() {
                   <img src={image.url} alt={`Preview ${label}`}/>
                   <small>{name}</small>
                   <small>{Math.ceil(image.file.size/1024)} KiB</small>
-                  <button type="button" disabled={sending} aria-label={`Remove ${label}`}
+                  <button type="button" disabled={draftLocked} aria-label={`Remove ${label}`}
                     onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button>
                 </div>;
               })}
@@ -691,12 +696,12 @@ export function App() {
                 onChange={(sid,enabled)=>setCurrent((old:any)=>old?.id===sid?{...old,yolo_enabled:enabled}:old)}
                 onError={setError} />
               <div class="tools-anchor" ref={tools.root}>
-                <button class="icon-button tools-trigger" type="button" ref={tools.trigger} disabled={!current} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
+                <button class="icon-button tools-trigger" type="button" ref={tools.trigger} disabled={!current||deleting} aria-label="Session tools" title="Session tools" aria-expanded={tools.open} aria-controls="session-tools" onClick={()=>tools.setOpen(!tools.open)}><span aria-hidden="true">+</span></button>
                 {tools.open && <div class="session-actions" id="session-tools" role="group" aria-label="Session tools">
                   {secondaryActions.map(item=><button key={item.label} type="button" disabled={!current || item.disabled} onClick={()=>{tools.setOpen(false); tools.trigger.current?.focus(); item.action();}}>{item.label}</button>)}
                 </div>}
               </div>
-            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||sending} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}}
+            <label class="sr-only" for="composer">Message</label><textarea ref={composer} rows={1} id="composer" placeholder="$ Ask BlackBox…" value={text} maxLength={16000} disabled={!current||draftLocked} onInput={e=>changeText(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}}}
               onPaste={e=>{
                 const items=Array.from(e.clipboardData?.items || [])
                   .filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
@@ -731,7 +736,7 @@ export function App() {
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
               </button>
-              {busy?<button class="stop" type="button" disabled={stopping} onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
+              {busy?<button class="stop" type="button" disabled={stopping} onClick={stop}>STOP</button>:<button class="primary" disabled={!current||deleting||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
             </div>
           </form>
         </div>

@@ -167,3 +167,39 @@ for (const [kind, receipt] of [
     expect(followups).toBe(0);
   });
 }
+
+test('pending deletion protects the draft and restores editing on rejection', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  const run = page.getByRole('button', { name: 'RUN', exact: true });
+  const attach = page.getByRole('button', { name: 'Attach images' });
+  const tools = page.getByRole('button', { name: 'Session tools' });
+  await input.fill('unsent draft');
+  await expect(run).toBeEnabled();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let deletes = 0;
+  await page.route('**/api/sessions/*', async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    deletes++;
+    await gate;
+    await route.fulfill({ status: 409, json: { detail: 'Still in use' } });
+  });
+  try {
+    await confirmDeletion(page);
+    await expect.poll(() => deletes).toBe(1);
+    await expect(input).toBeDisabled({ timeout: 2000 });
+    await expect(run).toBeDisabled();
+    await expect(attach).toBeDisabled();
+    await expect(tools).toBeDisabled();
+    await expect(page.getByRole('status').filter({ hasText: 'Deleting session' })).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toContainText('Still in use');
+  await expect(input).toBeEditable();
+  await expect(input).toHaveValue('unsent draft');
+  await expect(run).toBeEnabled();
+  await expect(attach).toBeEnabled();
+  await expect(tools).toBeEnabled();
+  expect(deletes).toBe(1);
+});
