@@ -311,6 +311,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 75 baseline 73b1222 left Model disabled after re-pairing for both delayed success and rejection. Recreate with isolated helper and mocked pair response, guard PATCH settlement by pairing revision. Verification pending.
+
 Last verified code 7650004. Changed tests/e2e/session-creation.spec.ts only. Frontend npm run test:e2e -- session-creation -g "mobile creation uncertainty|late creation rejection" (2 passed) against the verified 8884a2b build. git diff --cached --check passed.
 
 Last verified code 8884a2b. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh -g "mobile session failure|preserves the active draft|keyboard dismissal" (7 passed). git diff --cached --check passed.
