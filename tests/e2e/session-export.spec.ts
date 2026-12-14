@@ -80,3 +80,12 @@ for (const fail of [true, false]) {
     await expect(page.getByText(/Synthetic export failure/)).toHaveCount(0);
   });
 }
+
+test('oversized session export reports the limit without a download', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  const message = 'Session exceeds the 10,000-message export limit. No file was created.';
+  await page.route(endpoint, route => route.fulfill({ status: 422, json: { error: { message } } }));
+  await startExport(page);
+  await expect(page.getByRole('alert')).toContainText(message);
+  expect((await state.jsonValue()).created).toBe(0);
+});
