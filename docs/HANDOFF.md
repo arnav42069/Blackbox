@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 55 — Prevent duplicate exports and isolate feedback
-Issue: pending-export
+Phase: 56 — Read only transcript fields during export
+Issue: export-projection
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-Hold a synthetic export request and reopen Session tools. Verify Export is disabled while editing remains available. Reject then retry with a valid fixture, intercept all downloads.
+Run the synthetic unavailable metadata test in tests/integration/test_session_export.py. Use a bounded database projection for the export contract, avoiding internal metadata decoding. Preserve the cap and redaction.
 
-## Phase 55 backlog
+## Phase 56 backlog
 
-Goal — one export at a time with visible progress and recoverable feedback.
+Goal — unrelated internal metadata cannot prevent a valid transcript from being saved.
 
-1. The Export action has no pending guard. Generic errors remain visible after a successful retry and can replace message delivery warnings.
-2. Add session-scoped pending and error feedback that clears on navigation or retry. Preserve unrelated alerts and pairing expiry.
-3. Run build, units and synthetic browser checks.
+1. A synthetic malformed metadata_json record returned HTTP 400 because db.messages decodes unused fields.
+2. Add a dedicated ordered limited query in storage/db.py. Test retained attachment references, redaction, session isolation and the message boundary.
+3. Check focused backend tests and query plan.
+
+## Phase 55 results
+
+Done in 85fe664. Pending exports disable repeat clicks and announce progress. Retry or navigation clears export errors without erasing uncertain message delivery.
 
 ## Phase 54 results
 
@@ -230,6 +234,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 85fe664. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "pending export|export errors|late export|releases the URL" (6 passed). git diff --cached --check passed.
 
 Last verified code 76a9df5. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export (12 passed). git diff --cached --check passed.
 
