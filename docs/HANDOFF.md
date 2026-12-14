@@ -9,7 +9,7 @@ Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-At b129639 the first mobile probe timed out locating Sessions before testing the alert. Use the Open Sessions button as in panel tests with a short timeout. A local draft test may remain in tests/e2e/message-refresh.spec.ts. Recreate if absent. No mobile result yet.
+Open Sessions worked at b129639. Dismiss was reachable but a trial click on the alert center was intercepted by the session list. Close the drawer after setSelectionError and verify the warning center and dismissal.
 
 At 390x844 open Sessions, intercept the active row GET with a synthetic 503, click the row and verify Dismiss session error is actionable without manually closing the drawer. Preserve draft and active session.
 
