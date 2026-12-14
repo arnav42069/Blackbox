@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 53 — Prevent silently truncated session exports
-Issue: export-limit
+Phase: 54 — Validate export data before download
+Issue: export-shape
 Consecutive failures: 0
 Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
 Lease expires UTC: 2026-12-14T01:00:37Z
 
 ## Next prompt
 
-Use tests/integration/test_session_export.py with the paired ASGI client and synthetic rows at 10000 and 10001 messages. Require complete chronological output at the existing cap and HTTP 422 above it.
+Intercept session export HTTP 200 with null, malformed messages and unexpected metadata in tests/e2e/session-export.spec.ts. Verify no blob is allocated, a clear error is shown and valid exports still work.
 
-## Phase 53 backlog
+## Phase 54 backlog
 
-Goal — users never mistake a partial transcript for a complete export.
+Goal — downloaded JSON contains only the documented transcript fields.
 
-1. Independent review found app.py exports only db.messages(sid, 10000). Baseline returned 200 with 10001 rows.
-2. Fetch one extra row, reject overflow explicitly without content and preserve redaction. Check browser error and no download.
-3. Run focused Python tests and synthetic export browser checks.
+1. exportSession currently saves any JSON. Match the backend contract for title, model and message fields.
+2. Reject invalid structures without displaying raw data. Retain empty transcripts and attachment IDs. Test synthetic contents without downloading files.
+3. Run build, units and synthetic export tests.
+
+## Phase 53 results
+
+Done in c9f889f. Existing 10000-message cap now returns HTTP 422 above the limit instead of a silently incomplete transcript. Verified chronological endpoints, isolation and redaction.
 
 ## Phase 52 results
 
@@ -222,6 +226,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c9f889f. Changed backend/blackbox/app.py, tests/integration/test_session_export.py and tests/e2e/session-export.spec.ts. python -m pytest -q tests/integration/test_session_export.py (2 passed with 5 dependency warnings), frontend npm run test:e2e -- session-export -g oversized (1 passed). git diff --cached --check passed.
 
 Last verified code 52a7266. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export (4 passed). git diff --cached --check passed.
 Phase 52 baseline 5e083eb failed three synthetic export tests. Recreate tests/e2e/session-export.spec.ts with intercepted JSON, click and URL tracking. In frontend/src/app.tsx schedule revocation in finally and invalidate stale responses on navigation, deletion and pairing expiry.
