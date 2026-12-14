@@ -69,6 +69,13 @@ export async function api(path: string, init: RequestInit = {}) {
   if (!res.ok) throw new Error(body.error?.message || body.detail || `HTTP ${res.status}`);
   return body;
 }
+export async function deleteSession(sid: string) {
+  const path = `/sessions/${sid}`;
+  const receipt = await api(path, { method: 'DELETE' });
+  if (receipt?.ok !== true) {
+    throw new Error(`Invalid receipt from DELETE ${routeLabel(path)}. ${uncertainDelivery}`);
+  }
+}
 export async function createSession() {
   const session = await api('/sessions', { method: 'POST', body: '{}' });
   if (typeof session?.id !== 'string' || !session.id.trim()) {

@@ -131,3 +131,39 @@ for (const empty of [false, true]) {
     expect(created).toBe(empty ? 1 : 0);
   });
 }
+
+for (const [kind, receipt] of [
+  ['negative', { ok: false }], ['missing', {}], ['nonboolean', { ok: 'true' }], ['null', null],
+] as const) {
+  test('unconfirmed deletion retains the draft for a ' + kind + ' receipt', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('unsent note');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'draft.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhWQAAAAASUVORK5CYII=', 'base64'),
+    });
+    const preview = page.getByAltText('Preview draft.png');
+    await expect(preview).toBeVisible();
+    const rows = page.locator('.session-row');
+    const count = await rows.count();
+    let deletes = 0;
+    let followups = 0;
+    await page.route('**/api/sessions/*', route => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      deletes++;
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(receipt) });
+    });
+    await page.route('**/api/sessions', route => {
+      followups++;
+      return route.abort();
+    });
+    await confirmDeletion(page);
+    await expect(page.getByRole('alert')).toContainText('Delivery is uncertain', { timeout: 2500 });
+    await expect(input).toHaveValue('unsent note');
+    await expect(preview).toBeVisible();
+    await expect(rows).toHaveCount(count);
+    await expect(page.locator('.session-row.active')).toHaveCount(1);
+    expect(deletes).toBe(1);
+    expect(followups).toBe(0);
+  });
+}

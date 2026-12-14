@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, createSession, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -505,7 +505,7 @@ export function App() {
     if(!current)return;
     const sid=current.id;
     try {
-      await api(`/sessions/${sid}`,{method:'DELETE'});
+      await deleteSession(sid);
       // Clear confirmed deletions even when the follow-up list request fails.
       delete draft.current[sid];
       delete assessmentDraft.current[sid];
