@@ -776,14 +776,14 @@ export function App() {
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
-              <button type="button" onClick={()=>refreshBackground(current.id,'session')}>Refresh session</button>
+              <button type="button" onClick={e=>{resumeEditing(e);void refreshBackground(current.id,'session');}}>Refresh session</button>
             </div>}
             {!current && listReadError && <div class="banner error" role="alert">
               Session deleted. Could not refresh the session list. {listReadError}
               <button type="button" onClick={() => restoreAfterDeletion(false)}>Refresh session list</button>
             </div>}
             {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
-              <button type="button" onClick={()=>refreshBackground(current.id,'session list')}>Refresh session list</button>
+              <button type="button" onClick={e=>{resumeEditing(e);void refreshBackground(current.id,'session list');}}>Refresh session list</button>
             </div>}
             {messageRefreshError&&current&&<div class="banner error" role="alert">{messageRefreshError}
               <button class="dismiss" onClick={e=>{clearMessageRefresh();resumeEditing(e);}} aria-label="Dismiss message refresh error">×</button>

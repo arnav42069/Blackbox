@@ -378,9 +378,10 @@ for (const list of [false, true]) {
     await requestRetry(page);
     const alert = page.getByRole('alert').filter({ hasText: 'Synthetic read failure' });
     await expect(alert).toBeVisible();
-    await alert.getByRole('button', {name: list ? 'Refresh session list' : 'Refresh session', exact: true}).click({timeout: 3000});
+    await alert.getByRole('button', {name: list ? 'Refresh session list' : 'Refresh session', exact: true}).press('Enter', {timeout: 3000});
     await expect(alert).toHaveCount(0);
     await expect(input).toHaveValue('unsent draft');
+    await expect(input).toBeFocused();
     expect(reads).toBe(2);
     expect(writes).toBe(1);
   });
