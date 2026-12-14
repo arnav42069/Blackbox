@@ -291,3 +291,36 @@ for (const status of [200, 409]) {
     expect({ creates, refreshes }).toEqual({ creates: 1, refreshes: 0 });
   });
 }
+
+test('late creation rejection leaves a newer mobile drawer open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep editing');
+  const open = page.getByRole('button', { name: 'Open Sessions', exact: true });
+  await open.click();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let posts = 0;
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    posts++;
+    await held;
+    await route.fulfill({ status: 409, json: { detail: 'Late creation rejection' } });
+  });
+  try {
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect.poll(() => posts).toBe(1);
+    await page.locator('.session-row.active').click();
+    await open.click({ timeout: 3000 });
+  } finally {
+    release();
+  }
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Late creation rejection');
+  const drawer = page.locator('#workspace-sessions');
+  await expect(drawer).toHaveClass(/open/);
+  await drawer.getByRole('button', { name: 'Close' }).click();
+  await alert.click({ trial: true, timeout: 2000 });
+  await expect(input).toHaveValue('keep editing');
+  expect(posts).toBe(1);
+});
