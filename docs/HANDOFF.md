@@ -335,6 +335,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 81 at f7f4c83 reproduced overlapping GETs for both detail and list. The third read cleared the warning while read two was held. Verify a session-keyed RecoveryButton with pending guard and failure unlock.
+
 Last verified code f7f4c83. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry recovers failed" (2 passed). git diff --cached --check passed.
 
 Last verified code 7f34e12. Changed tests/e2e/chat-tool-loop.spec.ts only. Frontend npm run test:e2e -- chat-tool-loop -g "expired retry|synthetic retry rejection" (4 passed) on verified f1fc182 build. git diff --cached --check passed.
