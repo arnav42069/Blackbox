@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 60 — Keep local requests responsive during export
 Issue: export-event-loop
 Consecutive failures: 0
-Lease owner: 3dd9a5f6-626e-462e-9472-b274aaa004de
-Lease expires UTC: 2026-12-14T01:00:37Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
