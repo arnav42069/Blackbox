@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 62 — Keep damaged transcript fields out of downloads
-Issue: export-record-integrity
+Phase: 63 — Cancel abandoned export reads
+Issue: export-cancellation
 Consecutive failures: 0
 Lease owner: d0ae1ec0-15c8-4d7b-803b-391ed78dc9ad
 Lease expires UTC: 2026-12-14T01:10:59Z
 
 ## Next prompt
 
-Use isolated fixture records with missing content or a nonfinite timestamp in tests/integration/test_session_export.py. Verify HTTP 422 without echoing content and preserve valid empty text and timestamps.
+Hold a synthetic export GET and switch sessions. In tests/e2e/session-export.spec.ts verify fetch receives an abort signal on navigation and no URL or stale alert appears. Preserve paired local fixture coverage.
 
-## Phase 62 backlog
+## Phase 63 backlog
 
-Goal — callers receive an actionable error instead of invalid JSON or a failed serialization.
+Goal — leaving a conversation releases the in-flight browser request and avoids decoding discarded transcripts.
 
-1. SQLite columns allow nulls but readSessionExport requires strings and finite timestamps. Reproduce with fixture rows and session headers.
-2. Validate the projected fields before JSONResponse, leave stored records intact and keep attachment errors distinct.
-3. Run focused backend tests and check frontend error handling.
+1. clearExport currently forgets the request while readSessionExport awaits the entire JSON body. Check existing held response tests.
+2. Pass an AbortSignal through the existing API helper and cancel on navigation, deletion, pairing expiry and unmount. Keep failures local to active requests.
+3. Run frontend build, units, export checks and synthetic navigation tests.
+
+## Phase 62 results
+
+Done in e4c4146. Seven nullable or malformed fields previously returned success or inconsistent errors. Invalid headers, content and timestamps now return a generic 422 without disclosing content. Empty messages and timestamp zero remain valid.
 
 ## Phase 61 results
 
@@ -258,6 +262,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e4c4146. Changed backend/blackbox/app.py and tests/integration/test_session_export.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (24 passed, 5 dependency warnings). Browser validation for malformed JSON and HTTP 422 previously passed on the same frontend. git diff --cached --check passed.
 
 Last verified code 0b6e3cc. Changed backend/blackbox/app.py, backend/blackbox/storage/db.py, tests/unit/test_storage.py and tests/integration/test_session_export.py. python -m pytest -q tests/unit/test_storage.py tests/integration/test_session_export.py (16 passed, 5 dependency warnings). git diff --cached --check passed.
 
