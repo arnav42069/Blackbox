@@ -43,7 +43,7 @@ function useSessionPending(id?: string) {
       return next;
     });
   }
-  return [!!id && pendingIds.has(id), setPending] as const;
+  return [!!id && pendingIds.has(id), setPending, () => setPendingIds(new Set<string>())] as const;
 }
 
 export function App() {
@@ -77,7 +77,7 @@ export function App() {
   const modelSelect = useRef<HTMLSelectElement>(null);
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
-  const [sending, setSending] = useSessionPending(current?.id);
+  const [sending, setSending, clearSending] = useSessionPending(current?.id);
   const [deleting, setDeleting] = useSessionPending(current?.id);
   const [stopping, setStopping] = useSessionPending(current?.id);
   const [connection,setConnection]=useState('Checking Ollama…');
@@ -148,6 +148,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       pairingRevision.current++;
+      clearSending();
       setPendingModels({});
       setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
@@ -260,7 +261,8 @@ export function App() {
   // Completion reads can finish after navigation or a newer snapshot.
   // Keep their failures separate from warnings about an unconfirmed write.
   async function refreshBackground(sid:string, target:'session'|'session list', signal?:AbortSignal){
-    const active=()=>paired() && currentID.current===sid && !signal?.aborted;
+    const pairing = pairingRevision.current;
+    const active=()=>pairing === pairingRevision.current && paired() && currentID.current===sid && !signal?.aborted;
     if(!active())return;
     if(target==='session list'){
       try { await refreshSessions(); }
@@ -492,6 +494,7 @@ export function App() {
     const attachments=fromComposer?images:[];
     e?.preventDefault();if(!current || busy || deleting || pendingModel || (!message.trim()&&!attachments.length))return;
     if(attachments.length&&!capability?.vision&&!models.some(m=>m.name===prefs?.vision_model&&m.vision)){setError(capability?.probes?.diagnostics?.vision?.message || (capability?.vision_advertised?'Vision is advertised but not verified. Open Settings and select Probe capabilities.':'The selected model does not advertise vision. Select a vision-capable model.'));return;}
+    const revision = pairingRevision.current;
     const sid=current.id;
     clearMessageRefresh();
     setError('');setSending(sid, true);
@@ -501,6 +504,7 @@ export function App() {
     attachments.forEach(image=>form.append('images',image.file));
     try {
       await submitMessage(sid,form);
+      if (revision !== pairingRevision.current) return;
       if(fromComposer){
         delete draft.current[sid];
         delete assessmentDraft.current[sid];
@@ -510,8 +514,8 @@ export function App() {
         }
       }
       await refreshAfterMessage(sid);
-    }catch(e){if(currentID.current===sid)setError(String(e));}
-    finally{setSending(sid, false);}
+    }catch(e){if(revision === pairingRevision.current && currentID.current===sid)setError(String(e));}
+    finally{if (revision === pairingRevision.current) setSending(sid, false);}
   }
   async function stop(){
     if (!current || stopping) return;
@@ -631,15 +635,17 @@ export function App() {
   }
   async function retry(){
     if(!current||busy||deleting||pendingModel)return;
+    const revision = pairingRevision.current;
     const sid=current.id;
     setSending(sid, true);setError('');
     try {
       await retryMessage(sid);
+      if (revision !== pairingRevision.current) return;
       await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
     } catch (e) {
-      if (paired() && currentID.current === sid) setError(String(e));
+      if (revision === pairingRevision.current && paired() && currentID.current === sid) setError(String(e));
     } finally {
-      setSending(sid, false);
+      if (revision === pairingRevision.current) setSending(sid, false);
     }
   }
   const scope=current?.scope;

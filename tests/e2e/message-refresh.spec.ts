@@ -1,4 +1,4 @@
-import { test, expect } from './helpers';
+import { test, expect, rePairFixture } from './helpers';
 
 for (const target of ['session', 'session list']) {
   test('confirmed message survives a failed refresh of the ' + target, async ({ page }) => {
@@ -318,5 +318,40 @@ for (const method of ['keyboard', 'pointer']) {
     await expect(dismiss).toHaveCount(0);
     await expect(input).toHaveValue('unsent draft');
     expect(await original.evaluate(row => row.matches(".session-row.active"))).toBe(true);
+  });
+}
+
+for (const status of [200, 409]) {
+  test('expired submission preserves a re-paired draft ' + status, async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('pending draft');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let posts = 0;
+    await page.route('**/api/sessions/*/messages', async route => {
+      posts++;
+      await held;
+      await route.fulfill({ status, json: status === 200
+        ? { run_id: 'old' } : { detail: 'Expired rejection' } });
+    });
+    const settled = page.waitForResponse('**/api/sessions/*/messages');
+    try {
+      await page.getByRole('button', { name: 'RUN', exact: true }).click();
+      await expect.poll(() => posts).toBe(1);
+      await page.route('**/api/sessions/*', route =>
+        route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+      await page.locator('.session-row.active').click();
+      await rePairFixture(page);
+      await expect(input).toBeEditable({ timeout: 2000 });
+      await expect(input).toHaveValue('pending draft');
+      await input.fill('new draft');
+    } finally {
+      release();
+    }
+    await (await settled).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(input).toHaveValue('new draft');
+    await expect(page.getByText('Expired rejection', { exact: false })).toHaveCount(0);
+    expect(posts).toBe(1);
   });
 }
