@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 72 — Verify late session creation after pairing expiry
-Issue: late-creation-expiry
+Phase: 73 — Resume editing after failed session navigation
+Issue: session-dismiss-focus
 Consecutive failures: 0
 Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
 Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-Hold a synthetic creation response. Trigger a 401 by selecting the active row. Release the creation response and verify no list refresh or hidden pairing warning for both success and rejection.
+Use Enter to dismiss a selection warning in the mobile session failure test. Assert draft focus and unchanged active session. Keep pointer dismissal from opening the keyboard.
 
-## Phase 72 backlog
+## Phase 73 backlog
 
-Goal — expired tabs stay on the pairing screen without further reads from late creation.
+Goal — resume the active draft when a failed switch leaves users in the original session.
 
-1. The current 401 test covers expiry during list refresh only. Simulate expiry before POST settlement.
-2. Check retained pairing message, no follow-up and one POST.
-3. Run creation timing and pairing tests.
+1. The selection alert removes its focused dismiss button without restoring focus. Cover keyboard and pointer paths.
+2. Reuse resumeEditing on dismissal and retain the retry path.
+3. Run mobile and desktop selection cases.
+
+## Phase 72 results
+
+Done in 0186a34. Delayed success and rejection after a 401 retained the pairing notice with one POST and no list refresh.
 
 ## Phase 71 results
 
@@ -298,6 +302,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 0186a34. Changed tests/e2e/session-creation.spec.ts only. Frontend npm run test:e2e -- session-creation -g "late creation|pairing expiration|pending creation" (4 passed) against the verified 9e3508a build. git diff --cached --check passed.
 
 Last verified code 9e3508a. Changed frontend/src/app.tsx and tests/e2e/session-creation.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-creation message-refresh -g "creation|keyboard dismissal" (14 passed). git diff --cached --check passed.
 
