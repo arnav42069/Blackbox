@@ -1,25 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 69 — Expose session read failures on small screens
-Issue: drawer-read-error
-Consecutive failures: 1
+Phase: 70 — Show uncertain session creation warnings on mobile
+Issue: creation-drawer
+Consecutive failures: 0
 Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
 Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-Open Sessions worked at b129639. Dismiss was reachable but a trial click on the alert center was intercepted by the session list. Close the drawer after setSelectionError and verify the warning center and dismissal.
+Intercept New session POST with a lost response on a 390x844 viewport. Verify warning hit testing, one POST and retained draft.
 
-At 390x844 open Sessions, intercept the active row GET with a synthetic 503, click the row and verify Dismiss session error is actionable without manually closing the drawer. Preserve draft and active session.
+## Phase 70 backlog
 
-## Phase 69 backlog
+Goal — users see uncertain creation results before retrying.
 
-Goal — mobile users can see and dismiss session selection failures.
+1. create catches errors in chat without closing Sessions. Reproduce the overlay.
+2. Close only for the current request and preserve late warnings.
+3. Test mobile failure, concurrent selection and existing recovery paths.
 
-1. app.tsx closes the drawer only on success and renders selection errors in chat. Check hit testing on failure.
-2. If obscured, close the Sessions drawer on current selection failure without changing session, draft or stale guards.
-3. Verify mobile failure, desktop invalid reads and successful navigation.
+## Phase 69 results
+
+Done in 60eaec3. The drawer covered the alert center. Current selection errors now close it. Browser tests retried on a free port after a bind conflict.
 
 ## Phase 68 results
 
@@ -288,6 +290,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 60eaec3. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh session-selection -g "mobile session failure|preserves the active draft|selection" (9 passed). git diff --cached --check passed.
 
 Last verified code b129639. Changed frontend/src/app.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (6 passed). git diff --cached --check passed.
 
