@@ -213,3 +213,15 @@ for (const [kind, body] of [
     expect((await state.jsonValue()).created).toBe(0);
   });
 }
+
+test('fresh fixture session exports through the paired local API', async ({ page }) => {
+  const state = await interceptDownloads(page);
+  const response = page.waitForResponse(endpoint);
+  await startExport(page);
+  const result = await response;
+  expect(result.status()).toBe(200);
+  expect(result.headers()['cache-control']).toContain('no-store');
+  expect((await result.json()).messages).toEqual([]);
+  await expect.poll(() => state.evaluate(value => value.clicks)).toBe(1);
+  await expect.poll(() => state.evaluate(value => value.revoked)).toBe(1);
+});

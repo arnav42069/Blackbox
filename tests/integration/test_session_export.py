@@ -1,5 +1,8 @@
 """Session exports use only synthetic local records and the paired test client."""
 
+import asyncio
+import threading
+
 import pytest
 
 
@@ -77,3 +80,38 @@ async def test_export_rejects_damaged_references_without_disclosing_content(app,
     assert db.one("SELECT attachment_ids_json FROM messages WHERE id='bad'")['attachment_ids_json'] == raw
     other = db.create_session('fixture:4b')['id']
     assert (await client.get(f'/api/sessions/{other}/export')).json()['messages'] == []
+
+
+async def test_export_cleanup_allows_independent_session_reads(app, client, monkeypatch):
+    from blackbox.storage import files
+
+    sid = app.state.db.create_session('fixture:4b')['id']
+    app.state.db.message(sid, 'user', 'password=fixture')
+    entered = threading.Event()
+    release = threading.Event()
+    timed_out = threading.Event()
+    original = files.clean_value
+
+    def hold_cleanup(value):
+        if isinstance(value, dict) and 'messages' in value:
+            entered.set()
+            if not release.wait(3):
+                timed_out.set()
+        return original(value)
+
+    monkeypatch.setattr(files, 'clean_value', hold_cleanup)
+    export = asyncio.create_task(client.get(f'/api/sessions/{sid}/export'))
+    try:
+        assert await asyncio.to_thread(entered.wait, 2)
+        listing = await asyncio.wait_for(client.get('/api/sessions'), timeout=2)
+        assert listing.status_code == 200
+        assert any(row['id'] == sid for row in listing.json())
+        app.state.db.message(sid, 'user', 'later fixture message')
+        assert not timed_out.is_set()
+        assert not export.done()
+    finally:
+        release.set()
+        response = await asyncio.wait_for(export, timeout=3)
+    assert response.status_code == 200
+    assert response.headers['content-type'] == 'application/json'
+    assert [m['content'] for m in response.json()['messages']] == ['password=[REDACTED]']

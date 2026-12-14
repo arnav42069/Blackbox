@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -555,21 +555,24 @@ def create_app(settings: Settings | None = None, transport=None):
         return FileResponse(row['path'], media_type=row['mime'])
 
     @app.get("/api/sessions/{sid}/export")
-    async def export(sid: str):
+    def export(sid: str):
+        # FastAPI runs sync handlers in a worker. Encode here to keep JSON work there too.
         from .storage.files import clean_value
-        s = session(sid)
         limit = 10_000
-        try:
-            messages = db.export_messages(sid, limit + 1)
-        except (ValueError, RecursionError):
-            raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
+        # Keep the session and transcript consistent, but release the lock before redaction.
+        with db.lock:
+            s = session(sid)
+            try:
+                messages = db.export_messages(sid, limit + 1)
+            except (ValueError, RecursionError):
+                raise HTTPException(422, "Cannot export this session because its attachment references are invalid.") from None
         if len(messages) > limit:
             raise HTTPException(422, f"Session exceeds the {limit:,}-message export limit. No file was created.")
-        return clean_value({
+        return JSONResponse(clean_value({
             'title': s['title'],
             'model': s['model'],
             'messages': messages,
-        })
+        }))
 
     @app.get("/api/sessions/{sid}/events")
     async def events(sid: str, request: Request, after: int = 0):
