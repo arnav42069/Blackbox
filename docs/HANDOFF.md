@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 74 — Protect reopened drawers from late creation errors
-Issue: late-drawer
+Phase: 75 — Isolate pending model changes across pairing expiry
+Issue: model-expiry
 Consecutive failures: 0
 Lease owner: 10d32f7b-16e7-43d7-aba5-7bdc45420c08
 Lease expires UTC: 2026-12-14T05:50:46Z
 
 ## Next prompt
 
-Hold a creation POST on mobile. Reselect the active session, reopen Sessions and reject the held POST. Verify the drawer stays open and the warning survives manual close.
+Use synthetic model-selection fixtures to hold PATCH, trigger 401 on a session read and inspect pending model state after simulated fixture re-pairing. Never record pairing data.
 
-## Phase 74 backlog
+## Phase 75 backlog
 
-Goal — a late error cannot interrupt a later navigation.
+Goal — a model request from an expired tab cannot block or update a newly paired session.
 
-1. The phase 70 drawer guard has no direct stale request regression. Hold one POST and open a newer drawer.
-2. Verify expanded state, draft preservation and one POST.
-3. Run mobile creation and delayed creation tests.
+1. onPairingExpired clears creation requests but leaves pendingModels and modelError. Model callbacks match session ID alone. Reproduce using isolated fixture data.
+2. Scope callbacks to the original pairing and clear pending state at expiry. Preserve active-session validation and selection guards.
+3. Verify delayed success and rejection, normal model changes and no duplicate writes.
+
+## Phase 74 results
+
+Done in 7650004. A late rejection did not close the newer drawer. Its warning remained available after closing, with draft intact and one creation request.
 
 ## Phase 73 results
 
@@ -306,6 +310,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 7650004. Changed tests/e2e/session-creation.spec.ts only. Frontend npm run test:e2e -- session-creation -g "mobile creation uncertainty|late creation rejection" (2 passed) against the verified 8884a2b build. git diff --cached --check passed.
 
 Last verified code 8884a2b. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh -g "mobile session failure|preserves the active draft|keyboard dismissal" (7 passed). git diff --cached --check passed.
 
