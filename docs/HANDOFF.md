@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 45 — Protect the session list during failed refreshes
 Issue: session-list-shape
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: a10f23e6-bd43-4735-b6a7-eefa881e1592
+Lease expires UTC: 2026-12-14T00:50:48Z
 
 ## Next prompt
 
