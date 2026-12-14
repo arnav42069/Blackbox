@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 77 — Prevent obsolete deletion receipts from clearing active drafts
-Issue: delete-expiry
+Phase: 78 — Keep Stop available across pairing changes
+Issue: stop-expiry
 Consecutive failures: 0
 Lease owner: bf61d23e-504e-416e-bfbb-9ada587ffde2
 Lease expires UTC: 2026-12-14T06:00:28Z
 
 ## Next prompt
 
-Hold an intercepted DELETE without forwarding it. Trigger pairing expiry through selection and re-pair to the unchanged fixture session. Test both success and rejection against a new draft.
+Use the synthetic running fixture in chat-tool-loop.spec.ts. Hold cancel, expire via selection and re-pair. Verify Stop remains available and no late error or refresh is applied.
 
-## Phase 77 backlog
+## Phase 78 backlog
 
-Goal — prior pairing requests cannot remove current workspace state.
+Goal — an old cancellation cannot block the current run controls.
 
-1. removeSession updates draft and selection by ID and can replace the expiry notice. Reproduce using mocked DELETE only.
-2. Clear pending deletion flags on expiry and guard receipt, failure and cleanup with pairing revision. Keep current confirmed deletion cleanup intact.
-3. Verify rejection, late receipt and normal deletion navigation fixtures.
+1. stopping survives expiry and stop uses session identity only. Intercept both delayed outcomes.
+2. Reset pending stops and guard cleanup and reads by pairing revision.
+3. Verify current-session cancellation regressions and no repeat requests.
+
+## Phase 77 results
+
+Done in 9eef9b6. Both disabled composer baselines fixed. Late deletion settlement no longer removes a new draft or reports errors after re-pairing.
 
 ## Phase 76 results
 
@@ -318,6 +322,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 9eef9b6. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion -g "expired deletion|pending deletion|late deletion response|successful deletion" (6 passed). git diff --cached --check passed.
 
 Phase 77 baseline ceddf06 reproduced disabled editing for both delayed deletion outcomes. Use mocked DELETE and rePairFixture. Keep normal deletion cleanup and guard stale settlement including finally. Verification pending.
 
