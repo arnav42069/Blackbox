@@ -93,6 +93,7 @@ export function App() {
   const follow=useRef(true);
   const fileInput=useRef<HTMLInputElement>(null);
   const currentID=useRef('');
+  const exportRevision = useRef(0);
   // A create reserves the same navigation slot as an explicit selection.
   const selectionRequest=useRef<{sid:string|null}|null>(null);
   const listRevision=useRef(0);
@@ -131,6 +132,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       // Reopening after pairing is not a refresh of the current draft.
+      exportRevision.current++;
       currentID.current='';
       removedSessions.current.clear();
       selectionRequest.current=null;
@@ -262,6 +264,7 @@ export function App() {
       clearMessageRefresh();
       setStartupError('');
       if(currentID.current!==sid){
+        exportRevision.current++;
         clearImages();
         setModelError('');
         setListReadError('');
@@ -547,6 +550,7 @@ export function App() {
       if(selectionRequest.current?.sid===sid)selectionRequest.current=null;
       if(currentID.current!==sid)return;
 
+      exportRevision.current++;
       currentID.current='';
       clearDetailRead();
       setListReadError('');
@@ -562,7 +566,29 @@ export function App() {
     }catch(e){setError(String(e));}
     finally { setDeleting(sid, false); }
   }
-  async function exportSession(){try {const result=await api(`/sessions/${current.id}/export`);const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blackbox-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
+  async function exportSession() {
+    if (!current) return;
+    const sid = current.id;
+    const revision = exportRevision.current;
+    const active = () => paired() && currentID.current === sid && exportRevision.current === revision;
+    try {
+      const result = await api(`/sessions/${sid}/export`);
+      if (!active()) return;
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'blackbox-session.json';
+        link.click();
+      } finally {
+        // Leave time for the browser to start the download before releasing the URL.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (e) {
+      if (active()) setError(String(e));
+    }
+  }
   async function retry(){
     if(!current||busy||deleting||pendingModel)return;
     const sid=current.id;

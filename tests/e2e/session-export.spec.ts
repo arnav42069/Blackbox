@@ -1,0 +1,82 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './helpers';
+
+const endpoint = '**/api/sessions/*/export';
+const fixture = { title: 'Synthetic', model: 'fixture', messages: [] };
+
+async function startExport(page: Page) {
+  await page.getByRole('button', { name: 'Session tools' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+}
+
+async function interceptDownloads(page: Page, fail = false) {
+  return page.evaluateHandle(shouldFail => {
+    const state = { created: 0, revoked: 0, clicks: 0, filename: '' };
+    const urls = new Set<string>();
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      const url = create(blob);
+      if (blob instanceof Blob && blob.type === 'application/json') {
+        urls.add(url);
+        state.created++;
+      }
+      return url;
+    };
+    URL.revokeObjectURL = url => {
+      if (urls.has(url)) state.revoked++;
+      revoke(url);
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      state.clicks++;
+      state.filename = this.download;
+      if (shouldFail) throw new Error('Synthetic download failure');
+    };
+    return state;
+  }, fail);
+}
+
+for (const fail of [true, false]) {
+  test('session export releases the URL after ' + (fail ? 'failure' : 'success'), async ({ page }) => {
+    await page.route(endpoint, route => route.fulfill({ json: fixture }));
+    const state = await interceptDownloads(page, fail);
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('original draft');
+    await startExport(page);
+    if (fail) await expect(page.getByRole('alert')).toContainText('Synthetic download failure');
+    await expect.poll(() => state.jsonValue(), { timeout: 3000 }).toEqual({
+      created: 1, clicks: 1, revoked: 1, filename: 'blackbox-session.json',
+    });
+    await expect(input).toHaveValue('original draft');
+  });
+}
+
+for (const fail of [true, false]) {
+  test('late export ' + (fail ? 'failure' : 'success') + ' stays isolated after navigation', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('original draft');
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(input).toHaveValue('');
+    const state = await interceptDownloads(page);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(endpoint, async route => {
+      await gate;
+      await route.fulfill(fail ? { status: 503, json: { detail: 'Synthetic export failure' } } : { json: fixture });
+    });
+    const response = page.waitForResponse(endpoint);
+    const request = page.waitForRequest(endpoint);
+    try {
+      await startExport(page);
+      await request;
+      await page.locator('.session-row').nth(1).click();
+      await expect(input).toHaveValue('original draft');
+    } finally {
+      release();
+    }
+    await (await response).finished();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect((await state.jsonValue()).created).toBe(0);
+    await expect(page.getByText(/Synthetic export failure/)).toHaveCount(0);
+  });
+}
