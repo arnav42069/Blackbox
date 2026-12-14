@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 64 — Allow cancellation of stalled exports
-Issue: export-cancel-control
+Phase: 65 — Keep focus when export controls disappear
+Issue: export-focus
 Consecutive failures: 0
 Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
 Lease expires UTC: 2026-12-14T05:40:51Z
 
 ## Next prompt
 
-Hold an intercepted export in tests/e2e/session-export.spec.ts. Provide a keyboard-accessible Cancel export button while pending. Verify cancellation releases the browser request, keeps the draft and permits a fresh export without navigation.
+Hold a synthetic export, focus Cancel export and release it. Verify focus returns to Session tools on success and failure, including after keyboard dismissal. Preserve focus when the user moved to the draft.
 
-## Phase 64 backlog
+## Phase 65 backlog
 
-Goal — a stalled download can be abandoned from the current conversation.
+Goal — keyboard users retain their place after export controls disappear.
 
-1. Export remains disabled on an indefinite read with no recovery in place. Baseline has only Preparing export status.
-2. Use clearExport for explicit cancellation. Keep keyboard focus usable and guard against stale completion overriding a retry.
-3. Run build, units and synthetic browser checks.
+1. The cancel button unmounts on settlement without a focus target. Simulate both outcomes with intercepted downloads.
+2. Return focus only when the disappearing control owns focus. Verify dismissal and typing.
+3. Run build, units and export tests.
+
+## Phase 64 results
+
+Done in 251e6c7. The recovered baseline lacked cancellation. Cancel export aborts the browser read, restores focus and allows retry without changing the draft.
 
 ## Phase 63 results
 
@@ -266,6 +270,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 251e6c7. Changed frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "keyboard cancellation|pending export|late export|pairing expiry" (5 passed). git diff --cached --check passed.
 
 Last verified code 5e63f0d. Changed frontend/src/api.ts, frontend/src/app.tsx and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export -g "late export|pairing expiry|pending export|fresh fixture|export errors" (6 passed). git diff --cached --check passed.
 
