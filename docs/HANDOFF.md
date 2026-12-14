@@ -379,6 +379,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 92 baseline b27a7e9 left RUN enabled with conflicting duplicate model names. Check exact case-sensitive uniqueness before publishing the catalog. Synthetic image and recovery tests pending.
+
 Last verified code b27a7e9. Changed frontend/src/components/Dialogs.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "vision fallback offers|image submission requires verified" (4 passed). git diff --cached --check passed.
 
 Last verified code 994d463. Changed frontend/src/app.tsx, frontend/src/components/Dialogs.tsx and tests/e2e/model-selection.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection -g "image submission requires verified|restored session recovers" (4 passed). git diff --cached --check passed.
