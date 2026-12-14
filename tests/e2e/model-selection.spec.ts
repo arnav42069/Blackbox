@@ -476,3 +476,40 @@ for (const [kind, invalid] of [
     expect({ catalogs, posts }).toEqual({ catalogs: 1, posts: 0 });
   });
 }
+
+for (const kind of ['invalid fields', 'mixed notices', 'valid fields']) {
+  test('preflight metadata renders safely with ' + kind, async ({ page }) => {
+    const invalid = kind === 'invalid fields';
+    const mixed = kind === 'mixed notices';
+    await page.route('**/api/preflight', async route => {
+      const response = await route.fetch();
+      const value = await response.json();
+      value.dependencies = { messages: invalid ? 'wrong shape'
+        : mixed ? [null, ' ', {}, 'Fixture notice'] : ['Fixture notice'] };
+      value.release = { version: invalid ? {} : '1.2.3', commit: mixed ? 42 : '0123456789abcdef' };
+      await route.fulfill({ json: value });
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('keep editing');
+    await page.getByRole('button', { name: 'Terminal / Chat', exact: true }).click();
+    const metadata = page.getByRole('region', { name: 'Terminal metadata' });
+    await expect(metadata).toBeVisible({ timeout: 2000 });
+    const notices = metadata.locator('summary');
+    if (invalid) await expect(notices).toHaveCount(0);
+    else {
+      await expect(notices).toContainText('1 unavailable', { timeout: 1500 });
+      await notices.click();
+      await expect(metadata).toContainText('Fixture notice');
+    }
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+    const release = dialog.getByLabel('Running release');
+    if (invalid) await expect(release).toHaveCount(0);
+    else await expect(release).toContainText(mixed ? 'Unstamped build' : '0123456789ab');
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveValue('keep editing');
+  });
+}

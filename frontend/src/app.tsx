@@ -207,8 +207,14 @@ export function App() {
     try {
       const p=await api('/preflight');
       if (catalogRequest.current !== request) return;
-      setRelease(p?.release ?? null);
-      setDependencyMessages(p?.dependencies?.messages || []);
+      const release = p?.release;
+      setRelease(typeof release?.version === 'string' && release.version.trim()
+        ? { version: release.version, commit: typeof release.commit === 'string' && release.commit.trim() ? release.commit : null }
+        : null);
+      const notices = p?.dependencies?.messages;
+      setDependencyMessages(Array.isArray(notices)
+        ? notices.filter(item => typeof item === 'string' && item.trim())
+        : []);
       setProtocolWarning(p?.conversation_protocol===1?'':'The running backend lacks the current conversation streaming protocol. Run blackbox restart and open its new pairing link, then reload this page.');
       let installed: {name:string}[] | undefined;
       const service = p?.ollama;
