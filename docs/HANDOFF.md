@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 92 — Reject ambiguous model identities
 Issue: duplicate-model-name
 Consecutive failures: 0
-Lease owner: 2f7db9fc-a093-496c-bcb6-7840706b864f
-Lease expires UTC: 2026-12-14T06:20:11Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
