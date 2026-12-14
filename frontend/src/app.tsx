@@ -72,6 +72,7 @@ export function App() {
   const [events,setEvents]=useState<any[]>([]);
   const [text,setText]=useState('');
   const [images,setImages]=useState<DraftImage[]>([]);
+  const pairingRevision = useRef(0);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
   const modelSelect = useRef<HTMLSelectElement>(null);
   const [modelError, setModelError] = useState('');
@@ -146,6 +147,9 @@ export function App() {
 
   useEffect(() => {
     function onPairingExpired() {
+      pairingRevision.current++;
+      setPendingModels({});
+      setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
       clearExport();
       currentID.current='';
@@ -525,20 +529,22 @@ export function App() {
   }
   async function model(value:string){
     if (!current || busy || deleting || pendingModel) return;
+    const revision = pairingRevision.current;
     const sid=current.id;
     setModelError('');
     setPendingModels(old => ({...old, [sid]: value}));
     try {
       const updated=await api(`/sessions/${sid}`,{method:'PATCH',body:JSON.stringify({model:value})});
+      if (revision !== pairingRevision.current) return;
       if (updated?.id !== sid || updated.model !== value) {
         throw new Error("Could not confirm the model change. Reopen this session to check the saved model before sending.");
       }
       setCurrent((old:any)=>old?.id===sid?{...old,model:updated.model,model_availability:{status:'available'}}:old);
     } catch (e) {
-      if (currentID.current === sid && paired()) setModelError(String(e));
+      if (revision === pairingRevision.current && currentID.current === sid && paired()) setModelError(String(e));
       return;
     } finally {
-      setPendingModels(old => {
+      if (revision === pairingRevision.current) setPendingModels(old => {
         const next = {...old};
         delete next[sid];
         return next;

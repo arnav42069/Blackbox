@@ -1,4 +1,4 @@
-import {test,expect} from './helpers';
+import {test,expect,rePairFixture} from './helpers';
 
 test('restored missing model stays selected and offers installed alternatives',async({page})=>{
   await page.route('**/api/sessions/*',async route=>{
@@ -221,3 +221,47 @@ test('unconfirmed model changes preserve the draft and never repeat a write', as
   await expect(model).toHaveValue('alternate:4b');
   await expect(warning).toHaveCount(0);
 });
+
+for (const status of [200, 409]) {
+  test('expired model request cannot affect re-pairing ' + status, async ({ page }) => {
+    await page.route('**/api/models', async route => {
+      const response = await route.fetch();
+      const models = await response.json();
+      await route.fulfill({ json: [...models, { ...models[0], name: 'alternate:4b' }] });
+    });
+    await page.reload();
+    const model = page.getByLabel('Model', { exact: true });
+    await expect(model).toHaveValue('fixture:4b');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let patches = 0;
+    let expire = true;
+    await page.route('**/api/sessions/*', async route => {
+      if (route.request().method() === 'PATCH') {
+        patches++;
+        const id = new URL(route.request().url()).pathname.split('/').pop();
+        await held;
+        return route.fulfill({ status, json: status === 200
+          ? { id, model: 'alternate:4b' } : { detail: 'Old model failure' } });
+      }
+      if (!expire) return route.continue();
+      expire = false;
+      return route.fulfill({ status: 401, json: { detail: 'Pair again' } });
+    });
+    const settled = page.waitForResponse(r => r.request().method() === 'PATCH');
+    try {
+      await model.selectOption('alternate:4b');
+      await expect.poll(() => patches).toBe(1);
+      await page.locator('.session-row.active').click();
+      await rePairFixture(page);
+      await expect(model).toBeEnabled({ timeout: 2000 });
+    } finally {
+      release();
+    }
+    await (await settled).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(model).toHaveValue('fixture:4b');
+    await expect(page.getByText('Old model failure', { exact: false })).toHaveCount(0);
+    expect(patches).toBe(1);
+  });
+}

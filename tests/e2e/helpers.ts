@@ -70,3 +70,15 @@ export const test=base.extend({page:async({page,request},use,testInfo)=>{
   }
 }});
 export {expect};
+
+// Reuse only the local fixture credential. Pairing responses are excluded from evidence.
+export async function rePairFixture(page: import('@playwright/test').Page) {
+  await expect(page.getByRole('alert')).toContainText('Pairing expired');
+  await page.route('**/api/pair', route => route.fulfill({ json: { token: bearer } }), { times: 1 });
+  await page.getByLabel('Pairing code').fill('fixture');
+  const loaded = page.waitForResponse(r => r.request().method() === 'GET' &&
+    /^\/api\/sessions\/[^/]+$/.test(new URL(r.url()).pathname) && r.ok());
+  await page.getByRole('button', { name: 'Pair tab' }).click();
+  await (await loaded).finished();
+  await expect(page.locator('.session-row.active')).toHaveCount(1);
+}
