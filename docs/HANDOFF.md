@@ -250,6 +250,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+Phase 60 baseline 51a23cf held the event loop until the cleaner timeout. In backend/blackbox/app.py use a synchronous FastAPI handler and JSONResponse. Capture session and messages together under the database lock. Test held cleanup and concurrent GET in tests/integration/test_session_export.py and a fresh paired fixture with intercepted click in tests/e2e/session-export.spec.ts. Storage and export tests passed 15 checks.
 
 Last verified code e4529db. Changed frontend/src/api.ts and tests/e2e/session-export.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-export chat-tool-loop -g "malformed export error|oversized session export|synthetic retry pairing|pending export" (6 passed). git diff --cached --check passed.
 
