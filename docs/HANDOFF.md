@@ -218,6 +218,7 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+Phase 52 baseline 5e083eb failed three synthetic export tests. Recreate tests/e2e/session-export.spec.ts with intercepted JSON, click and URL tracking. In frontend/src/app.tsx schedule revocation in finally and invalidate stale responses on navigation, deletion and pairing expiry.
 
 Last verified code 5e083eb. Changed frontend/src/app.tsx and tests/e2e/session-deletion.spec.ts. Corrected an unintended local edit to message submission before final rebuild. Frontend npm run build, npm test (14 passed), npm run test:e2e -- session-deletion message-refresh -g "stale list|deletion recovery|successful deletion|late deletion|confirmed message survives" (8 passed), session-deletion -g "stale list" (2 passed). git diff --cached --check passed.
 
