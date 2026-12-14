@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 42 — Reliable stop requests
-Issue: stop-recovery
+Phase: 43 — Validate session identity before applying reads
+Issue: session-read-identity
 Consecutive failures: 0
 Lease owner: 4b9ac14a-47de-4248-9b09-3b5293b78f10
 Lease expires UTC: 2026-12-14T00:32:10Z
 
 ## Next prompt
 
-Use a synthetic running snapshot in tests/e2e/chat-tool-loop.spec.ts. Hold intercepted POST /cancel and simulate a failed detail refresh. Never forward cancellations.
+Intercept a session detail GET during navigation in tests/e2e/message-refresh.spec.ts. Return a different id and verify the active draft and selection survive. Retry the read successfully.
 
-## Phase 42 backlog
+## Phase 43 backlog
 
-Goal — users can stop once and recover a stale display without repeating the action.
+Goal — a mismatched session response must never switch the displayed conversation or misdirect a draft.
 
-1. app.tsx leaves STOP enabled during cancellation. Check pending state and navigation.
-2. Replace unguarded refreshCurrent with refreshBackground and test read-only recovery.
-3. Build and run units and synthetic browser checks.
+1. app.tsx select records sid but applies an unchecked response. Verify a wrong id fails safely.
+2. Share identity validation across selection, stream restore, background and message detail reads. Test confirmed messages without replay.
+3. Run build, units and synthetic recovery checks.
+
+## Phase 42 results
+
+Done in 0f80566. STOP now locks per session during cancellation. Failed reads recover without another cancellation. Fixed navigation fixture to tolerate existing rows.
 
 ## Phase 41 results
 
@@ -178,6 +182,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 0f80566. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop message-refresh -g "synthetic stop|synthetic retry|pending sends|inactive receipt" (9 passed), chat-tool-loop -g "synthetic stop" (2 passed). git diff --cached --check passed.
 
 Phase 42 baseline 839bf78 left STOP enabled during a held synthetic cancellation. Recreate local edits in frontend/src/app.tsx by sharing the pending-session hook, disabling STOP and replacing refreshCurrent with refreshBackground. In tests/e2e/chat-tool-loop.spec.ts hold the intercepted cancel, fail the next GET, refresh and verify one POST and an intact draft.
 
