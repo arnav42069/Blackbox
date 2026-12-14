@@ -179,6 +179,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 42 baseline 839bf78 left STOP enabled during a held synthetic cancellation. Recreate local edits in frontend/src/app.tsx by sharing the pending-session hook, disabling STOP and replacing refreshCurrent with refreshBackground. In tests/e2e/chat-tool-loop.spec.ts hold the intercepted cancel, fail the next GET, refresh and verify one POST and an intact draft.
+
 Last verified code 839bf78. Changed frontend/src/app.tsx and tests/e2e/{chat-tool-loop,message-refresh}.spec.ts. Recovered frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop session-images -g "synthetic retry|confirmed message|delayed refresh failure|pending sends|inactive receipt|pending submission" (16 passed). git diff --cached --check passed.
 
 Both synthetic held message and retry cases on a99a7f5 disabled an unrelated draft. Local frontend/src/app.tsx tracks pending session IDs and only clears read recovery for the active receipt. Tests in tests/e2e/chat-tool-loop.spec.ts and tests/e2e/message-refresh.spec.ts cover out-of-order completion, navigation and preserving the current recovery notice. Build and run units plus intercepted send and retry tests.
