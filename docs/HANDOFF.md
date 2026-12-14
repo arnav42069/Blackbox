@@ -1,13 +1,15 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 69 — Expose session read failures on small screens
 Issue: drawer-read-error
-Consecutive failures: 0
-Lease owner: b8de379c-f332-41cc-a77d-06f05cd5ca18
-Lease expires UTC: 2026-12-14T05:40:51Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
+
+At b129639 the first mobile probe timed out locating Sessions before testing the alert. Use the Open Sessions button as in panel tests with a short timeout. A local draft test may remain in tests/e2e/message-refresh.spec.ts. Recreate if absent. No mobile result yet.
 
 At 390x844 open Sessions, intercept the active row GET with a synthetic 503, click the row and verify Dismiss session error is actionable without manually closing the drawer. Preserve draft and active session.
 
