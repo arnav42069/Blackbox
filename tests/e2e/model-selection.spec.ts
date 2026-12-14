@@ -540,3 +540,20 @@ for (const vision of ['false', false, true]) {
     await expect(page.locator('.scope-strip')).toContainText(vision === true ? 'Vision verified' : 'Vision unprobed');
   });
 }
+
+test('vision fallback offers only verified models', async ({ page }) => {
+  await page.route('**/api/models', route => route.fulfill({ json: [
+    { name: 'fixture:4b', vision: 'false' },
+    { name: 'other', vision: false },
+    { name: 'verified', vision: true },
+  ] }));
+  await page.reload();
+  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('fixture:4b');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const options = page.getByLabel('Vision fallback model').locator('option');
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toHaveAttribute('value', '');
+  await expect(options.last()).toHaveAttribute('value', 'verified');
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('fixture:4b');
+});

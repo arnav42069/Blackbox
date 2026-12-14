@@ -128,7 +128,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
     <button type="button" disabled={probing} onClick={runProbe}>Probe capabilities</button>{probe&&<p role="status">{probe}</p>}
     {probeError && <p role="alert" class="error">{probeError}</p>}
-    <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision === true).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
     <label class="field">HTTP requests per second<input type="number" min="1" max="5" value={value.http_rate} onInput={e=>change('http_rate',Number(e.currentTarget.value))}/></label>
     <label class="field">Discovery timeout (seconds)<input type="number" min="1" max="40" value={value.discovery_timeout_seconds} onInput={e=>change('discovery_timeout_seconds',Number(e.currentTarget.value))}/></label>
