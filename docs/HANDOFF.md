@@ -319,6 +319,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 
 ## Recovery
 
+Phase 77 baseline ceddf06 reproduced disabled editing for both delayed deletion outcomes. Use mocked DELETE and rePairFixture. Keep normal deletion cleanup and guard stale settlement including finally. Verification pending.
+
 Last verified code ceddf06. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop -g "expired submission|synthetic retry rejection|pending sends|inactive receipt|pairing expiry takes" (8 passed). git diff --cached --check passed.
 
 Last verified code 089d3e3. Changed frontend/src/app.tsx and tests/e2e/{helpers,model-selection.spec}.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- model-selection (8 passed). git diff --cached --check passed.
