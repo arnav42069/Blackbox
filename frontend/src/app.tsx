@@ -25,6 +25,19 @@ function attachmentError(file: File, count: number): InputError | null {
   return null;
 }
 
+function useSessionPending(id?: string) {
+  const [pendingIds, setPendingIds] = useState(new Set<string>());
+  function setPending(sid: string, pending: boolean) {
+    setPendingIds(previous => {
+      const next = new Set(previous);
+      if (pending) next.add(sid);
+      else next.delete(sid);
+      return next;
+    });
+  }
+  return [!!id && pendingIds.has(id), setPending] as const;
+}
+
 export function App() {
   const launchPairing = useRef(new URLSearchParams(location.hash.slice(1)).get('pair'));
   const [authenticated,setAuthenticated]=useState(() => !launchPairing.current && paired());
@@ -51,16 +64,8 @@ export function App() {
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
-  const [submissions, setSubmissions] = useState(new Set<string>());
-  const sending = submissions.has(current?.id);
-  function setSending(sid: string, pending: boolean) {
-    setSubmissions(previous => {
-      const next = new Set(previous);
-      if (pending) next.add(sid);
-      else next.delete(sid);
-      return next;
-    });
-  }
+  const [sending, setSending] = useSessionPending(current?.id);
+  const [stopping, setStopping] = useSessionPending(current?.id);
   const [connection,setConnection]=useState('Checking Ollama…');
   const [connected,setConnected]=useState(false);
   const [dependencyMessages,setDependencyMessages]=useState<string[]>([]);
@@ -202,10 +207,6 @@ export function App() {
   function applySnapshot(snapshot:any){
     clearDetailRead();
     setCurrent(reconciled(snapshot));
-  }
-  async function refreshCurrent(sid:string){
-    const snapshot=await api(`/sessions/${sid}`);
-    if(currentID.current===sid)applySnapshot(snapshot);
   }
   // Completion reads can finish after navigation or a newer snapshot.
   // Keep their failures separate from warnings about an unconfirmed write.
@@ -451,12 +452,18 @@ export function App() {
     finally{setSending(sid, false);}
   }
   async function stop(){
-    if(!current)return;
-    const sid=current.id;
+    if (!current || stopping) return;
+    const sid = current.id;
+    setStopping(sid, true);
+    setError('');
     try {
-      await api(`/sessions/${sid}/cancel`,{method:'POST'});
-      await refreshCurrent(sid);
-    }catch(e){if(currentID.current===sid)setError(String(e));}
+      await api(`/sessions/${sid}/cancel`, { method: 'POST' });
+      await refreshBackground(sid, 'session');
+    } catch (e) {
+      if (paired() && currentID.current === sid) setError(String(e));
+    } finally {
+      setStopping(sid, false);
+    }
   }
   async function model(value:string){
     if (!current || busy || pendingModel) return;
@@ -704,7 +711,7 @@ export function App() {
               <button class="icon-button attach" type="button" disabled={!canAttach} aria-label="Attach images" title="Attach images" onClick={()=>fileInput.current?.click()}>
                 <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 13.5l7.2-7.2a2.1 2.1 0 0 1 3 3l-8.4 8.4a4 4 0 0 1-5.7-5.6l9-9a5.5 5.5 0 0 1 7.8 7.8l-9 9"/></svg>
               </button>
-              {busy?<button class="stop" type="button" onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
+              {busy?<button class="stop" type="button" disabled={stopping} onClick={stop}>STOP</button>:<button class="primary" disabled={!current||!!pendingModel||!connected||(!text.trim()&&!images.length)}>RUN</button>}
             </div>
           </form>
         </div>

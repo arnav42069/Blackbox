@@ -422,3 +422,79 @@ test('synthetic retry pairing expiry takes precedence over server errors', async
   await expect(page.getByLabel('Message', { exact: true })).toHaveCount(0);
   expect(writes).toBe(1);
 });
+
+test('synthetic stop locks while pending and recovers with a read only', async ({ page }) => {
+  const stop = page.getByRole('button', { name: 'STOP', exact: true });
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('preserved draft');
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), status: 'running' } });
+  }, { times: 1 });
+  await page.locator('.session-row.active').click();
+  await expect(stop).toBeVisible();
+  let writes = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions/*/cancel', async route => {
+    writes++;
+    await gate;
+    await route.fulfill({ json: { status: 'idle' } });
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({ status: 503, json: { detail: 'Synthetic stop read failure' } }), { times: 1 });
+  try {
+    await stop.click();
+    await expect.poll(() => writes).toBe(1);
+    await expect(stop).toBeDisabled({ timeout: 1500 });
+    await stop.evaluate(button => (button as HTMLButtonElement).click());
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toContainText('Synthetic stop read failure');
+  await page.getByRole('button', { name: 'Refresh session', exact: true }).click();
+  await expect(stop).toHaveCount(0);
+  await expect(input).toBeEditable();
+  await expect(input).toHaveValue('preserved draft');
+  expect(writes).toBe(1);
+});
+
+test('synthetic stop rejection unlocks only the originating session', async ({ page }) => {
+  const rows = page.locator('.session-row');
+  const stop = page.getByRole('button', { name: 'STOP', exact: true });
+  const count = await rows.count();
+  await page.getByRole('button', { name: '+ New session' }).click();
+  await expect(rows).toHaveCount(count + 1);
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), status: 'running' } });
+  });
+  await rows.first().click();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions/*/cancel', async route => {
+    await gate;
+    await route.fulfill({ status: 409, json: { detail: 'Synthetic cancellation rejected' } });
+  });
+  const response = page.waitForResponse('**/api/sessions/*/cancel');
+  try {
+    await stop.click();
+    await expect(stop).toBeDisabled();
+    await rows.nth(1).click();
+    await expect(stop).toBeEnabled();
+    await rows.first().click();
+    await expect(stop).toBeDisabled();
+    await rows.nth(1).click();
+    await expect(stop).toBeEnabled();
+  } finally {
+    release();
+  }
+  await (await response).finished();
+  await rows.first().click();
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(stop).toBeEnabled();
+  await expect(page.getByText(/Synthetic cancellation rejected/)).toHaveCount(0);
+  await stop.click();
+  await expect(page.getByRole('alert')).toContainText('Synthetic cancellation rejected');
+  await expect(stop).toBeEnabled();
+});
