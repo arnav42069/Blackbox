@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 81 — Prevent duplicate manual recovery reads
-Issue: manual-read-pending
+Phase: 82 — Protect recovery after deletion from duplicate reads
+Issue: deleted-list-recovery
 Consecutive failures: 0
 Lease owner: 22017c67-1a81-4608-bc88-e3a5b86b9a5a
 Lease expires UTC: 2026-12-14T06:10:17Z
 
 ## Next prompt
 
-Hold the second GET in synthetic retry recovery tests for both detail and list. Attempt a repeated manual refresh while pending and measure GET counts. Preserve independent automatic reads and writes.
+Extend deletion recovery tests in session-deletion.spec.ts to hold the second list GET and repeat activation. Use RecoveryButton for the no-current-session branch and verify failure unlock and one DELETE with no creation.
 
-## Phase 81 backlog
+## Phase 82 backlog
 
-Goal — repeated activation during a slow recovery should not stack requests or obscure the current result.
+Goal — recover the session list once per click while retaining working fallback navigation.
 
-1. Current-session recovery buttons remain enabled until refreshBackground resolves. Reproduce on a delayed synthetic read and inspect counts.
-2. If duplicated, guard only manual recovery per target and session. Restore availability on failure and invalidate on navigation or pairing expiry.
-3. Verify one manual read per pending target, retry after failure, draft focus, no replay and unaffected automatic recovery.
+1. The no-current-session control still calls restoreAfterDeletion directly. Reproduce the duplicate with a deferred GET.
+2. Reuse RecoveryButton without changing automatic fallback or creating sessions.
+3. Verify empty and remaining lists, retry and stale list cases.
+
+## Phase 81 results
+
+Done in f2ea566. Each manual recovery now disables only its own button during a slow read. Both delayed failures unlocked for retry with draft focus intact, three total reads and one write.
 
 ## Phase 80 results
 
@@ -334,6 +338,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code f2ea566. Changed frontend/src/app.tsx and tests/e2e/chat-tool-loop.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- chat-tool-loop -g "synthetic retry recovers failed|synthetic stop|synthetic retry rejection" (6 passed). git diff --cached --check passed.
 
 Phase 81 at f7f4c83 reproduced overlapping GETs for both detail and list. The third read cleared the warning while read two was held. Verify a session-keyed RecoveryButton with pending guard and failure unlock.
 
