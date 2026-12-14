@@ -1,23 +1,27 @@
 # BlackBox continuous development
 
 State: active
-Phase: 44 — Recover from incomplete session history
-Issue: history-shape
+Phase: 45 — Protect the session list during failed refreshes
+Issue: session-list-shape
 Consecutive failures: 0
 Lease owner: 4b9ac14a-47de-4248-9b09-3b5293b78f10
 Lease expires UTC: 2026-12-14T00:32:10Z
 
 ## Next prompt
 
-Check the GET detail contract and intercept a matching-id snapshot with missing events or non-array messages. Require a recoverable warning and preserve the current draft.
+Intercept GET /sessions after a synthetic confirmed send in tests/e2e/message-refresh.spec.ts. Return an object instead of an array. Require prior rows, draft and recovery button to survive. Retry only GET and assert one message POST.
 
-## Phase 44 backlog
+## Phase 45 backlog
 
-Goal — incomplete detail responses cannot break the transcript or lose drafts.
+Goal — malformed list responses leave the workspace usable and never create sessions implicitly.
 
-1. app.tsx sets events directly and calls events.at during render. Confirm the backend returns arrays.
-2. Guard readSession before applying invalid history. Test navigation and successful read retry with synthetic fixtures.
-3. Run frontend build, unit and message-refresh checks.
+1. loadSessions returns unchecked JSON while the sidebar calls sessions.map. Reproduce with synthetic responses.
+2. Validate array and row IDs before clearing errors. Test startup and background refresh separately, preserving superseded read handling and valid empty lists.
+3. Run build, units and focused browser checks.
+
+## Phase 44 results
+
+Done in 5782cba. Confirmed array contract in backend/blackbox/app.py and storage/db.py. Missing events or non-array messages now preserve selection and drafts until a valid read.
 
 ## Phase 43 results
 
@@ -186,6 +190,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 5782cba. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh (10 passed). git diff --cached --check passed.
 
 Last verified code d5e5b10. Changed frontend/src/app.tsx and tests/e2e/message-refresh.spec.ts. Frontend npm run build, npm test (14 passed), npm run test:e2e -- message-refresh chat-tool-loop -g "wrong session identity|confirmed message|synthetic stop|synthetic retry recovers" (8 passed), message-refresh -g "wrong session identity" (2 passed). git diff --cached --check passed.
 
