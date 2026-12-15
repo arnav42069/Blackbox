@@ -188,3 +188,27 @@ test('settings receipt must confirm submitted preferences before closing', async
   await expect(texture).toBeChecked({ checked: !original });
   expect(writes).toBe(4);
 });
+
+test('Settings waits for fresh preferences after re-pairing', async ({ page }) => {
+  const open = page.getByRole('button', { name: 'Settings', exact: true });
+  await expect(open).toBeEnabled();
+  await page.route('**/api/sessions/*', route => route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+  await page.locator('.session-row.active').click();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  await expect(open).toBeHidden();
+  const pairing = rePairFixture(page);
+  try {
+    await expect(open).toBeVisible();
+    await expect(open).toBeDisabled({ timeout: 2000 });
+  } finally {
+    release();
+    await pairing;
+  }
+  await open.click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+});

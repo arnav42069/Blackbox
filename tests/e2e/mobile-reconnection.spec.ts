@@ -51,10 +51,13 @@ test('startup connection failure recovers with the existing pairing', async ({pa
   await page.route('**/api/config',route=>available?route.continue():route.abort('internetdisconnected'));
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('GET /api/config');
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await expect(settings).toBeDisabled();
   available=true;
   await page.getByRole('button',{name:'Reconnect workspace'}).click();
   await expect(page.locator('.session-row.active')).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Reconnect workspace'})).toBeHidden();
+  await expect(settings).toBeEnabled();
 });
 
 test('a Chromium network disconnect shows a transport warning and restores the same live session', async ({page,context})=>{

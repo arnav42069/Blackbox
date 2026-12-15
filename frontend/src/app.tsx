@@ -200,6 +200,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       pairingRevision.current++;
+      setPrefs(null);
       settingsRequest.current = null;
       setSavingSettings(false);
       setSettingsError('');
@@ -785,7 +786,7 @@ export function App() {
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
         onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
           .then(setPrefs).catch(e=>setError(String(e)))}>EZ</button>}
-      <button disabled={busy} aria-disabled={savingSettings} onClick={()=>{
+      <button disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings} onClick={()=>{
         if (!settingsRequest.current) setDialog('settings');
       }}>Settings</button>
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
