@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
+Phase 94 in progress. Isolated checkout recovered. Testing deferred success, conflict and expiry in settings-transport. No code published yet.
+
 ## Next prompt
 
 Hold a mocked Settings PATCH, close the dialog, and try to reopen it. Verify no second save is possible until settlement, preserve opener focus and allow reopening with the confirmed preferences. Test expiry before settlement.
