@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 104 — Protect session controls from repeated activation
-Issue: session-operation-guard
+Phase: 105 — Exclude removed files from immediate submission
+Issue: draft-submit-snapshot
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Simulate two STOP activations and two confirmed deletion activations in the same event turn with mocked writes. Require one request and intact recovery after rejection.
+Remove one of two previews then requestSubmit synchronously. Inspect only fixture filenames in the mocked multipart request and verify the remaining preview survives rejection.
 
-## Phase 104 backlog
+## Phase 105 backlog
 
-Goal — avoid replaying cancel or delete requests.
-1. Stop and deletion handlers only inspect flags from render before writing.
-2. Check synchronous pending acquisition before starting either operation, preserving confirmation and expiry checks.
-3. Test pending, late and expired responses with fixture sessions. Local verification running.
+Goal — submit only the files still selected.
+1. send reads the previous render even though removeImage updates pendingImages immediately.
+2. Build attachments from the current draft snapshot without changing image eligibility or retry behavior.
+3. Test immediate removal, consecutive drops and unconfirmed receipts.
+
+## Phase 104 results
+
+Done in 670b39c. Stop and delete check pending acquisition before writing. Confirmation and expiry checks remain in place.
 
 ## Phase 103 results
 
@@ -425,6 +429,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 670b39c. npm run build, npm test (14) and Playwright synthetic stop, pending deletion, late response and expired deletion (5) passed. git diff --cached --check passed.
 
 Last verified code 62c3d89. Reproduced two mocked writes before fix. npm run build, npm test (14) and Playwright overlapping submit, pending sends, confirmed refresh and expired retry (6) passed. git diff --cached --check passed.
 
