@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 105 — Exclude removed files from immediate submission
-Issue: draft-submit-snapshot
+Phase: 106 — Use the latest draft text at submission
+Issue: draft-text-snapshot
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Remove one of two previews then requestSubmit synchronously. Inspect only fixture filenames in the mocked multipart request and verify the remaining preview survives rejection.
+Edit a fixture draft and submit synchronously before render. Verify the mocked message contains only the revised text and rejection keeps the draft.
 
-## Phase 105 backlog
+## Phase 106 backlog
 
-Goal — submit only the files still selected.
-1. send reads the previous render even though removeImage updates pendingImages immediately.
-2. Build attachments from the current draft snapshot without changing image eligibility or retry behavior.
-3. Test immediate removal, consecutive drops and unconfirmed receipts.
+Goal — exclude discarded text from the submitted message.
+1. send reads render-time text while changeText updates draft.current immediately.
+2. Prefer the current session draft while preserving explicit instructions and empty text.
+3. Test same-turn edits, duplicate submissions, attachment removal and session isolation. Local verification running.
+
+## Phase 105 results
+
+Done in 2ca204b. The composer submits the current attachments, excluding a removed preview even before render.
 
 ## Phase 104 results
 
@@ -429,6 +433,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 2ca204b. Baseline fixture included both files. npm run build, npm test (14) and Playwright immediate removal, consecutive drops and unconfirmed receipts (5) passed. git diff --cached --check passed.
 
 Last verified code 670b39c. npm run build, npm test (14) and Playwright synthetic stop, pending deletion, late response and expired deletion (5) passed. git diff --cached --check passed.
 
