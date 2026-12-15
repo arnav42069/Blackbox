@@ -1,22 +1,28 @@
 # BlackBox continuous development
 
 State: active
-Phase: 98 — Restore focus after dismissing a Settings failure
-Issue: settings-error-focus
+Phase: 99 — Keep keyboard focus during workspace recovery
+Issue: startup-reconnect-focus
 Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
 ## Next prompt
 
-Give the Settings error dismiss button a specific accessible name and focus the available Settings opener after keyboard dismissal. Test pending saves and failure after Escape.
+Mock a failed configuration GET, activate Reconnect workspace with Enter, hold the retry, then fail once and succeed. Verify focus stays useful without stealing focus after navigation.
 
-## Phase 98 backlog
+## Phase 99 backlog
 
-Goal — keep keyboard navigation usable after a dismissed save fails.
-1. The generic Dismiss button disappears without moving keyboard focus.
-2. Follow other error controls and restore focus for keyboard activation only.
-3. Verify Enter removes the warning and focuses Settings, with pending retry unaffected. Local tests running.
+Goal — keyboard users can retry a failed startup without losing their place.
+1. The startup effect clears startupError and removes the focused reconnect button before the request finishes. Reproduce with deferred GET.
+2. Keep a focusable pending control, prevent repeated activation and restore focus after success only if focus stayed on retry.
+3. Verify pending, second failure, success, moved focus and existing reconnection tests.
+
+Separate review follow-up — concurrent header and dialog preference responses can race. Investigate with mocked responses only, preserving all safeguards and availability of disable controls. Physical device checks and release sign-off remain deferred.
+
+## Phase 98 results
+
+Done in c9681f0. Keyboard dismissal of a Settings warning now returns focus to its available opener and the dismiss control has a specific accessible name.
 
 ## Phase 97 results
 
@@ -401,6 +407,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c9681f0. npm run build, npm test (14) and Playwright pending save and dismissed failure (2) passed. git diff --cached --check passed.
 
 Last verified code c82dd45. npm run build, npm test (14), Playwright malformed preferences, startup outage, receipt and fresh pairing (4) passed. git diff --cached --check passed.
 
