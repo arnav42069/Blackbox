@@ -109,7 +109,7 @@ export function App() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState('');
 
-  async function saveSettings(value: unknown) {
+  async function saveSettings(value: Record<string, unknown>) {
     if (settingsRequest.current) return;
     const request = Symbol();
     settingsRequest.current = request;
@@ -118,6 +118,13 @@ export function App() {
     try {
       const confirmed = await api('/config', { method: 'PATCH', body: JSON.stringify(value) });
       if (settingsRequest.current !== request) return;
+      // PATCH echoes the complete flat preferences object. Key order is irrelevant.
+      const fields = Object.keys(value);
+      if (!confirmed || typeof confirmed !== 'object' || Array.isArray(confirmed) ||
+          Object.keys(confirmed).length !== fields.length ||
+          fields.some(key => !Object.prototype.hasOwnProperty.call(confirmed, key) || confirmed[key] !== value[key])) {
+        throw new Error('Could not confirm saved settings. Delivery is uncertain. Reload to check before retrying.');
+      }
       setPrefs(confirmed);
       setDialog(current => current === 'settings' ? '' : current);
     } catch (error) {

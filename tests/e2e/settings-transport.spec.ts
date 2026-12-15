@@ -151,3 +151,40 @@ for (const outcome of ['success', 'failure', 'expired']) {
     }
   });
 }
+
+test('settings receipt must confirm submitted preferences before closing', async ({ page }) => {
+  let writes = 0;
+  await page.route('**/api/config', route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    const submitted = route.request().postDataJSON();
+    const replies = [
+      null,
+      { model: submitted.model },
+      { ...submitted, visual_effects: !submitted.visual_effects },
+      Object.fromEntries(Object.entries(submitted).reverse()),
+    ];
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(replies[writes++]) });
+  });
+  const open = page.getByRole('button', { name: 'Settings', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await open.click();
+  const texture = dialog.getByLabel('Subtle header texture');
+  const original = await texture.isChecked();
+  await texture.click();
+  const save = dialog.getByRole('button', { name: 'Save settings' });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await save.click();
+    await expect.poll(() => writes).toBe(attempt);
+    await expect(save).toBeEnabled();
+    await expect(dialog).toContainText('Delivery is uncertain');
+    await expect(texture).toBeChecked({ checked: !original });
+    expect(await page.locator('.workbench').evaluate(el => el.classList.contains('effects'))).toBe(original);
+  }
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await expect(page.getByText(/Delivery is uncertain/)).toHaveCount(0);
+  await open.click();
+  await expect(texture).toBeChecked({ checked: !original });
+  expect(writes).toBe(4);
+});
