@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 102 — Enforce attachment count across consecutive input events
-Issue: draft-attachment-count
+Phase: 103 — Block duplicate composer submissions before render
+Issue: composer-write-guard
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Dispatch two synchronous fixture drops totaling five files. Confirm four previews maximum, warning, retained draft and no sends. If reproduced, synchronize pending attachment state before render.
+Call requestSubmit twice synchronously on a populated composer with mocked rejection. Require one write, retained draft and an explicit retry. Check pending send and retry across navigation.
 
-## Phase 102 backlog
+## Phase 103 backlog
 
-Goal — never let a draft exceed the four-image limit.
-1. addFiles checks render-time images.length but appends to pending state. Test consecutive drops before rendering.
-2. Use a single current attachment snapshot across append, clear and remove if needed. Preserve atomic mixed paste.
-3. Test rapid drops, removal and replacement, mixed paste and URL cleanup.
+Goal — only one write from overlapping message submissions.
+1. useSessionPending updates rendered state only. Both handlers can see the previous sending flag.
+2. Guard acquisition synchronously per session, clearing at pairing expiry and after settlement. Preserve STOP availability.
+3. Test mocked rejection and explicit retry, confirmed reads and expired retry isolation.
+
+## Phase 102 results
+
+Done in 9229678. A synchronous attachment snapshot now keeps additions, removal and clearing consistent across events.
 
 ## Phase 101 results
 
@@ -417,6 +421,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 9229678. Reproduced five previews instead of four. npm run build, npm test (14) and session-images consecutive drops, invalid input, rollback, mixed paste and keyboard checks (6) passed. git diff --cached --check passed.
 
 Last verified code e856f6b. npm run build, npm test (14) and both manual catalog recovery browser tests passed. git diff --cached --check passed.
 
