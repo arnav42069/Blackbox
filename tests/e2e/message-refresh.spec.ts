@@ -395,3 +395,28 @@ test('immediate submission uses the edited composer text', async ({ page }) => {
   expect(submitted).not.toContain('previous fixture');
   await expect(input).toHaveValue('revised fixture');
 });
+
+test('confirmed submission preserves a newer edit before pending render', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('submitted fixture');
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions/*/messages', async route => {
+    await held;
+    await route.fulfill({ json: { run_id: 'fixture' } });
+  });
+  try {
+    await input.evaluate((node: HTMLTextAreaElement) => {
+      node.form!.requestSubmit();
+      node.value = 'next draft';
+      node.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(input).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(input).toBeEditable();
+  await expect(input).toHaveValue('next draft');
+  await page.locator('.session-row.active').click();
+  await expect(input).toHaveValue('next draft');
+});

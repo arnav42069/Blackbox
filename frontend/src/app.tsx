@@ -682,10 +682,11 @@ export function App() {
       await submitMessage(sid,form);
       if (revision !== pairingRevision.current) return;
       if(fromComposer){
-        delete draft.current[sid];
+        const unchanged = (draft.current[sid] ?? "") === message;
+        if (unchanged) delete draft.current[sid];
         delete assessmentDraft.current[sid];
         if(currentID.current===sid){
-          setText('');
+          if (unchanged) setText('');
           clearImages();
         }
       }
