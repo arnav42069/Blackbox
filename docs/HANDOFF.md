@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 103 — Block duplicate composer submissions before render
-Issue: composer-write-guard
+Phase: 104 — Protect session controls from repeated activation
+Issue: session-operation-guard
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Call requestSubmit twice synchronously on a populated composer with mocked rejection. Require one write, retained draft and an explicit retry. Check pending send and retry across navigation.
+Simulate two STOP activations and two confirmed deletion activations in the same event turn with mocked writes. Require one request and intact recovery after rejection.
 
-## Phase 103 backlog
+## Phase 104 backlog
 
-Goal — only one write from overlapping message submissions.
-1. useSessionPending updates rendered state only. Both handlers can see the previous sending flag.
-2. Guard acquisition synchronously per session, clearing at pairing expiry and after settlement. Preserve STOP availability.
-3. Test mocked rejection and explicit retry, confirmed reads and expired retry isolation.
+Goal — avoid replaying cancel or delete requests.
+1. Stop and deletion handlers only inspect flags from render before writing.
+2. Check synchronous pending acquisition before starting either operation, preserving confirmation and expiry checks.
+3. Test pending, late and expired responses with fixture sessions. Local verification running.
+
+## Phase 103 results
+
+Done in 62c3d89. Message send and retry share a synchronous per-session guard. Expiry clears pending state and explicit retry remains available.
 
 ## Phase 102 results
 
@@ -421,6 +425,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 62c3d89. Reproduced two mocked writes before fix. npm run build, npm test (14) and Playwright overlapping submit, pending sends, confirmed refresh and expired retry (6) passed. git diff --cached --check passed.
 
 Last verified code 9229678. Reproduced five previews instead of four. npm run build, npm test (14) and session-images consecutive drops, invalid input, rollback, mixed paste and keyboard checks (6) passed. git diff --cached --check passed.
 
