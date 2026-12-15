@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 101 — Make catalog recovery focus and pending state visible
-Issue: catalog-retry-focus
+Phase: 102 — Enforce attachment count across consecutive input events
+Issue: draft-attachment-count
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Exercise Retry connection and Refresh models with Enter during held catalog reads. Verify guarded pending state, disabled styling, focus on the model selector after recovery and retained drafts.
+Dispatch two synchronous fixture drops totaling five files. Confirm four previews maximum, warning, retained draft and no sends. If reproduced, synchronize pending attachment state before render.
 
-## Phase 101 backlog
+## Phase 102 backlog
 
-Goal — keyboard users can resume model selection after recovery.
-1. Recovery buttons use aria-disabled, while styles only address native disabled. Catalog success removes the active button.
-2. Apply existing disabled visuals to aria-disabled buttons. Move focus only for keyboard recovery in the same session with no competing focus.
-3. Run both manual catalog recovery tests and check duplicate reads and draft preservation. Local validation in progress.
+Goal — never let a draft exceed the four-image limit.
+1. addFiles checks render-time images.length but appends to pending state. Test consecutive drops before rendering.
+2. Use a single current attachment snapshot across append, clear and remove if needed. Preserve atomic mixed paste.
+3. Test rapid drops, removal and replacement, mixed paste and URL cleanup.
+
+## Phase 101 results
+
+Done in e856f6b. Catalog recovery moves focus to the model selector after keyboard success. Pending buttons share native disabled styling.
 
 ## Phase 100 results
 
@@ -413,6 +417,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e856f6b. npm run build, npm test (14) and both manual catalog recovery browser tests passed. git diff --cached --check passed.
 
 Last verified code 32665fd. Baseline lost focus. npm run build, npm test (14), Playwright deletion recovery and synthetic retry reads (4) passed. git diff --cached --check passed.
 
