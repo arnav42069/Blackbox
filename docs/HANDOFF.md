@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 99 — Keep keyboard focus during workspace recovery
 Issue: startup-reconnect-focus
 Consecutive failures: 0
-Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
-Lease expires UTC: 2026-12-15T23:10:51Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
