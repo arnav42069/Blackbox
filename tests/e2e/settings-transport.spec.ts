@@ -1,4 +1,4 @@
-import {test, expect} from './helpers';
+import {test, expect, rePairFixture} from './helpers';
 
 test('SSH profile lookup reports a disconnected request and an empty result inside Settings', async ({page})=>{
   await page.getByRole('button',{name:'Settings',exact:true}).click();
@@ -99,3 +99,55 @@ test('pending settings save accepts only one write and supports explicit retry',
   await expect(open).toBeFocused();
   expect(writes).toBe(2);
 });
+
+for (const outcome of ['success', 'failure', 'expired']) {
+  test('dismissed save handles ' + outcome, async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let writes = 0;
+    await page.route('**/api/config', async route => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      writes++;
+      await held;
+      if (outcome === 'failure') return route.fulfill({ status: 409, json: { detail: 'Fixture conflict' } });
+      await route.fulfill({ json: route.request().postDataJSON() });
+    });
+    const open = page.getByRole('button', { name: 'Settings', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    const texture = dialog.getByLabel('Subtle header texture');
+    await open.click();
+    const original = await texture.isChecked();
+    await texture.click();
+    try {
+      await dialog.getByRole('button', { name: 'Save settings' }).click();
+      await expect.poll(() => writes).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(open).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText('Saving settings…', { exact: true })).toBeVisible();
+      if (outcome === 'expired') {
+        await page.route('**/api/sessions/*', route => route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+        await page.locator('.session-row.active').click();
+        await rePairFixture(page);
+        await open.click();
+        await expect(texture).toBeChecked({ checked: original });
+      }
+      const response = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().endsWith('/api/config'));
+      release();
+      await (await response).finished();
+      await expect(open).toBeEnabled();
+      if (outcome === 'failure') await expect(page.getByRole('alert')).toContainText('Fixture conflict');
+      if (outcome !== 'expired') await open.click();
+      await expect(texture).toBeChecked({ checked: outcome === 'success' ? !original : original });
+      if (outcome === 'expired') {
+        await page.keyboard.press('Escape');
+        await open.click();
+        await expect(texture).toBeChecked({ checked: original });
+      }
+      expect(writes).toBe(1);
+    } finally {
+      release();
+    }
+  });
+}

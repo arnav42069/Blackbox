@@ -105,6 +105,31 @@ export function App() {
   const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
   const [protocolWarning,setProtocolWarning]=useState('');
   const [dialog,setDialog]=useState('');
+  const settingsRequest = useRef<symbol | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
+
+  async function saveSettings(value: unknown) {
+    if (settingsRequest.current) return;
+    const request = Symbol();
+    settingsRequest.current = request;
+    setSavingSettings(true);
+    setSettingsError('');
+    try {
+      const confirmed = await api('/config', { method: 'PATCH', body: JSON.stringify(value) });
+      if (settingsRequest.current !== request) return;
+      setPrefs(confirmed);
+      setDialog(current => current === 'settings' ? '' : current);
+    } catch (error) {
+      if (settingsRequest.current === request) setSettingsError(String(error));
+    } finally {
+      if (settingsRequest.current === request) {
+        settingsRequest.current = null;
+        setSavingSettings(false);
+      }
+    }
+  }
+
   const [workspaceOpen,setWorkspaceOpen]=useState(false);
   const [diagnosticsOpen,setDiagnosticsOpen]=useState(false);
   const [httpReviewOpen,setHttpReviewOpen]=useState(false);
@@ -168,6 +193,10 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       pairingRevision.current++;
+      settingsRequest.current = null;
+      setSavingSettings(false);
+      setSettingsError('');
+      setDialog('');
       catalogRequest.current = null;
       clearSending();
       clearDeleting();
@@ -749,7 +778,10 @@ export function App() {
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
         onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
           .then(setPrefs).catch(e=>setError(String(e)))}>EZ</button>}
-      <button disabled={busy} onClick={()=>setDialog('settings')}>Settings</button>
+      <button disabled={busy} aria-disabled={savingSettings} onClick={()=>{
+        if (!settingsRequest.current) setDialog('settings');
+      }}>Settings</button>
+      {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
     <div class="panes" ref={panels.panes}>
       <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
@@ -837,6 +869,9 @@ export function App() {
                 setModelError('');
                 if(e.detail===0)modelSelect.current?.focus();
               }} aria-label="Dismiss model error">×</button>
+            </div>}
+            {settingsError && dialog !== 'settings' && <div class="banner error" role="alert">{settingsError}
+              <button class="dismiss" onClick={()=>setSettingsError('')}>Dismiss</button>
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
@@ -935,6 +970,6 @@ export function App() {
       <PanelEdge side="activity" workspace={panels} />
     </div>
     {dialog==='scope'&&current&&<ScopeDialog sid={current.id} scope={current.scope} close={()=>setDialog('')} saved={setCurrent} error={setError}/>}
-    {dialog==='settings'&&prefs&&<SettingsDialog release={release} prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} saved={setPrefs} error={setError} refresh={refreshModels}/>}
+    {dialog==='settings'&&prefs&&<SettingsDialog release={release} prefs={prefs} models={models} selectedModel={current?.model} close={()=>setDialog('')} save={saveSettings} saving={savingSettings} localError={settingsError} refresh={refreshModels}/>}
   </main>;
 }

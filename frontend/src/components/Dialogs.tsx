@@ -70,9 +70,8 @@ function modelMetadata(model: any) {
   return fields;
 }
 
-export function SettingsDialog({release,prefs,models,selectedModel,close,saved,error,refresh}:any) {
+export function SettingsDialog({release,prefs,models,selectedModel,close,save,saving,localError,refresh}:any) {
   useModalFocus(close);
-  const [localError,setLocalError]=useState('');
   const [value,setValue]=useState({...prefs});
   const [probing,setProbing]=useState(false);
   const [probe,setProbe]=useState('');
@@ -96,26 +95,12 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,saved,e
     }
   }
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
-  const pendingSave = useRef(false);
-  const [saving, setSaving] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
-  async function submit(e: Event) {
+  function submit(e: Event) {
     e.preventDefault();
-    if (pendingSave.current || probing) return;
-    pendingSave.current = true;
-    setSaving(true);
-    setLocalError('');
+    if (saving || probing) return;
     cancel.current?.focus();
-    try {
-      saved(await api('/config', { method: 'PATCH', body: JSON.stringify(value) }));
-      close();
-    } catch (e) {
-      setLocalError(String(e));
-      error(String(e));
-    } finally {
-      pendingSave.current = false;
-      setSaving(false);
-    }
+    void save(value);
   }
   async function runProbe() {
     const target = probeTarget;
