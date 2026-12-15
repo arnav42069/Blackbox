@@ -376,3 +376,22 @@ test('same-turn composer submissions issue one write and allow explicit retry', 
   await page.getByRole('button', { name: 'RUN', exact: true }).click();
   await expect.poll(() => posts).toBe(2);
 });
+
+test('immediate submission uses the edited composer text', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('previous fixture');
+  let submitted = '';
+  await page.route('**/api/sessions/*/messages', route => {
+    submitted = route.request().postDataBuffer()?.toString() ?? '';
+    return route.fulfill({ status: 409, json: { detail: 'Fixture rejected' } });
+  });
+  await input.evaluate((node: HTMLTextAreaElement) => {
+    node.value = 'revised fixture';
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    node.form!.requestSubmit();
+  });
+  await expect(page.getByRole('alert')).toContainText('Fixture rejected');
+  expect(submitted).toContain('revised fixture');
+  expect(submitted).not.toContain('previous fixture');
+  await expect(input).toHaveValue('revised fixture');
+});

@@ -655,7 +655,7 @@ export function App() {
     }
   }
   async function send(e?:Event,instruction?:string){
-    const message=instruction ?? text;
+    const message=instruction ?? draft.current[current?.id] ?? text;
     const fromComposer=instruction===undefined;
     const attachments=fromComposer?pendingImages.current:[];
     e?.preventDefault();
