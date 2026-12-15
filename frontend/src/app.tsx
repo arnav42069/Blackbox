@@ -16,6 +16,22 @@ import { useDisclosure, useComposerHeight, useKeyboardViewport, useTranscriptPos
 type DraftImage={file:File,url:string};
 type InputError={kind:'file'|'count'|'paste',message:string};
 
+// Check the shape used by the editor before allowing a full preferences write.
+// The server remains responsible for value limits and policy.
+function validPreferences(value: any): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return typeof value.model === 'string' && value.model.length > 0 &&
+    (value.mode === 'manual' || value.mode === 'auto_safe') &&
+    typeof value.keep_alive === 'string' &&
+    (value.vision_model === null || typeof value.vision_model === 'string') &&
+    (value.num_predict === null || Number.isInteger(value.num_predict)) &&
+    Number.isFinite(value.temperature) &&
+    ['ez', 'think', 'visual_effects'].every(key => typeof value[key] === 'boolean') &&
+    ['num_ctx', 'max_tool_calls', 'max_turns', 'max_wall_seconds', 'retention_days',
+      'scan_freshness_seconds', 'http_rate', 'http_concurrency', 'discovery_timeout_seconds']
+      .every(key => Number.isInteger(value[key]));
+}
+
 function attachmentError(file: File, count: number): InputError | null {
   if(!['image/png','image/jpeg','image/webp'].includes(file.type))
     return {kind:'file',message:'Only PNG, JPEG and WebP images are accepted'};
@@ -445,6 +461,7 @@ export function App() {
       try {
         const config=await api('/config');
         if(disposed)return;
+        if (!validPreferences(config)) throw new Error('Invalid preferences from GET /api/config. Reconnect to try again.');
         setPrefs(config);
         await refreshModels();
         if(disposed)return;

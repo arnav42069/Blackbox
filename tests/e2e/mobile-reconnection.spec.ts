@@ -200,3 +200,24 @@ test.describe('mobile warning recovery', () => {
     expect(postCount()).toBe(1);
   });
 });
+
+test('malformed startup preferences offer reconnect without opening Settings', async ({ page }) => {
+  const replies = [null, { model: 'fixture', visual_effects: 'false' }];
+  await page.route('**/api/config', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify(replies.shift()),
+  }), { times: 2 });
+  await page.reload();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const reconnect = page.getByRole('button', { name: 'Reconnect workspace' });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(page.getByRole('alert')).toContainText('Invalid preferences');
+    await expect(settings).toBeDisabled();
+    await expect(page.locator('.workbench')).not.toHaveClass(/effects/);
+    const response = page.waitForResponse(r => r.url().endsWith('/api/config'));
+    await reconnect.click();
+    await (await response).finished();
+  }
+  await expect(reconnect).toBeHidden();
+  await settings.click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+});
