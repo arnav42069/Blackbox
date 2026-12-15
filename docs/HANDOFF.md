@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
+Phase 95 in progress. Reproduced dialog loss on null acknowledgement at b89a2d8. Running full settings-transport suite against flat key and value comparison. No verified Phase 95 code yet.
+
 ## Next prompt
 
 Mock null, incomplete and mismatched successful PATCH /api/config responses. Preserve edits and confirmed preferences, warn about uncertain delivery and test explicit retry with a matching receipt.
