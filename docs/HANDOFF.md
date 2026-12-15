@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 106 — Use the latest draft text at submission
-Issue: draft-text-snapshot
+Phase: 107 — Preserve newer edits during message confirmation
+Issue: draft-receipt-race
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Edit a fixture draft and submit synchronously before render. Verify the mocked message contains only the revised text and rejection keeps the draft.
+Submit a message and dispatch another text input before the pending state renders. Hold the mocked receipt. Verify a successful confirmation clears only the submitted draft and keeps newer text.
 
-## Phase 106 backlog
+## Phase 107 backlog
 
-Goal — exclude discarded text from the submitted message.
-1. send reads render-time text while changeText updates draft.current immediately.
-2. Prefer the current session draft while preserving explicit instructions and empty text.
-3. Test same-turn edits, duplicate submissions, attachment removal and session isolation. Local verification running.
+Goal — never discard a newer edit when an earlier write succeeds.
+1. Confirmation deletes draft.current and clears text unconditionally even if input changed synchronously.
+2. Compare submitted text with the latest session draft and avoid clearing newer text. Preserve existing session and attachment isolation.
+3. Test a held success, normal confirmation and navigation. Separate backlog from prior review at b89a2d8: investigate conflicting header and dialog preference responses using mocks only. Preserve all safeguards and availability of disable controls.
+
+## Phase 106 results
+
+Done in a616dcd. Explicit instructions retain precedence and ordinary sends use the latest draft text, including empty input.
 
 ## Phase 105 results
 
@@ -433,6 +437,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code a616dcd. npm run build, npm test (14) and Playwright immediate text edit, preview removal, duplicate submission and pending session isolation (4) passed. git diff --cached --check passed.
 
 Last verified code 2ca204b. Baseline fixture included both files. npm run build, npm test (14) and Playwright immediate removal, consecutive drops and unconfirmed receipts (5) passed. git diff --cached --check passed.
 
