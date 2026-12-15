@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
+Phase 99 reproduced focus loss on the first held retry at 5ba4486. Verifying pending, repeat, failure, navigation and recovery. No Phase 99 code published yet.
+
 ## Next prompt
 
 Mock a failed configuration GET, activate Reconnect workspace with Enter, hold the retry, then fail once and succeed. Verify focus stays useful without stealing focus after navigation.
