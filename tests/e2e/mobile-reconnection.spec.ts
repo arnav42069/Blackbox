@@ -221,3 +221,45 @@ test('malformed startup preferences offer reconnect without opening Settings', a
   await settings.click();
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
+
+for (const moveFocus of [false, true]) {
+  test('keyboard workspace retry ' + (moveFocus ? 'respects navigation' : 'retains focus'), async ({ page }) => {
+    let reads = 0;
+    let fail!: () => void;
+    let succeed!: () => void;
+    const first = new Promise<void>(resolve => { fail = resolve; });
+    const second = new Promise<void>(resolve => { succeed = resolve; });
+    await page.route('**/api/config', async route => {
+      const attempt = ++reads;
+      if (attempt === 2) await first;
+      if (attempt <= 2) return route.fulfill({ status: 503, json: { detail: 'Offline ' + attempt } });
+      await second;
+      await route.continue();
+    });
+    await page.reload();
+    const retry = page.getByRole('button', { name: 'Reconnect workspace' });
+    const activity = page.getByRole('button', { name: 'Activity', exact: true });
+    try {
+      await retry.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      await expect(retry).toBeFocused({ timeout: 1500 });
+      await expect(retry).toHaveAttribute('aria-busy', 'true');
+      await page.keyboard.press('Enter');
+      fail();
+      await expect(page.getByRole('alert')).toContainText('Offline 2');
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeEnabled();
+      expect(reads).toBe(2);
+      await page.keyboard.press('Enter');
+      await expect.poll(() => reads).toBe(3);
+      if (moveFocus) await activity.focus();
+      succeed();
+      await expect(retry).toBeHidden();
+      await expect(moveFocus ? activity : page.getByLabel('Message', { exact: true })).toBeFocused();
+    } finally {
+      fail();
+      succeed();
+    }
+  });
+}
