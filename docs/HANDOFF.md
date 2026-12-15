@@ -1,26 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 99 — Keep keyboard focus during workspace recovery
-Issue: startup-reconnect-focus
+Phase: 100 — Retain keyboard access to session list recovery
+Issue: list-retry-focus
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
-Phase 99 reproduced focus loss on the first held retry at 5ba4486. Verifying pending, repeat, failure, navigation and recovery. No Phase 99 code published yet.
-
 ## Next prompt
 
-Mock a failed configuration GET, activate Reconnect workspace with Enter, hold the retry, then fail once and succeed. Verify focus stays useful without stealing focus after navigation.
+Extend deletion recovery fixture tests with Enter on Refresh session list. Hold and fail the read, retry successfully, and verify focus and unchanged write counts.
 
-## Phase 99 backlog
+## Phase 100 backlog
 
-Goal — keyboard users can retry a failed startup without losing their place.
-1. The startup effect clears startupError and removes the focused reconnect button before the request finishes. Reproduce with deferred GET.
-2. Keep a focusable pending control, prevent repeated activation and restore focus after success only if focus stayed on retry.
-3. Verify pending, second failure, success, moved focus and existing reconnection tests.
+Goal — recover the list after a confirmed deletion without losing keyboard position.
+1. RecoveryButton disables the focused control and the list banner disappears on a successful read.
+2. Keep pending activation guarded, retain focus after failure and offer a usable focus target on successful keyboard retry.
+3. Verify remaining and empty lists, one confirmed deletion, no new writes and existing read recovery tests.
 
-Separate review follow-up — concurrent header and dialog preference responses can race. Investigate with mocked responses only, preserving all safeguards and availability of disable controls. Physical device checks and release sign-off remain deferred.
+## Phase 99 results
+
+Done in fa5f21b. Reconnect stays focusable and guards repeated activation. Success returns keyboard focus to the composer only when the user did not move elsewhere.
 
 ## Phase 98 results
 
@@ -409,6 +409,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code fa5f21b. Baseline focus loss reproduced. Fixed handler name collision flagged by build and independent review. npm run build, npm test (14), Playwright mobile-reconnection startup and keyboard retry (4) passed. git diff --cached --check passed.
 
 Last verified code c9681f0. npm run build, npm test (14) and Playwright pending save and dismissed failure (2) passed. git diff --cached --check passed.
 
