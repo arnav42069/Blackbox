@@ -756,3 +756,23 @@ test('consecutive drops respect pending attachment capacity', async ({ page }) =
   await expect(input).toHaveValue('keep this draft');
   expect(sends).toBe(0);
 });
+
+test('immediate submit excludes a just removed attachment', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep only the second preview');
+  await page.locator('input[type=file]').setInputFiles([image, { ...image, name: 'second.png' }]);
+  let files: string[] = [];
+  await page.route('**/api/sessions/*/messages', route => {
+    const body = route.request().postDataBuffer()?.toString('latin1') ?? '';
+    files = Array.from(body.matchAll(/filename="([^"]+)"/g), match => match[1]);
+    return route.fulfill({ status: 409, json: { detail: 'Fixture rejected' } });
+  });
+  await page.getByRole('button', { name: 'Remove draft.png', exact: true }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    document.querySelector<HTMLFormElement>('form.composer')!.requestSubmit();
+  });
+  await expect(page.getByRole('alert')).toContainText('Fixture rejected');
+  expect(files).toEqual(['second.png']);
+  await expect(page.locator('.attachment img')).toHaveCount(1);
+  await expect(page.getByAltText('Preview second.png')).toBeVisible();
+});

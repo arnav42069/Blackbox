@@ -657,7 +657,7 @@ export function App() {
   async function send(e?:Event,instruction?:string){
     const message=instruction ?? text;
     const fromComposer=instruction===undefined;
-    const attachments=fromComposer?images:[];
+    const attachments=fromComposer?pendingImages.current:[];
     e?.preventDefault();
     if (submissionBlocked || (!message.trim() && !attachments.length)) return;
     if (attachments.length && capability?.vision !== true &&
