@@ -730,3 +730,29 @@ test('drop during a run explains how to retry without replacing the draft', asyn
   await expect(page.locator('.attachment')).toHaveCount(2);
   await expect(input).toHaveValue('keep this draft');
 });
+
+test('consecutive drops respect pending attachment capacity', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('keep this draft');
+  let sends = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sends++;
+  });
+  await input.evaluate((element, png) => {
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+    for (const names of [['one', 'two', 'three'], ['four', 'five']]) {
+      const data = new DataTransfer();
+      for (const name of names) data.items.add(new File([bytes], name + '.png', { type: 'image/png' }));
+      element.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    }
+  }, image.buffer.toString('base64'));
+  const previews = page.locator('.attachment img');
+  await expect(previews).toHaveCount(4, { timeout: 2000 });
+  await expect(previews.last()).toHaveAttribute('alt', 'Preview four.png');
+  await expect(page.getByText('Maximum four images per message')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove two.png' }).click();
+  await attach(page);
+  await expect(previews).toHaveCount(4);
+  await expect(input).toHaveValue('keep this draft');
+  expect(sends).toBe(0);
+});

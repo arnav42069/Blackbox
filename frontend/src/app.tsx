@@ -117,6 +117,12 @@ export function App() {
   const [events,setEvents]=useState<any[]>([]);
   const [text,setText]=useState('');
   const [images,setImages]=useState<DraftImage[]>([]);
+  // Multiple drop or paste events can arrive before the next render.
+  const pendingImages = useRef(images);
+  function replaceImages(next: DraftImage[]) {
+    pendingImages.current = next;
+    setImages(next);
+  }
   const catalogRequest = useRef<symbol | null>(null);
   const pairingRevision = useRef(0);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
@@ -574,10 +580,8 @@ export function App() {
   }
   function clearImages() {
     setInputError(null);
-    setImages(old=>{
-      old.forEach(image=>URL.revokeObjectURL(image.url));
-      return [];
-    });
+    pendingImages.current.forEach(image=>URL.revokeObjectURL(image.url));
+    replaceImages([]);
   }
   function resumeEditing(event:MouseEvent) {
     // Keyboard and assistive clicks have no pointer click count.
@@ -585,7 +589,7 @@ export function App() {
   }
   function removeImage(image:DraftImage) {
     URL.revokeObjectURL(image.url);
-    setImages(old=>old.filter(item=>item!==image));
+    replaceImages(pendingImages.current.filter(item=>item!==image));
     setInputError(issue=>issue?.kind==='count'?null:issue);
   }
   function checkAttachmentAvailability(action: 'paste' | 'attach') {
@@ -601,7 +605,7 @@ export function App() {
     const accepted:File[]=[];
     let warning:InputError|null=null;
     for(const file of files){
-      const issue=attachmentError(file,images.length+accepted.length);
+      const issue=attachmentError(file,pendingImages.current.length+accepted.length);
       if(!issue)accepted.push(file);
       else {
         warning=issue;
@@ -618,7 +622,7 @@ export function App() {
       setInputError({kind:'file', message:'Could not preview the selected images. Try again.'});
       return false;
     }
-    setImages(old=>[...old,...additions]);
+    replaceImages([...pendingImages.current,...additions]);
     return true;
   }
   function clearMessageRefresh(){
