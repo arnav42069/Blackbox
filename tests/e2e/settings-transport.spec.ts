@@ -137,7 +137,14 @@ for (const outcome of ['success', 'failure', 'expired']) {
       release();
       await (await response).finished();
       await expect(open).toBeEnabled();
-      if (outcome === 'failure') await expect(page.getByRole('alert')).toContainText('Fixture conflict');
+      if (outcome === 'failure') {
+        await expect(page.getByRole('alert')).toContainText('Fixture conflict');
+        const dismiss = page.getByRole('button', { name: 'Dismiss settings error' });
+        await dismiss.focus();
+        await page.keyboard.press('Enter');
+        await expect(open).toBeFocused();
+        await expect(dismiss).toHaveCount(0);
+      }
       if (outcome !== 'expired') await open.click();
       await expect(texture).toBeChecked({ checked: outcome === 'success' ? !original : original });
       if (outcome === 'expired') {

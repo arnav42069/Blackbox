@@ -121,6 +121,7 @@ export function App() {
   const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
   const [protocolWarning,setProtocolWarning]=useState('');
   const [dialog,setDialog]=useState('');
+  const settingsOpener = useRef<HTMLButtonElement>(null);
   const settingsRequest = useRef<symbol | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState('');
@@ -803,7 +804,7 @@ export function App() {
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
         onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
           .then(setPrefs).catch(e=>setError(String(e)))}>EZ</button>}
-      <button disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings} onClick={()=>{
+      <button ref={settingsOpener} disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings} onClick={()=>{
         if (!settingsRequest.current) setDialog('settings');
       }}>Settings</button>
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
@@ -896,7 +897,10 @@ export function App() {
               }} aria-label="Dismiss model error">×</button>
             </div>}
             {settingsError && dialog !== 'settings' && <div class="banner error" role="alert">{settingsError}
-              <button class="dismiss" onClick={()=>setSettingsError('')}>Dismiss</button>
+              <button class="dismiss" aria-label="Dismiss settings error" onClick={event=>{
+                setSettingsError('');
+                if (event.detail === 0) settingsOpener.current?.focus();
+              }}>×</button>
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}
