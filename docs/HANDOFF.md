@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 100 — Retain keyboard access to session list recovery
-Issue: list-retry-focus
+Phase: 101 — Make catalog recovery focus and pending state visible
+Issue: catalog-retry-focus
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Extend deletion recovery fixture tests with Enter on Refresh session list. Hold and fail the read, retry successfully, and verify focus and unchanged write counts.
+Exercise Retry connection and Refresh models with Enter during held catalog reads. Verify guarded pending state, disabled styling, focus on the model selector after recovery and retained drafts.
 
-## Phase 100 backlog
+## Phase 101 backlog
 
-Goal — recover the list after a confirmed deletion without losing keyboard position.
-1. RecoveryButton disables the focused control and the list banner disappears on a successful read.
-2. Keep pending activation guarded, retain focus after failure and offer a usable focus target on successful keyboard retry.
-3. Verify remaining and empty lists, one confirmed deletion, no new writes and existing read recovery tests.
+Goal — keyboard users can resume model selection after recovery.
+1. Recovery buttons use aria-disabled, while styles only address native disabled. Catalog success removes the active button.
+2. Apply existing disabled visuals to aria-disabled buttons. Move focus only for keyboard recovery in the same session with no competing focus.
+3. Run both manual catalog recovery tests and check duplicate reads and draft preservation. Local validation in progress.
+
+## Phase 100 results
+
+Done in 32665fd. Pending recovery stays focusable with synchronous duplicate guard. Keyboard list recovery targets the composer or Sessions when empty.
 
 ## Phase 99 results
 
@@ -409,6 +413,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 32665fd. Baseline lost focus. npm run build, npm test (14), Playwright deletion recovery and synthetic retry reads (4) passed. git diff --cached --check passed.
 
 Last verified code fa5f21b. Baseline focus loss reproduced. Fixed handler name collision flagged by build and independent review. npm run build, npm test (14), Playwright mobile-reconnection startup and keyboard retry (4) passed. git diff --cached --check passed.
 
