@@ -697,7 +697,7 @@ export function App() {
     if (!current || stopping) return;
     const sid = current.id;
     const revision = pairingRevision.current;
-    setStopping(sid, true);
+    if (!setStopping(sid, true)) return;
     setError('');
     try {
       await api(`/sessions/${sid}/cancel`, { method: 'POST' });
@@ -764,8 +764,8 @@ export function App() {
     if (!current || deleting || busy) return;
     const sid=current.id;
     const revision = pairingRevision.current;
+    if (!setDeleting(sid, true)) return;
     try {
-      setDeleting(sid, true);
       await deleteSession(sid);
       if (revision !== pairingRevision.current) return;
       // Clear confirmed deletions even when the follow-up list request fails.

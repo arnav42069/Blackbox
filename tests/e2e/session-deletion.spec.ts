@@ -185,7 +185,20 @@ test('pending deletion protects the draft and restores editing on rejection', as
     await route.fulfill({ status: 409, json: { detail: 'Still in use' } });
   });
   try {
-    await confirmDeletion(page);
+    await page.getByRole('button', { name: 'Session tools' }).click();
+    const accept = async (dialog: import('@playwright/test').Dialog) => {
+      expect(dialog.type()).toBe('confirm');
+      await dialog.accept();
+    };
+    page.on('dialog', accept);
+    try {
+      await page.getByRole('button', { name: 'Delete session' }).evaluate((button: HTMLButtonElement) => {
+        button.click();
+        button.click();
+      });
+    } finally {
+      page.off('dialog', accept);
+    }
     await expect.poll(() => deletes).toBe(1);
     await expect(input).toBeDisabled({ timeout: 2000 });
     await expect(run).toBeDisabled();

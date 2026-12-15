@@ -461,7 +461,10 @@ test('synthetic stop locks while pending and recovers with a read only', async (
   await page.route('**/api/sessions/*', route =>
     route.fulfill({ status: 503, json: { detail: 'Synthetic stop read failure' } }), { times: 1 });
   try {
-    await stop.click();
+    await stop.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
     await expect.poll(() => writes).toBe(1);
     await expect(stop).toBeDisabled({ timeout: 1500 });
     await stop.evaluate(button => (button as HTMLButtonElement).click());
