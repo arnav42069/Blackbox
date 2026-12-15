@@ -1,22 +1,28 @@
 # BlackBox continuous development
 
 State: active
-Phase: 107 — Preserve newer edits during message confirmation
-Issue: draft-receipt-race
+Phase: 108 — Preserve new attachments after confirmation
+Issue: draft-preview-receipt
 Consecutive failures: 0
 Lease owner: 51bedb6f-ab8a-4968-b611-535ce2ee42d4
 Lease expires UTC: 2026-12-15T23:20:10Z
 
 ## Next prompt
 
-Submit a message and dispatch another text input before the pending state renders. Hold the mocked receipt. Verify a successful confirmation clears only the submitted draft and keeps newer text.
+Hold a mocked successful message receipt and synchronously drop another fixture image after submit. Check which images were sent and which previews remain. Release only submitted preview URLs, preserving later additions and session boundaries.
 
-## Phase 107 backlog
+## Phase 108 backlog
 
-Goal — never discard a newer edit when an earlier write succeeds.
-1. Confirmation deletes draft.current and clears text unconditionally even if input changed synchronously.
-2. Compare submitted text with the latest session draft and avoid clearing newer text. Preserve existing session and attachment isolation.
-3. Test a held success, normal confirmation and navigation. Separate backlog from prior review at b89a2d8: investigate conflicting header and dialog preference responses using mocks only. Preserve all safeguards and availability of disable controls.
+Goal — a successful submission must not discard newly added files.
+1. Confirmation calls clearImages even if the preview list changed before the pending render. Reproduce with distinct fixture filenames.
+2. Remove only confirmed image objects in the same session. Keep full cleanup on navigation and deletion.
+3. Test URL revocation, successful and rejected submissions, removal, session switching and existing draft recovery.
+
+Follow-up from b89a2d8 review: investigate concurrent preference responses using mocks only, preserving safeguards and available disable controls. Physical testing and release sign-off remain separate and deferred.
+
+## Phase 107 results
+
+Done in 599387c. Text confirmation clears only the draft matching the submitted message. Newer text remains editable.
 
 ## Phase 106 results
 
@@ -437,6 +443,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 599387c. npm run build, npm test (14) and Playwright confirmed submission, refresh failures and pending session isolation (4) passed. git diff --cached --check passed.
 
 Last verified code a616dcd. npm run build, npm test (14) and Playwright immediate text edit, preview removal, duplicate submission and pending session isolation (4) passed. git diff --cached --check passed.
 
