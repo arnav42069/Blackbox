@@ -63,7 +63,7 @@ function RecoveryButton({ label, recover }: { label: string; recover: (event: Mo
       setBusy(false);
     }
   }
-  return <button type="button" disabled={busy} aria-busy={busy} onClick={activate}>{label}</button>;
+  return <button type="button" aria-disabled={busy} aria-busy={busy} onClick={activate}>{label}</button>;
 }
 
 function useSessionPending(id?: string) {
@@ -132,6 +132,7 @@ export function App() {
   const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
   const [protocolWarning,setProtocolWarning]=useState('');
   const [dialog,setDialog]=useState('');
+  const sessionsToggle = useRef<HTMLButtonElement>(null);
   const settingsOpener = useRef<HTMLButtonElement>(null);
   const settingsRequest = useRef<symbol | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -717,6 +718,19 @@ export function App() {
       }
     }
   }
+  async function retryDeletedList(event: MouseEvent) {
+    const button = event.currentTarget as HTMLButtonElement;
+    const revision = pairingRevision.current;
+    const keyboard = event.detail === 0;
+    await restoreAfterDeletion(false);
+    if (!keyboard) return;
+    requestAnimationFrame(() => {
+      if (revision !== pairingRevision.current || button.isConnected || document.activeElement !== document.body) return;
+      const input = composer.current;
+      if (input && !input.disabled) input.focus();
+      else sessionsToggle.current?.focus();
+    });
+  }
   async function removeSession(){
     if (!current || deleting || busy) return;
     const sid=current.id;
@@ -819,7 +833,7 @@ export function App() {
   if(!authenticated)return <main class="pair-screen"><h1 class="wordmark">&gt; BLACKBOX_</h1><p>Open the one-use pairing link printed in the server terminal.</p><p>Expired link? Run <code>blackbox pair</code> to generate a new one.</p>{error&&<p role="alert" class="error">{error}</p>}<form onSubmit={e=>{e.preventDefault();pair(pairCode).then(()=>{setError('');setPairCode('');setAuthenticated(true);}).catch(e=>setError(String(e)));}}><label class="field">Pairing code<input value={pairCode} onInput={e=>setPairCode(e.currentTarget.value)} autoComplete="off"/></label><button class="primary">Pair tab</button></form></main>;
   return <main ref={workbench} class={`workbench ${prefs?.visual_effects?'effects':''}`}>
     <header class="topbar">
-      <button class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
+      <button ref={sessionsToggle} class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
       <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
       <label class="sr-only" for="model">Model</label><select ref={modelSelect} id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
@@ -938,7 +952,7 @@ export function App() {
             </div>}
             {!current && listReadError && <div class="banner error" role="alert">
               Session deleted. Could not refresh the session list. {listReadError}
-              <RecoveryButton label="Refresh session list" recover={() => restoreAfterDeletion(false)}/>
+              <RecoveryButton label="Refresh session list" recover={retryDeletedList}/>
             </div>}
             {current&&listReadError&&<div class="banner error" role="alert">Could not refresh the session list. {listReadError}
               <RecoveryButton key={current.id} label="Refresh session list" recover={e=>{

@@ -241,18 +241,21 @@ for (const empty of [true, false]) {
     await expect(input).toHaveValue('');
     const refresh = warning.getByRole('button', { name: 'Refresh session list' });
     try {
-      await refresh.click();
+      await refresh.press('Enter');
       await expect.poll(() => lists).toBe(2);
+      await expect(refresh).toBeFocused({ timeout: 1500 });
       await refresh.evaluate(button => (button as HTMLButtonElement).click());
       await expect(refresh).toBeDisabled({ timeout: 1500 });
     } finally {
       release();
     }
     await expect(warning).toContainText('Unavailable 2');
-    await refresh.click();
+    await expect(refresh).toBeFocused();
+    await refresh.press('Enter');
     await expect(warning).toHaveCount(0);
     if (empty) await expect(page.locator('.session-row')).toHaveCount(0);
     else await expect(input).toHaveValue('other draft');
+    await expect(empty ? page.getByRole('button', { name: 'Sessions', exact: true }) : input).toBeFocused();
     expect(lists).toBe(3);
     expect(deletes).toBe(1);
     expect(creates).toBe(0);
