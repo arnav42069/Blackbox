@@ -68,15 +68,21 @@ function RecoveryButton({ label, recover }: { label: string; recover: (event: Mo
 
 function useSessionPending(id?: string) {
   const [pendingIds, setPendingIds] = useState(new Set<string>());
-  function setPending(sid: string, pending: boolean) {
-    setPendingIds(previous => {
-      const next = new Set(previous);
-      if (pending) next.add(sid);
-      else next.delete(sid);
-      return next;
-    });
+  const latest = useRef(pendingIds);
+  function publish(next: Set<string>) {
+    latest.current = next;
+    setPendingIds(next);
   }
-  return [!!id && pendingIds.has(id), setPending, () => setPendingIds(new Set<string>())] as const;
+  function setPending(sid: string, pending: boolean) {
+    // A second submission can arrive before the disabled state renders.
+    if (latest.current.has(sid) === pending) return false;
+    const next = new Set(latest.current);
+    if (pending) next.add(sid);
+    else next.delete(sid);
+    publish(next);
+    return true;
+  }
+  return [!!id && pendingIds.has(id), setPending, () => publish(new Set<string>())] as const;
 }
 
 export function App() {
@@ -665,8 +671,9 @@ export function App() {
     }
     const revision = pairingRevision.current;
     const sid=current.id;
+    if (!setSending(sid, true)) return;
     clearMessageRefresh();
-    setError('');setSending(sid, true);
+    setError('');
     const form=new FormData();
     form.append('text',message);
     if (fromComposer && assessmentDraft.current[sid]) form.append('assessment_id', assessmentDraft.current[sid]);
@@ -822,7 +829,8 @@ export function App() {
     if(!current||busy||deleting||pendingModel)return;
     const revision = pairingRevision.current;
     const sid=current.id;
-    setSending(sid, true);setError('');
+    if (!setSending(sid, true)) return;
+    setError('');
     try {
       await retryMessage(sid);
       if (revision !== pairingRevision.current) return;

@@ -355,3 +355,24 @@ for (const status of [200, 409]) {
     expect(posts).toBe(1);
   });
 }
+
+test('same-turn composer submissions issue one write and allow explicit retry', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('only once');
+  let posts = 0;
+  await page.route('**/api/sessions/*/messages', route => {
+    posts++;
+    return route.fulfill({ status: 409, json: { detail: 'Fixture rejected' } });
+  });
+  const form = page.locator('form.composer');
+  await form.evaluate((node: HTMLFormElement) => {
+    node.requestSubmit();
+    node.requestSubmit();
+  });
+  await expect(page.getByRole('alert')).toContainText('Fixture rejected');
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('only once');
+  expect(posts).toBe(1);
+  await page.getByRole('button', { name: 'RUN', exact: true }).click();
+  await expect.poll(() => posts).toBe(2);
+});
