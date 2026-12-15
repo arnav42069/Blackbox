@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 97 — Recover from malformed startup preferences
-Issue: startup-preferences
+Phase: 98 — Restore focus after dismissing a Settings failure
+Issue: settings-error-focus
 Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
 ## Next prompt
 
-Return null and a partial object from GET /api/config, then valid fixture preferences. Verify an actionable reconnect alert, unavailable Settings and successful recovery.
+Give the Settings error dismiss button a specific accessible name and focus the available Settings opener after keyboard dismissal. Test pending saves and failure after Escape.
 
-## Phase 97 backlog
+## Phase 98 backlog
 
-Goal — avoid a permanently unavailable editor or a partial preferences write.
-1. Startup accepts arbitrary JSON and null leaves Settings disabled without recovery.
-2. Validate the flat preference shape using backend Preferences as evidence. Keep policy checks on the server.
-3. Test malformed startup, offline recovery, fresh pairing and save confirmations. Local verification in progress.
+Goal — keep keyboard navigation usable after a dismissed save fails.
+1. The generic Dismiss button disappears without moving keyboard focus.
+2. Follow other error controls and restore focus for keyboard activation only.
+3. Verify Enter removes the warning and focuses Settings, with pending retry unaffected. Local tests running.
+
+## Phase 97 results
+
+Done in c82dd45. Startup checks preference field types and offers reconnect after null or partial data. Server retains control of limits.
 
 ## Phase 96 results
 
@@ -397,6 +401,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c82dd45. npm run build, npm test (14), Playwright malformed preferences, startup outage, receipt and fresh pairing (4) passed. git diff --cached --check passed.
 
 Last verified code c751743. Reproduced enabled Settings during held configuration request. npm run build, npm test (14), Playwright fresh preferences, reconnect, expiry and receipt (4) passed. git diff --cached --check passed.
 
