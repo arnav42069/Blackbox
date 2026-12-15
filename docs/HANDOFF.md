@@ -1,25 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 94 — Keep pending saves scoped to the current pairing
-Issue: settings-lifetime
+Phase: 95 — Confirm saved preferences before applying them
+Issue: settings-receipt
 Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
-Phase 94 in progress. Isolated checkout recovered. Testing deferred success, conflict and expiry in settings-transport. No code published yet.
-
 ## Next prompt
 
-Hold a mocked Settings PATCH, close the dialog, and try to reopen it. Verify no second save is possible until settlement, preserve opener focus and allow reopening with the confirmed preferences. Test expiry before settlement.
+Mock null, incomplete and mismatched successful PATCH /api/config responses. Preserve edits and confirmed preferences, warn about uncertain delivery and test explicit retry with a matching receipt.
 
-## Phase 94 backlog
+## Phase 95 backlog
 
-Goal — a dismissed save cannot close a later dialog or apply obsolete preferences after pairing changes.
+Goal — avoid losing access to Settings after a malformed success.
+1. App currently replaces preferences with any JSON. The endpoint echoes the submitted flat preferences.
+2. Validate the receipt before applying it. Keep errors independent from other alerts.
+3. Test invalid responses, a reordered valid receipt, retry and dismissed saves. Follow up on stale preferences during pairing reload and concurrent preference writes.
 
-1. Pending flags are dialog-local and callbacks unconditionally close the current dialog. Reproduce with deferred fixture data.
-2. Track the pending request in App. Keep the opener focusable and report pending status. Invalidate on pairing expiry and prevent stale callbacks.
-3. Test success, failure and previous keyboard guards.
+## Phase 94 results
+
+Done in b89a2d8. App owns pending state and guards completion by identity. Escape keeps focus, retries remain available after failure and old responses cannot close a new dialog.
 
 ## Phase 93 results
 
@@ -388,6 +389,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code b89a2d8. Reproduced reopening before fix. npm run build, npm test (14), Playwright settings-transport pending and dismissed (4), strengthened expiry reopen check (1 rerun) passed. git diff --cached --check passed.
 
 Last verified code e99a7a9. Changed frontend/src/components/Dialogs.tsx and tests/e2e/settings-transport.spec.ts. Build and 14 units passed. Three browser tests passed for pending settings save, restored missing model and vision fallback. git diff --cached --check passed.
 
