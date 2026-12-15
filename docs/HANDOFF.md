@@ -1,24 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 95 — Confirm saved preferences before applying them
-Issue: settings-receipt
+Phase: 96 — Wait for fresh preferences when pairing again
+Issue: settings-reload
 Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
-Phase 95 in progress. Reproduced dialog loss on null acknowledgement at b89a2d8. Running full settings-transport suite against flat key and value comparison. No verified Phase 95 code yet.
-
 ## Next prompt
 
-Mock null, incomplete and mismatched successful PATCH /api/config responses. Preserve edits and confirmed preferences, warn about uncertain delivery and test explicit retry with a matching receipt.
+Clear old preferences at expiry and disable Settings until the configuration is loaded. Verify deferred GET after pairing, disconnected startup and explicit reconnect.
 
-## Phase 95 backlog
+## Phase 96 backlog
 
-Goal — avoid losing access to Settings after a malformed success.
-1. App currently replaces preferences with any JSON. The endpoint echoes the submitted flat preferences.
-2. Validate the receipt before applying it. Keep errors independent from other alerts.
-3. Test invalid responses, a reordered valid receipt, retry and dismissed saves. Follow up on stale preferences during pairing reload and concurrent preference writes.
+Goal — prevent edits based on obsolete preferences.
+1. Reproduced enabled Settings while re-pair configuration was held. App retains the old prefs.
+2. Clear preferences on expiry and reflect availability in the opener.
+3. Run fresh preferences, startup reconnect, dismissed expiry and receipt tests. Changes under local verification only.
+
+## Phase 95 results
+
+Done in cd4cf4e. A malformed success keeps the draft open and warns about uncertain delivery. Reordered matching keys are accepted.
 
 ## Phase 94 results
 
@@ -391,6 +393,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code cd4cf4e. Null receipt reproduced before fix. npm run build, npm test (14) and Playwright settings-transport (8) passed. git diff --cached --check passed.
 
 Last verified code b89a2d8. Reproduced reopening before fix. npm run build, npm test (14), Playwright settings-transport pending and dismissed (4), strengthened expiry reopen check (1 rerun) passed. git diff --cached --check passed.
 
