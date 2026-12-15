@@ -332,8 +332,10 @@ for (const label of ['Retry connection', 'Refresh models']) {
     await input.fill('keep this draft');
     const button = page.getByRole('button', { name: label, exact: true });
     try {
-      await button.click({ timeout: 3000 });
+      await button.press('Enter', { timeout: 3000 });
       await expect.poll(() => catalogs).toBe(2);
+      await expect(button).toBeFocused();
+      await expect(button).toHaveCSS('cursor', 'not-allowed');
       await button.evaluate(node => (node as HTMLButtonElement).click());
       await expect(button).toBeDisabled({ timeout: 1500 });
       await expect(page.getByText(/running backend lacks/)).toBeVisible({ timeout: 1500 });
@@ -341,6 +343,7 @@ for (const label of ['Retry connection', 'Refresh models']) {
       release();
     }
     await expect(button).toHaveCount(0);
+    await expect(page.getByLabel('Model', { exact: true })).toBeFocused();
     await expect(page.getByLabel('Model', { exact: true }).locator('option:enabled')).toHaveText('fixture:4b');
     await expect(input).toHaveValue('keep this draft');
     expect({ preflights, catalogs }).toEqual({ preflights: 2, catalogs: 2 });
