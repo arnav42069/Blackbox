@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 96 — Wait for fresh preferences when pairing again
-Issue: settings-reload
+Phase: 97 — Recover from malformed startup preferences
+Issue: startup-preferences
 Consecutive failures: 0
 Lease owner: 0ae952fe-7dc8-487b-8b31-80aa24672cd3
 Lease expires UTC: 2026-12-15T23:10:51Z
 
 ## Next prompt
 
-Clear old preferences at expiry and disable Settings until the configuration is loaded. Verify deferred GET after pairing, disconnected startup and explicit reconnect.
+Return null and a partial object from GET /api/config, then valid fixture preferences. Verify an actionable reconnect alert, unavailable Settings and successful recovery.
 
-## Phase 96 backlog
+## Phase 97 backlog
 
-Goal — prevent edits based on obsolete preferences.
-1. Reproduced enabled Settings while re-pair configuration was held. App retains the old prefs.
-2. Clear preferences on expiry and reflect availability in the opener.
-3. Run fresh preferences, startup reconnect, dismissed expiry and receipt tests. Changes under local verification only.
+Goal — avoid a permanently unavailable editor or a partial preferences write.
+1. Startup accepts arbitrary JSON and null leaves Settings disabled without recovery.
+2. Validate the flat preference shape using backend Preferences as evidence. Keep policy checks on the server.
+3. Test malformed startup, offline recovery, fresh pairing and save confirmations. Local verification in progress.
+
+## Phase 96 results
+
+Done in c751743. Expiry clears old preferences. Settings stays disabled during startup until preferences load.
 
 ## Phase 95 results
 
@@ -393,6 +397,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c751743. Reproduced enabled Settings during held configuration request. npm run build, npm test (14), Playwright fresh preferences, reconnect, expiry and receipt (4) passed. git diff --cached --check passed.
 
 Last verified code cd4cf4e. Null receipt reproduced before fix. npm run build, npm test (14) and Playwright settings-transport (8) passed. git diff --cached --check passed.
 
