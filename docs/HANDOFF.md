@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 136 — Protect newer preferences during reconnect
-Issue: protect-newer-preferences-during-reconnect
+Phase: 137 — Preserve confirmed fallback sessions on reconnect
+Issue: preserve-confirmed-fallback-sessions-on-reconnect
 Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
 ## Next prompt
 
-Hold the reconnect configuration GET, save a mocked visual preference and return the earlier snapshot. Verify the newer saved choice survives.
+Fail the automatic creation list refresh and detail reads, then return a nonempty list missing the confirmed ID. Keep the fallback row and retry without a second POST.
 
-## Phase 136 backlog
+## Phase 137 backlog
 
-Goal: keep confirmed preferences visible. Reconnect unconditionally applies a delayed configuration read.
-1. Guard application by preference identity.
-2. Test a mocked visual edit and existing preference recovery checks.
+Goal: keep newly saved sessions reachable. Reconnect rejects empty lists but accepts partial lists missing the known fallback row.
+1. Check the pending created ID before replacing rows.
+2. Verify complete list recovery, no replay and existing stale empty behavior.
+
+## Phase 136 results
+
+Done in ce9ca34. A delayed reconnect configuration cannot overwrite a newer saved preference. Mocked visual edit remained visible. Build, 14 unit and ten preference and reconnect browser tests passed. Diff check passed.
 
 ## Phase 135 results
 
@@ -552,6 +556,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code ce9ca34. Build, 14 unit and ten preference and reconnect browser tests passed.
 
 Last verified code d23fe1b. Build, 14 unit and seven browser tests passed.
 
