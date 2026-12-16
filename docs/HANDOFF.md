@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 206 — Edit required numeric preferences
-Issue: edit-required-numeric-preferences
+Phase: 207 — Validate numeric preference responses
+Issue: validate-numeric-preference-responses
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Keep cleared Context tokens, Tool budget and Retention days empty until retyped. Require all three before save and preserve nullable output tokens.
+Match numeric GET config checks to backend Preferences bounds. Exercise malformed startup and reconnect then recover with boundary values.
 
-## Phase 206 backlog
+## Phase 207 backlog
 
-Clearing a required number coerces the edit to zero. The new browser regression failed on the first cleared value.
-1. Preserve blank drafts and native validation focus.
-2. Verify no invalid PATCH and one numeric save after correction.
+Type checks alone accept impossible preferences and leave Settings unable to save.
+1. Reject out-of-range numbers before applying a response.
+2. Confirm Settings stays disabled until recovery and valid limits still load.
+
+## Phase 206 results
+
+Keep required Settings numbers blank while editing. Reproduced zero insertion on the prior UI. Build, 14 units and the new keyboard browser test passed with no invalid writes and one typed save.
 
 ## Phase 205 results
 
