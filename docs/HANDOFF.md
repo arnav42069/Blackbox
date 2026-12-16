@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 201 — Verify successful model check focus
-Issue: verify-successful-model-check-focus
+Phase: 202 — Integrated Settings recovery
+Issue: integrated-settings-recovery
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Extend settings-check-completion.spec.ts to cover success with a fixture model response. Verify focus survives catalog refresh both on Stop waiting and after moving to retention.
+Run all settings- browser specs plus composition-escape against the Phase 200 frontend in a fresh fixture. Check that cancellation, focus, retry and save recovery work together.
 
-## Phase 201 backlog
+## Phase 202 backlog
 
-The failure path now passes but successful checks also render metadata and refresh the catalog.
-1. Test both focus destinations under success and failure, including Escape.
-2. Verify Settings and startup checks on the shared read helper and record any remaining gaps.
+Earlier tests covered separate versions of the dialog.
+1. Run combined Settings and composition checks.
+2. Review results against startup and save behavior, leaving physical testing separate.
+
+## Phase 201 results
+
+Cover success and failure when a model check ends. All four browser cases passed on the 31b7dae frontend. The 52-case Settings and startup run also passed on the earlier timeout build.
 
 ## Phase 200 results
 
@@ -23,7 +27,7 @@ Restore focus after pending model controls disappear. Baseline ffd2486 lost focu
 
 ## Phase 199 results
 
-Bound Settings list reads using the workspace timeout. One baseline timeout failure on 2e0754e. Build, 14 units, mocked timeout, retry and cancellation passed. Full 52-case Settings and startup run in progress.
+Bound Settings list reads using the workspace timeout. One baseline timeout failure on 2e0754e. Build, 14 units, mocked timeout, retry and cancellation passed. All 52 Settings and startup cases passed on the timeout build.
 
 ## Phase 198 results
 
