@@ -1,15 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 189 — Keyboard return from automatic review
-Issue: automatic-review-docking
-Consecutive failures: 1
+Phase: 190 — Focus when Activity replaces Sessions
+Issue: drawer-switch
+Consecutive failures: 0
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
 ## Next prompt
 
-Verify automatic Activity focus recovery on docking and Enter/Escape dismissal. Use focusin inside the open Activity drawer to record a missing opener and prefer the pending review button on return. Preserve manual openers, outside focus and pending approval.
+At 390px hold the session messages POST during a local diagnostic request, open Sessions and focus Close. Release the request and check keyboard access when automatic Activity replaces Sessions. Restore the Sessions opener if its drawer loses focus to body. Keep approval pending.
+
+## Phase 190 backlog
+
+Goal: preserve keyboard navigation when an asynchronous approval hides a focused Sessions drawer. The drawer effect clears its source and returns early on a switch.
+1. Reproduce with drawer-switch.spec.ts using a held route and assert the opener receives focus.
+2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
+
+## Phase 189 results
+
+Record automatic Activity focus on entry. Return to review after dismissal or the toolbar on docking. Build, 14 units and 14 targeted browser checks across two batches passed, including external focus, keyboard dismissal, docking, pairing and immediate Escape.
 
 ## Phase 186 results
 
@@ -27,14 +37,6 @@ Goal: start a new pairing with no drawer carried over from a previous workspace.
 1. Exact prompt — Open Activity and Sessions separately at 390px, dispatch pairing expiry, use rePairFixture and assert each drawer starts closed. Reopen and verify Escape restores the opener.
 2. If reproduced, clear stale drawer and focus references on expiry. Preserve saved widths, automatic approval handling and normal keyboard behavior. Run the drawer and expiry checks.
 3. At 994f187 Activity stayed open after pairing again. Sessions passed. Expiry handler clears opener, lastPanelFocus, resizingTrigger and drawer. Build, 14 units and nine focused drawer and expiry tests passed. Expiry failure count reset to zero.
-
-## Phase 189 backlog — Keyboard return from automatic review
-
-Goal: keep a pending approval reachable when keyboard users close an automatically revealed Activity drawer. At 994f187 the new focus assertion after Close failed once. Existing coverage pressed the review button without checking its focus.
-1. Exact prompt — Restore focus to Awaiting approval on keyboard dismissal from inside automatic Activity. Preserve outside focus and manual opener behavior. Never activate approval.
-2. Verify Close and Escape at 390px, no focus theft on automatic reveal and approval still pending. Recheck manual drawer handling.
-
-3. Nine focused checks passed for the local dismissal-only version, but widening from 390 to 1440 while automatic Close had focus failed to focus the toolbar. New local approval-docking test and shared focusin solution under verification.
 
 ## Phase 185 results
 

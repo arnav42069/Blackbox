@@ -318,28 +318,31 @@ for (const [width, triggerName, region] of [
   });
 }
 
-test('pending review restores keyboard focus without granting approval', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByLabel('Message', { exact: true }).fill('Execute local diagnostics for memory.');
-  await page.getByRole('button', { name: 'RUN', exact: true }).click();
-  const close = page.getByLabel('Live activity', { exact: true }).getByRole('button', { name: 'Close' });
-  const approve = page.getByRole('button', { name: 'Approve once' });
-  await expect(approve).toBeVisible();
-  await expect(close).not.toBeFocused();
-  await close.press('Enter');
-  const review = page.getByRole('button', { name: 'Awaiting approval' });
-  await review.press('Enter');
-  await expect(close).toBeFocused();
-  await expect(approve).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeVisible();
-  await expect(review).toBeFocused();
-  await page.setViewportSize({width: 1440, height: 900});
-  await expect(page.locator('#review-approval')).toHaveCount(0);
-  await expect(approve).toBeVisible();
-  await expect(page.locator('.panel-toggle[aria-controls="workspace-activity"]')).toBeFocused({timeout: 1500});
-  await expect(approve).not.toBeFocused();
-});
+for (const key of ['Enter', 'Escape']) {
+  test('pending review restores keyboard focus without granting approval via ' + key, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByLabel('Message', { exact: true }).fill('Execute local diagnostics for memory.');
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    const close = page.getByLabel('Live activity', { exact: true }).getByRole('button', { name: 'Close' });
+    const approve = page.getByRole('button', { name: 'Approve once' });
+    await expect(approve).toBeVisible();
+    await expect(close).not.toBeFocused();
+    await close.press(key);
+    const review = page.getByRole('button', { name: 'Awaiting approval' });
+    await expect(review).toBeFocused();
+    await review.press('Enter');
+    await expect(close).toBeFocused();
+    await expect(approve).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(review).toBeVisible();
+    await expect(review).toBeFocused();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(page.locator('#review-approval')).toHaveCount(0);
+    await expect(approve).toBeVisible();
+    await expect(page.locator('.panel-toggle[aria-controls="workspace-activity"]')).toBeFocused({timeout: 1500});
+    await expect(approve).not.toBeFocused();
+  });
+}
 
 test('narrowing a docked Sessions panel recovers the focused row at its opener', async ({page}) => {
   const input = page.getByLabel('Message', {exact: true});

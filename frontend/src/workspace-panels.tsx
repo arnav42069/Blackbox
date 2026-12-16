@@ -97,7 +97,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   const widths = fit(layout, viewport);
   const lastPanelFocus = useRef<HTMLElement | null>(null);
   const resizingTrigger = useRef<HTMLButtonElement | null>(null);
-  const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
+  const opener = useRef<{ side: Side; trigger?: HTMLElement } | null>(null);
 
   function focusTrigger(side: Side, preferred?: HTMLElement) {
     // Edge and review buttons unmount while expanded. Prefer the same control
@@ -145,7 +145,7 @@ export function useWorkspacePanels(authenticated: boolean) {
       previous.focus({ preventScroll: true });
       if (document.activeElement === previous) return;
     }
-    focusTrigger(source.side, source.trigger);
+    focusTrigger(source.side, source.trigger ?? document.getElementById('review-approval') ?? undefined);
   }, [drawer]);
 
   useEffect(() => {
@@ -153,6 +153,11 @@ export function useWorkspacePanels(authenticated: boolean) {
       const target = event.target;
       lastPanelFocus.current = target instanceof HTMLElement && panes.current?.closest('.workbench')?.contains(target)
         && target.closest('#workspace-sessions, #workspace-activity, .panel-toggle, .panel-edge-open, .panel-grip') ? target : null;
+      // Automatic Activity has no opener. Restore focus only after the user
+      // enters it, including when docking hides the focused Close button.
+      if (!opener.current && lastPanelFocus.current?.closest('#workspace-activity.open')) {
+        opener.current = { side: 'activity' };
+      }
     }
     function forget() {
       // A responsive display:none may blur the row before resize runs.
