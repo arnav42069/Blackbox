@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 124 — Prevent duplicate disable submissions during verification
-Issue: duplicate-disable
+Phase: 125 — Check current preferences after an unconfirmed header change
+Issue: unconfirmed-disable
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
 ## Next prompt
 
-Hold Settings after a confirmed disable, activate disable again by keyboard, and ensure only one disable PATCH runs. Restore access if verification fails.
+Mock a standalone lost or malformed disable receipt. Re-read preferences before allowing Settings to submit stale values, without replaying a write.
 
-## Phase 124 backlog
+## Phase 125 backlog
 
-Goal: avoid duplicate requests that invalidate a pending read. Independent review found the header unlocks before verification.
-1. Announce verification after confirmation and guard repeated activation.
-2. Check both orders, failure recovery and pairing expiry.
+Goal: avoid stale edits. On a standalone failed disable, the header currently unlocks Settings using pre-write data.
+1. Reuse guarded read recovery on disable failure. Preserve any unrelated alert.
+2. Test lost and malformed receipts, unavailable reads, and confirmed disabled state.
+
+## Phase 124 results
+
+Done in fb1ea6c. Verification status and keyboard guard prevent duplicate submissions after a confirmed disable. Failed reads restore disable availability.
 
 ## Phase 123 results
 
@@ -504,6 +508,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code fb1ea6c. Build, 14 unit and five preference browser tests passed. git diff --cached --check passed.
 
 Last verified code 409c5c0. Build, 14 unit and five preference browser tests passed. git diff --cached --check passed.
 
