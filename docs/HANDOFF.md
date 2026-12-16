@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 139 — Retain recovery identity through detail failures
-Issue: retain-recovery-identity-through-detail-failures
+Phase: 140 — Prevent automatic creation after manual uncertainty
+Issue: prevent-automatic-creation-after-manual-uncertainty
 Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
-Phase 139 in progress. Reproduced the wrong active row on the second detail failure at 9c38c41. Testing a separate startup session ID with retry, explicit selection and pairing reset. No code milestone yet.
-
 ## Next prompt
 
-Extend the reordered reconnect fixture with another failed detail GET after the full list arrives. Verify a subsequent retry opens the same confirmed ID with no repeat POST.
+Fail configuration, lose a manual creation response, then reconnect to an empty list before and after dismissing the warning. Verify exactly one POST and explicit creation remains possible.
 
-## Phase 139 backlog
+## Phase 140 backlog
 
-Goal: preserve the intended session across repeated detail failures. Applying a valid list clears the pending list issue before selection succeeds.
-1. Track automatic creation recovery identity separately until successful selection or pairing reset.
-2. Test repeated detail failure, manual choice, and pairing expiry. Physical testing and release sign-off remain separate and deferred.
+Goal: avoid duplicate sessions. Independent review found reconnect still auto-creates after a lost manual write.
+1. Remember attempted creation independently of alert visibility for this pairing.
+2. Test both dismissal paths and allow intentional manual creation after recovery.
+
+## Phase 139 results
+
+Done in 4d82f8d. Repeated detail failures retain the saved session ID. The baseline chose the wrong row. Explicit selection and pairing reset supersede recovery. Build, 14 unit and six browser cases passed. Diff check passed.
 
 ## Phase 138 results
 
@@ -566,6 +568,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 4d82f8d. Build, 14 unit and six browser cases passed.
 
 Last verified code 173cfa2. Build, 14 unit and four browser cases passed.
 
