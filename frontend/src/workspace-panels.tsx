@@ -221,6 +221,10 @@ export function useWorkspacePanels(authenticated: boolean) {
       const next = pendingLayout.current;
       let warning = '';
       pendingLayout.current = null;
+      // A slow PUT may still commit. Keep later snapshots behind it.
+      const delayed = window.setTimeout(() => {
+        if (!signal.aborted) setLayoutWarning('Layout save is taking longer than expected. Changes may be lost on reload.');
+      }, 15000);
       try {
         await api('/workspace-layout', {
           method: 'PUT', body: JSON.stringify(next.value), keepalive: true, signal,
@@ -229,6 +233,8 @@ export function useWorkspacePanels(authenticated: boolean) {
         warning = next.local
           ? 'Layout saved in this browser only. Reloading may restore an older layout.'
           : 'Could not confirm the layout was saved. Changes may be lost on reload.';
+      } finally {
+        window.clearTimeout(delayed);
       }
       // Expiry detached this writer. A new pairing may already own the queue.
       if (signal.aborted) return;

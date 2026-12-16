@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 173 — Show delayed layout saves
-Issue: show-delayed-layout-saves
+Phase: 174 — Verify layout save confirmations
+Issue: verify-layout-save-confirmations
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Hold a PUT beyond 15 seconds and queue a resize. Show a nonblocking delayed status without cancelling or replaying the active write. Verify ordered settlement, expiry cleanup and no duplicate saves.
+Validate the layout returned by PUT against both submitted panels before clearing warnings. Simulate a malformed and a differing success response, then a valid response. Keep widths and never replay automatically.
 
-## Phase 173 backlog
+## Phase 174 backlog
 
-Goal: explain pending persistence when the layout writer stalls. Independent review confirmed the backend lacks revision checks so cancelling a PUT could allow an older write to land last.
-1. Add an informational timer scoped to the active writer.
-2. Exercise delayed success, queued updates and pairing expiry.
+Goal: avoid silent preference loss on a mismatched response. The backend returns the stored layout but the writer currently ignores the body on success.
+1. Compare validated widths and collapsed flags without relying on field order.
+2. Check accurate uncertainty messaging, recovery and coalesced saves.
+
+## Phase 173 results
+
+Show delayed save status after 15 seconds while keeping writes serialized. Build, 14 units, five browser tests and diff check passed including pending expiry and ordered completion.
 
 ## Phase 172 results
 

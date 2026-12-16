@@ -691,3 +691,39 @@ test('stalled layout read times out without cancelling the next save', async ({p
   }
   await expect(grip).toHaveAttribute('aria-valuenow', '240');
 });
+
+for (const expire of [false, true]) {
+  test('delayed layout save clears after ' + (expire ? 'pairing expiry' : 'ordered completion'), async ({page}) => {
+    await page.clock.install();
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const writes: number[] = [];
+    await page.route('**/api/workspace-layout', async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const snapshot = route.request().postDataJSON();
+      writes.push(snapshot.sessions.width);
+      if (writes.length === 1) await held;
+      await route.fulfill({json: snapshot});
+    });
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    const status = page.getByRole('status').filter({hasText: 'Layout save is taking longer'});
+    try {
+      await grip.press('ArrowRight');
+      await expect.poll(() => writes).toEqual([240]);
+      await grip.press('ArrowRight');
+      await page.clock.fastForward(16000);
+      await expect(status).toBeVisible();
+      await expect(grip).toBeFocused();
+      expect(writes).toEqual([240]);
+      if (expire) {
+        await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+        await page.locator('.session-row.active').click();
+        await rePairFixture(page);
+      }
+    } finally {
+      release();
+    }
+    await expect(status).toHaveCount(0);
+    expect(writes).toEqual(expire ? [240] : [240, 256]);
+  });
+}
