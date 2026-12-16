@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 200 — Keep focus after check completion
-Issue: keep-focus-after-check-completion
-Consecutive failures: 1
+Phase: 201 — Verify successful model check focus
+Issue: verify-successful-model-check-focus
+Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Hold the mocked model response while Stop waiting has focus. Release it and assert the check button takes focus only if the disappearing control was focused. Verify Escape and moved focus.
+Extend settings-check-completion.spec.ts to cover success with a fixture model response. Verify focus survives catalog refresh both on Stop waiting and after moving to retention.
 
-## Phase 200 backlog
+## Phase 201 backlog
 
-Stop waiting unmounts automatically on completion. Losing focus to body prevents the modal Escape listener from receiving key presses.
-1. Reproduce and restore keyboard access.
-2. Verify normal cancellation, moved focus and late completion. Finish Phase 199 broad verification.
-3. Baseline ffd2486 failed both completion focus assertions in one run. Local fix groups changing controls and messages in a stable container, then restores the check button only for a focused disappearing Stop waiting button. Tests underway.
+The failure path now passes but successful checks also render metadata and refresh the catalog.
+1. Test both focus destinations under success and failure, including Escape.
+2. Verify Settings and startup checks on the shared read helper and record any remaining gaps.
+
+## Phase 200 results
+
+Restore focus after pending model controls disappear. Baseline ffd2486 lost focus in both cases once. Build, 14 units and seven browser cases passed after grouping dynamic content and recovering displaced focus.
 
 ## Phase 199 results
 

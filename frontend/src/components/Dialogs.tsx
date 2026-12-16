@@ -105,6 +105,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const profileRequest = useRef<AbortController | null>(null);
   const probeRequest = useRef<AbortController | null>(null);
   const probeButton = useRef<HTMLButtonElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
   const restoreProbeFocus = useRef(false);
   useLayoutEffect(() => () => {
     profileRequest.current?.abort();
@@ -186,6 +187,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       setProbeError(String(err));
     } finally {
       if (probeRequest.current === request) {
+        restoreProbeFocus.current = document.activeElement === stopButton.current;
         probeRequest.current = null;
         setProbing(false);
       }
@@ -199,9 +201,11 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     <small class="field">Probe model <code>{probeTarget}</code></small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
     <button type="button" ref={probeButton} disabled={probing} onClick={runProbe}>Probe capabilities</button>
-    {probing && <button type="button" onClick={stopWaiting}>Stop waiting</button>}
-    {probe&&<p role="status">{probe}</p>}
-    {probeError && <p role="alert" class="error">{probeError}</p>}
+    <div>
+      {probing && <button type="button" ref={stopButton} onClick={stopWaiting}>Stop waiting</button>}
+      {probe&&<p role="status">{probe}</p>}
+      {probeError && <p role="alert" class="error">{probeError}</p>}
+    </div>
     <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision === true).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
     <label class="field">HTTP requests per second<input type="number" min="1" max="5" value={value.http_rate} onInput={e=>change('http_rate',Number(e.currentTarget.value))}/></label>
