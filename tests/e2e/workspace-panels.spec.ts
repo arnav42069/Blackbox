@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from './helpers';
+import { test, expect, rePairFixture } from './helpers';
 
 async function bounds(locator: Locator) {
   const box = await locator.boundingBox();
@@ -439,4 +439,33 @@ test('docking keeps visible session focus and replaces a hidden Close target', a
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(target === close ? toggle : row).toBeFocused();
   }
+});
+
+test('pairing expiry discards queued layout saves and frees the new pairing', async ({page}) => {
+  const widths: number[] = [];
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    widths.push(route.request().postDataJSON().sessions.width);
+    if (widths.length === 1) await held;
+    await route.fulfill({json: {}});
+  });
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  try {
+    await grip.press('ArrowRight');
+    await expect.poll(() => widths).toEqual([240]);
+    await grip.press('ArrowRight');
+    await expect(grip).toHaveAttribute('aria-valuenow', '256');
+    await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+    await page.locator('.session-row.active').click();
+    await rePairFixture(page);
+    await expect(grip).toHaveAttribute('aria-valuenow', '224');
+    await grip.press('ArrowLeft');
+    await expect.poll(() => widths).toEqual([240, 208]);
+  } finally {
+    release();
+  }
+  await grip.press('ArrowLeft');
+  await expect.poll(() => widths).toEqual([240, 208, 192]);
 });

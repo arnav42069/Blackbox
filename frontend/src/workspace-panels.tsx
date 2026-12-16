@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { api } from './api';
+import { api, pairingExpiredEvent } from './api';
 
 type Side = 'sessions' | 'activity';
 type Panel = { width: number; collapsed: boolean };
@@ -84,6 +84,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   const [viewport, setViewport] = useState(() => document.documentElement.clientWidth);
   const [drawer, setDrawer] = useState<Side | null>(null);
   const layoutRef = useRef(layout);
+  const pairing = useRef<AbortController | null>(null);
   const requests = useRef<Promise<unknown>>(Promise.resolve());
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
@@ -188,16 +189,33 @@ export function useWorkspacePanels(authenticated: boolean) {
     return () => window.removeEventListener('keydown', dismiss);
   }, [drawer]);
 
+  useEffect(() => {
+    function expire() {
+      pairing.current?.abort();
+      pairing.current = null;
+      requests.current = Promise.resolve();
+      revisions.current++;
+    }
+    window.addEventListener(pairingExpiredEvent, expire);
+    return () => window.removeEventListener(pairingExpiredEvent, expire);
+  }, []);
+
   function saveRemote(value: Layout) {
-    requests.current = requests.current.then(() => api('/workspace-layout', {
-      method: 'PUT', body: JSON.stringify(value), keepalive: true,
-    })).catch(() => { /* Browser storage remains available on older servers. */ });
+    if (!authenticated) return;
+    const {signal} = pairing.current ??= new AbortController();
+    requests.current = requests.current.then(() => {
+      if (signal.aborted) return;
+      return api('/workspace-layout', {
+        method: 'PUT', body: JSON.stringify(value), keepalive: true, signal,
+      });
+    }).catch(() => { /* Browser storage remains available on older servers. */ });
   }
   useEffect(() => {
     if (!authenticated) return;
+    const {signal} = pairing.current ??= new AbortController();
     const revision = revisions.current;
     let cancelled = false;
-    api('/workspace-layout').then(value => {
+    api('/workspace-layout', {signal}).then(value => {
       if (cancelled || revision !== revisions.current) return;
       const saved = readLayout(value);
       if (saved) {

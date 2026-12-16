@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 163 — Isolate layout saves by pairing
-Issue: isolate-layout-saves-by-pairing
+Phase: 164 — Coalesce slow layout writes
+Issue: coalesce-slow-layout-writes
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Hold a layout PUT, queue a second resize and expire pairing. Re-pair and save a fresh width. Ensure the old queued layout is never sent and cannot block the new pairing.
+Hold the first PUT while multiple keyboard resizes change both sides. Send only the latest complete layout after settlement including when the first response fails.
 
-## Phase 163 backlog
+## Phase 164 backlog
 
-Goal: prevent stale preferences crossing pairings. saveRemote chains api calls that resolve credentials only when the previous PUT finishes.
-1. Invalidate queued saves synchronously on pairing expiry and detach the old queue.
-2. Verify with held PUT, re-pair and keyboard resize tests.
+Goal: keep layout persistence bounded. One chained promise and network call per keypress can accumulate stale intermediate widths on a slow connection.
+1. Keep one active request and one latest pending snapshot per pairing.
+2. Verify final widths, failure recovery and expiry isolation.
+
+## Phase 163 results
+
+Discard queued layout saves at pairing expiry and cancel stale layout requests. Build, 14 units and three browser checks passed including held writes across re-pairing. Diff check passed.
 
 ## Phase 162 results
 
