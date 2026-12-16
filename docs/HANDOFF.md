@@ -18,6 +18,14 @@ Goal: preserve keyboard navigation when an asynchronous approval hides a focused
 2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
 3. At 97701be the approval appeared but the Sessions opener was inactive. The fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, 14 units and five drawer-switch, approval-docking and drawer-escape cases passed. Manual switch and integrated verification remain open.
 
+4. Manual switches in both directions and outside focus coverage added locally. Build and unit checks completed. Combined drawer, approval docking and workspace panel tests running.
+
+## Phase 191 backlog — Preserve edits during text composition
+
+Goal: cancelling input method composition must not also close Settings or a workspace drawer. Composer Enter and divider keyboard handlers check isComposing, but global Escape and the modal Escape handler do not.
+1. Exact prompt — Dispatch composing and already-cancelled Escape in Settings with an unsaved retention edit and in the composer with a drawer open. Verify focus, values and visibility persist, then verify ordinary Escape still dismisses.
+2. Check other Escape listeners for the same gap, protect drag previews and disclosures, and run regression coverage. Synthetic events do not substitute for hardware IME verification.
+
 ## Phase 189 results
 
 Record automatic Activity focus on entry. Return to review after dismissal or the toolbar on docking. Build, 14 units and 14 targeted browser checks across two batches passed, including external focus, keyboard dismissal, docking, pairing and immediate Escape.
