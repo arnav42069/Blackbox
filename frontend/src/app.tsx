@@ -202,8 +202,10 @@ export function App() {
     // Moving a keyed row can blur it even when the same button survives.
     const row = focusedSession.current;
     focusedSession.current = null;
-    if (row?.isConnected && row.getClientRects().length && document.activeElement === document.body) {
-      row.focus({preventScroll: true});
+    if (!row?.isConnected || !row.getClientRects().length) return;
+    if (document.activeElement === document.body) row.focus({preventScroll: true});
+    if (document.activeElement === row) {
+      row.scrollIntoView({block: 'nearest', inline: 'nearest'});
     }
   }, [sessions]);
   const [current,setCurrent]=useState<any>(null);

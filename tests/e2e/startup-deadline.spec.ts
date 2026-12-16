@@ -715,6 +715,9 @@ test('session reorder keeps keyboard focus and current selection by identity', a
     const list = (await (await route.fetch()).json()).slice(0, 2);
     list[0].title = 'First fixture';
     list[1].title = 'Second fixture';
+    list.splice(1, 0, ...Array.from({length: 50}, (_, i) => ({
+      ...list[0], id: 'filler-' + i, title: 'Other session ' + i
+    })));
     if (++reads % 2 === 0) list.reverse();
     await gate;
     await route.fulfill({json: list});
@@ -726,9 +729,9 @@ test('session reorder keeps keyboard focus and current selection by identity', a
   await page.getByRole('button', {name: '+ New session'}).click();
   const check = page.getByRole('button', {name: 'Check saved sessions'});
   const target = rows.filter({hasText: 'Second fixture'});
-  for (const read of [2, 3, 4]) {
+  for (const read of [2, 3, 4, 5, 6]) {
     gate = new Promise<void>(resolve => { release = resolve; });
-    const focus = read === 3 ? page.getByLabel('Message', {exact: true}) : target;
+    const focus = read === 4 ? page.getByLabel('Message', {exact: true}) : target;
     try {
       await check.click();
       await expect.poll(() => reads).toBe(read);
@@ -736,9 +739,10 @@ test('session reorder keeps keyboard focus and current selection by identity', a
     } finally {
       release();
     }
-    await expect(rows.first()).toContainText(read === 3 ? 'First fixture' : 'Second fixture');
+    await expect(rows.first()).toContainText(read % 2 ? 'First fixture' : 'Second fixture');
     await expect(current).toContainText('First fixture');
     await expect(focus).toBeFocused();
+    if (focus === target) await expect(target).toBeInViewport({ratio: 0.95});
   }
   await page.keyboard.press('Enter');
   await expect(current).toContainText('Second fixture');

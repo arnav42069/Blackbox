@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 153 — Keep moved session focus visible
-Issue: keep-moved-session-focus-visible
+Phase: 154 — Recover focus when a session disappears
+Issue: recover-focus-when-a-session-disappears
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Expand the reorder fixture with enough rows to move the focused session off screen in either direction. Ensure it remains in view without scrolling for composer focus.
+Simulate a check removing a focused inactive row while retaining the active session. Focus the visible Sessions landmark if the browser lost focus. Verify Enter cannot activate a replacement and Tab resumes navigation.
 
-## Phase 153 backlog
+## Phase 154 backlog
 
-Goal: keep the keyboard target visible. The session panel scrolls independently and restored focus currently prevents scrolling.
-1. Exercise a long list and measure visibility in both directions.
-2. Reveal the retained target only when it still owns focus and verify Enter.
+Goal: avoid losing keyboard position when a keyed button is detached. Current effect exits on disconnection.
+1. Use a non-action fallback within the visible panel only on lost focus.
+2. Test removal, no accidental action and deletion regressions.
+
+## Phase 153 results
+
+Reveal the focused session after a long list reorders. Reproduced an offscreen focused row before the fix. Build, 14 units, 4 browser tests and diff check passed.
 
 ## Phase 152 results
 
