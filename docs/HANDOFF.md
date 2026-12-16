@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 156 — Verify session focus recovery in narrow drawers
-Issue: verify-session-focus-recovery-in-narrow-drawers
+Phase: 157 — Recover keyboard focus on responsive panel changes
+Issue: recover-keyboard-focus-on-responsive-panel-changes
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Run disappearing-row recovery at 390px with a delayed check. Open the drawer before release, then assert panel focus, Tab to Close, Escape to opener and no duplicate submission.
+Focus a docked session row then resize to 390px. Reproduce lost focus before implementing restoration to a visible Sessions opener. Ensure composer focus is undisturbed.
 
-## Phase 156 backlog
+## Phase 157 backlog
 
-Goal: preserve keyboard escape after list changes on narrow layouts. Desktop fallback tests omit the drawer-only Close control and opener restoration.
-1. Cover a delayed read while the drawer is open.
-2. Verify focus restoration and retained draft without new writes.
+Goal: keep keyboard users oriented during resize. The viewport effect handles open drawers becoming docked but CSS hides docked panels on narrowing without restoring focus.
+1. Reproduce with a browser test and preserve the draft.
+2. If confirmed, restore only lost panel focus and test both sides and unrelated focus.
+
+## Phase 156 results
+
+Verify focus recovery across desktop and narrow Sessions layouts. Both browser cases passed including Escape, draft retention and one creation request. Diff check passed. Physical checks remain deferred.
 
 ## Phase 155 results
 

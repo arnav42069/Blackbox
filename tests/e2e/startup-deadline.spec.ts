@@ -748,45 +748,62 @@ test('session reorder keeps keyboard focus and current selection by identity', a
   await expect(current).toContainText('Second fixture');
 });
 
-test('a disappearing focused row returns keyboard navigation to the Sessions panel', async ({page}) => {
-  let release!: () => void;
-  const held = new Promise<void>(resolve => { release = resolve; });
-  let posts = 0, reads = 0;
-  await page.route('**/api/sessions', async route => {
-    if (route.request().method() === 'POST') {
-      posts++;
-      return route.abort('connectionreset');
+for (const mode of ['desktop', 'drawer']) {
+  test('a disappearing focused row returns keyboard navigation to the Sessions panel in ' + mode, async ({page}) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let posts = 0, reads = 0;
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        return route.abort('connectionreset');
+      }
+      const list = (await (await route.fetch()).json()).slice(0, 2);
+      list[0].title = 'Open fixture';
+      if (++reads === 1) return route.fulfill({json: list});
+      await held;
+      await route.fulfill({json: list.slice(0, 1)});
+    });
+    await page.reload();
+    const rows = page.locator('.session-row');
+    await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+    const add = page.getByRole('button', {name: '+ New session'});
+    const input = page.getByLabel('Message', {exact: true});
+    await input.fill('retained draft');
+    await add.click();
+    try {
+      await page.getByRole('button', {name: 'Check saved sessions'}).press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      if (mode === 'drawer') {
+        await page.setViewportSize({width: 390, height: 844});
+        await page.getByRole('button', {name: 'Open Sessions', exact: true}).press('Enter');
+        await expect(page.locator('.sessions .drawer-close')).toBeFocused();
+      }
+      await rows.last().focus();
+    } finally {
+      release();
     }
-    const list = (await (await route.fetch()).json()).slice(0, 2);
-    list[0].title = 'Open fixture';
-    if (++reads === 1) return route.fulfill({json: list});
-    await held;
-    await route.fulfill({json: list.slice(0, 1)});
+    await expect(rows).toHaveCount(1);
+    const panel = page.locator('#workspace-sessions');
+    await expect(panel).toBeFocused();
+    await expect(panel).toHaveCSS('outline-style', 'solid');
+    await expect(panel).toHaveCSS('outline-offset', '-4px');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    if (mode === 'drawer') {
+      await expect(panel.getByRole('button', {name: 'Close'})).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', {name: 'Open Sessions', exact: true})).toBeFocused();
+      await expect(input).toHaveValue('retained draft');
+      expect(posts).toBe(1);
+      return;
+    }
+    await expect(add).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(rows.first()).toBeFocused();
+    await expect(rows.first()).toHaveCSS('outline-style', 'solid');
+    await expect(rows.first()).toHaveCSS('outline-offset', '-4px');
+    await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+    expect(posts).toBe(1);
   });
-  await page.reload();
-  const rows = page.locator('.session-row');
-  await expect(rows.first()).toHaveAttribute('aria-current', 'true');
-  const add = page.getByRole('button', {name: '+ New session'});
-  await add.click();
-  try {
-    await page.getByRole('button', {name: 'Check saved sessions'}).press('Enter');
-    await expect.poll(() => reads).toBe(2);
-    await rows.last().focus();
-  } finally {
-    release();
-  }
-  await expect(rows).toHaveCount(1);
-  const panel = page.locator('#workspace-sessions');
-  await expect(panel).toBeFocused();
-  await expect(panel).toHaveCSS('outline-style', 'solid');
-  await expect(panel).toHaveCSS('outline-offset', '-4px');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await expect(add).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(rows.first()).toBeFocused();
-  await expect(rows.first()).toHaveCSS('outline-style', 'solid');
-  await expect(rows.first()).toHaveCSS('outline-offset', '-4px');
-  await expect(rows.first()).toHaveAttribute('aria-current', 'true');
-  expect(posts).toBe(1);
-});
+}
