@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
+Phase 135 in progress. Both configuration failure orders passed. One keyboard focus regression in the first batch at 730b873 plus local changes. Retesting deferred notice clearing. If interrupted retain the reconnect button until session selection settles.
+
 ## Next prompt
 
 Hold configuration on reconnect and choose a different session. Verify configuration errors remain recoverable across navigation and retry keeps the current draft.
