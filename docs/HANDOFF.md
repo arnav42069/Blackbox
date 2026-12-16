@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 159 — Choose visible panel controls at tablet widths
-Issue: choose-visible-panel-controls-at-tablet-widths
+Phase: 160 — Recover focus when a resize handle disappears
+Issue: recover-focus-when-a-resize-handle-disappears
 Consecutive failures: 0
 Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
 Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
-Test desktop activity focus narrowing to 844px, phone edge moving to tablet, and both toolbar toggles narrowing to phone. Restore only when the focused control becomes hidden.
+Focus each docked keyboard separator and narrow until CSS hides it. Restore its visible panel opener and verify keyboard operation without changing saved widths.
 
-## Phase 159 backlog
+## Phase 160 backlog
 
-Goal: keep panel access on tablet. At 720–1099px CSS hides the activity edge and shows its toolbar toggle even though activity is a drawer.
-1. Share visible trigger lookup for drawer dismissal and responsive focus recovery.
-2. Verify desktop, tablet and phone transitions and pending approval isolation.
+Goal: avoid dropping keyboard focus when separators disappear. The tracked selectors exclude panel-grip even though it has tabIndex and aria-controls.
+1. Include focused resize handles in responsive recovery.
+2. Test each handle plus keyboard sizing and existing drawer navigation.
+
+## Phase 159 results
+
+Choose a visible panel opener across phone and tablet widths. Fixed phone review button priority and corrected the tablet accessible-name assumption. Build, 14 units and 5 focused browser checks passed after fixes. Diff check passed.
 
 ## Phase 158 results
 

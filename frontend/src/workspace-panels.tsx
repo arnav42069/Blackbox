@@ -93,6 +93,18 @@ export function useWorkspacePanels(authenticated: boolean) {
   const previousViewport = useRef(viewport);
   const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
 
+  function focusTrigger(side: Side, preferred?: HTMLElement) {
+    // Edge and review buttons unmount while expanded. Prefer the same control
+    // when it returns, then fall back to a visible toggle for this panel.
+    const triggers = panes.current?.closest('.workbench')?.querySelectorAll<HTMLButtonElement>(
+      `button[aria-controls="workspace-${side}"]`,
+    );
+    const visible = Array.from(triggers ?? []).filter(button => button.getClientRects().length);
+    const target = visible.find(button => button === preferred ||
+      (button.id && button.id === preferred?.id)) ?? visible.find(button => button.matches('.panel-toggle, .panel-edge-open')) ?? visible[0];
+    target?.focus({ preventScroll: true });
+  }
+
   useLayoutEffect(() => {
     // Automatic approval reveals must leave the user's current focus alone.
     const source = opener.current;
@@ -105,22 +117,14 @@ export function useWorkspacePanels(authenticated: boolean) {
     opener.current = null;
     if (drawer || (document.activeElement !== document.body && !panel?.contains(document.activeElement))) return;
 
-    // Edge and review buttons unmount while expanded. Prefer the same control
-    // when it returns, then fall back to a visible toggle for this panel.
-    const triggers = panes.current?.closest('.workbench')?.querySelectorAll<HTMLButtonElement>(
-      `button[aria-controls="workspace-${source.side}"]`,
-    );
-    const visible = Array.from(triggers ?? []).filter(button => button.getClientRects().length);
-    const target = visible.find(button => button === source.trigger ||
-      (button.id && button.id === source.trigger.id)) ?? visible[0];
-    target?.focus({ preventScroll: true });
+    focusTrigger(source.side, source.trigger);
   }, [drawer]);
 
   useEffect(() => {
     function remember(event: FocusEvent) {
       const target = event.target;
-      lastPanelFocus.current = target instanceof HTMLElement && panes.current?.contains(target)
-        && target.closest('#workspace-sessions, #workspace-activity') ? target : null;
+      lastPanelFocus.current = target instanceof HTMLElement && panes.current?.closest('.workbench')?.contains(target)
+        && target.closest('#workspace-sessions, #workspace-activity, .panel-toggle, .panel-edge-open') ? target : null;
     }
     function forget() {
       // A responsive display:none may blur the row before resize runs.
@@ -139,23 +143,13 @@ export function useWorkspacePanels(authenticated: boolean) {
     const edge = resizingEdge.current;
     resizingEdge.current = null;
     if (drawer || document.querySelector('[role="dialog"]')) return;
-    if (edge && !edge.isConnected && document.activeElement === document.body) {
-      const side = sides.find(side => edge.id === `open-${side}-edge`);
-      if (side && !docked(side, before) && docked(side, viewport)) {
-        panes.current?.closest('.workbench')?.querySelector<HTMLButtonElement>(
-          `.panel-toggle[aria-controls="workspace-${side}"]`,
-        )?.focus({preventScroll: true});
-      }
-      return;
-    }
-    const focused = lastPanelFocus.current;
-    if (!focused?.isConnected) return;
+    const focused = edge ?? lastPanelFocus.current;
+    if (!focused || focused.getClientRects().length) return;
     if (document.activeElement !== document.body && document.activeElement !== focused) return;
-    for (const side of sides) {
-      if (docked(side, before) && !docked(side, viewport) && focused.closest(`#workspace-${side}`)) {
-        panes.current?.querySelector<HTMLButtonElement>(`#open-${side}-edge`)?.focus({preventScroll: true});
-      }
-    }
+    const side = sides.find(side => focused.getAttribute('aria-controls') === `workspace-${side}`
+      || (focused.isConnected && docked(side, before) && !docked(side, viewport)
+        && focused.closest(`#workspace-${side}`)));
+    if (side) focusTrigger(side);
   }, [viewport]);
 
   useEffect(() => {

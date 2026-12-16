@@ -350,23 +350,25 @@ test('narrowing a docked workspace keeps composer focus', async ({page}) => {
   await expect(input).toHaveValue('keep editing');
 });
 
-test('narrowing a docked activity panel leaves approval pending', async ({page}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.getByLabel('Message', {exact: true}).fill('Execute local diagnostics for memory.');
-  await page.getByRole('button', {name: 'RUN', exact: true}).click();
-  const approve = page.getByRole('button', {name: 'Approve once'});
-  await expect(approve).toBeVisible();
-  await approve.focus();
-  await page.setViewportSize({width: 390, height: 844});
-  const opener = page.getByRole('button', {name: 'Open Live Activity', exact: true});
-  await expect(opener).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(approve).toBeVisible();
-  await expect(page.locator('.activity .drawer-close')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(opener).toBeFocused();
-  await expect(page.getByRole('button', {name: 'Awaiting approval'})).toBeVisible();
-});
+for (const width of [390, 844]) {
+  test('narrowing a docked activity panel leaves approval pending at ' + width, async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.getByLabel('Message', {exact: true}).fill('Execute local diagnostics for memory.');
+    await page.getByRole('button', {name: 'RUN', exact: true}).click();
+    const approve = page.getByRole('button', {name: 'Approve once'});
+    await expect(approve).toBeVisible();
+    await approve.focus();
+    await page.setViewportSize({width, height: 844});
+    const opener = page.locator(width === 390 ? '#open-activity-edge' : '.panel-toggle[aria-controls="workspace-activity"]');
+    await expect(opener).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(approve).toBeVisible();
+    await expect(page.locator('.activity .drawer-close')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await expect(page.locator('.chat .pane-title')).toContainText('Awaiting approval');
+  });
+}
 
 for (const side of ['sessions', 'activity']) {
   test('widening restores the removed edge opener to the toolbar for ' + side, async ({page}) => {
@@ -381,5 +383,18 @@ for (const side of ['sessions', 'activity']) {
     const toggle = page.locator('.panel-toggle[aria-controls="workspace-' + side + '"]');
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+}
+
+for (const side of ['sessions', 'activity']) {
+  test('phone and tablet transfer focus to a visible control for ' + side, async ({page}) => {
+    await page.setViewportSize({width: 844, height: 390});
+    const toggle = page.locator('.panel-toggle[aria-controls="workspace-' + side + '"]');
+    const edge = page.locator('#open-' + side + '-edge');
+    await toggle.focus();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(edge).toBeFocused();
+    await page.setViewportSize({width: 844, height: 390});
+    await expect(toggle).toBeFocused();
   });
 }
