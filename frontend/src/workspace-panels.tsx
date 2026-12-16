@@ -372,7 +372,7 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     workspace.viewport - chatMinimum - other - (other ? 2 : 1) * dividerSize);
 
   useLayoutEffect(() => {
-    // A drag uses the viewport geometry captured at pointer down.
+    // A drag uses the panel geometry captured at pointer down.
     const state = drag.current;
     if (!state) return;
     drag.current = undefined;
@@ -383,7 +383,7 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
       paint(panes, workspace.fittedWidths());
     }
     if (state.handle.hasPointerCapture(state.pointer)) state.handle.releasePointerCapture(state.pointer);
-  }, [workspace.viewport]);
+  }, [workspace.viewport, width, other]);
 
   function start(event: JSX.TargetedPointerEvent<HTMLDivElement>) {
     const panes = workspace.panes.current;

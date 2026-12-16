@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 180 — Invalidate drag previews when panel geometry changes
-Issue: invalidate-drag-previews-when-panel-geometry-changes
+Phase: 181 — Cancel divider previews with Escape
+Issue: cancel-divider-previews-with-escape
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Hold a layout retry during a divider drag. Resolve it with different fitted widths and verify the restored layout wins without a stale pointer write. Test keyboard sizing during drag too.
+During an active pointer drag press Escape and release. Restore original widths, clear resize state, preserve drawer and dialog Escape handling outside drags, and verify no save.
 
-## Phase 180 backlog
+## Phase 181 backlog
 
-Goal: preserve a newer applied layout. The divider captures both widths but invalidates only on viewport changes.
-1. Cancel a drag when either fitted width changes.
-2. Verify late reads and keyboard edits prevent old pointer release from overwriting geometry.
+Goal: let users abandon a drag before releasing. Divider handlers currently handle pointer cancellation but ignore Escape.
+1. Share cancellation cleanup and bind Escape only during a drag.
+2. Test both directions, no writes and existing drawer shortcuts.
+
+## Phase 180 results
+
+Cancel stale drag geometry on keyboard edits and restored widths. Build, 14 units and six browser checks passed including touch and responsive resizing. Diff check passed.
 
 ## Phase 179 results
 

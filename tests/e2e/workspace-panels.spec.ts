@@ -955,3 +955,48 @@ for (const side of ['sessions', 'activity']) {
     await expect.poll(() => writes).toBe(1);
   });
 }
+
+for (const source of ['keyboard', 'read']) {
+  test('new panel geometry supersedes pointer preview after ' + source, async ({page}) => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let reads = 0;
+    const writes: number[] = [];
+    await page.route('**/api/workspace-layout', async route => {
+      if (route.request().method() === 'PUT') {
+        const value = route.request().postDataJSON();
+        writes.push(value.sessions.width);
+        return route.fulfill({json: value});
+      }
+      if (++reads === 1) return route.fulfill({status: 500, json: {}});
+      await held;
+      await route.fulfill({json: {
+        sessions: {width: 224, collapsed: false}, activity: {width: 410, collapsed: false},
+      }});
+    });
+    if (source === 'read') {
+      await page.reload();
+      await page.getByRole('button', {name: 'Retry layout read'}).click();
+      await expect.poll(() => reads).toBe(2);
+    }
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    const box = await bounds(grip);
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + 100);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x + 50, box.y + 100);
+      await expect(page.locator('.panes')).toHaveAttribute('data-resizing', 'true');
+      if (source === 'keyboard') await grip.press('ArrowRight');
+      else release();
+      await expect(page.locator('.panes')).not.toHaveAttribute('data-resizing', 'true');
+    } finally {
+      release();
+      await page.mouse.up();
+    }
+    await expect(grip).toHaveAttribute('aria-valuenow', source === 'keyboard' ? '240' : '224');
+    await expect(page.getByRole('separator', {name: 'Resize Live Activity'}))
+      .toHaveAttribute('aria-valuenow', source === 'keyboard' ? '340' : '410');
+    await expect.poll(() => writes).toEqual(source === 'keyboard' ? [240] : []);
+  });
+}
