@@ -723,7 +723,7 @@ export function App() {
         applySessionList(list);
         if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
         else if (!creationAttempted.current) await create(true);
-        else setStartupError('');
+        else setStartupError('No sessions appeared in this check. Reconnect to check again before creating another session.');
       } catch (error) {
         if (disposed) return;
         setCheckingCatalog(false);

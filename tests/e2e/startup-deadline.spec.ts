@@ -358,12 +358,19 @@ for (const dismiss of [false, true]) {
     await expect(warning).toBeVisible();
     if (dismiss) await page.getByRole('button', {name: 'Dismiss creation error'}).click();
     await retry.press('Enter');
-    await expect(retry).toHaveCount(0);
+    await expect(page.getByText(/No sessions appeared in this check/)).toBeVisible();
+    await expect(retry).toBeFocused();
     await expect(add).toBeEnabled();
     expect([lists, posts]).toEqual([1, 1]);
     await expect(warning).toHaveCount(dismiss ? 0 : 1);
-    await add.click();
+    if (dismiss) {
+      await retry.press('Enter');
+      await expect(page.getByLabel('Message', {exact: true})).toBeFocused();
+    } else {
+      await add.click();
+    }
     await expect(page.locator('.session-row.active')).toHaveCount(1);
-    expect(posts).toBe(2);
+    await expect(retry).toHaveCount(0);
+    expect(posts).toBe(dismiss ? 1 : 2);
   });
 }
