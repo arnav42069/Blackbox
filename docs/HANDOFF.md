@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 126 — Expose conflicting disable and settings outcomes
-Issue: disable-conflict-feedback
+Phase: 127 — Preserve keyboard focus after preference recovery
+Issue: preference-retry-focus
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
-Phase 126 in progress. Local conflict warning and direct and retry scenarios under test with the preference and Settings suites. No pass claimed until verification.
-
 ## Next prompt
 
-Return enabled preferences from the mock verification after a confirmed disable and overlapping Settings save. Warn explicitly, retain disable access and clear the warning after a confirmed correction.
+Use keyboard recovery after a failed preference check. Restore focus to Settings on success only if focus remained on the disappearing retry action.
 
-## Phase 126 backlog
+## Phase 127 backlog
 
-Goal: avoid silent conflicts. A newer save may supersede the disable despite a successful response.
-1. Show the verified state even after a failed read and retry.
-2. Verify one write per explicit action and clearing on confirmed correction. Keep all capability changes mocked.
+Goal: keyboard users can resume editing without losing their place. The successful retry currently removes the focused button.
+1. Guard focus transfer by input method and current focus.
+2. Test retained focus, navigation away and duplicate activation.
+
+## Phase 126 results
+
+Done in 84acb6d. Verified conflicts warn after immediate and retried reads. An explicit correction clears the warning without automatic replay.
 
 ## Phase 125 results
 
@@ -514,6 +516,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 84acb6d. Build, 14 unit tests and all 19 preference and Settings transport browser tests passed. git diff --cached --check passed.
 
 Last verified code 7a31a52. Build, 14 unit and eight browser preference tests passed. git diff --cached --check passed.
 
