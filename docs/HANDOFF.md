@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 118 — Keep saved session checks from interrupting creation
-Issue: creation-check-pending
+Phase: 119 — Recover automatic session creation without replay
+Issue: startup-create-recovery
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-Hold a second creation refresh after a lost response. Prevent keyboard activation of Check saved sessions during creation and verify the saved fallback row survives a failed refresh.
+Simulate lost automatic creation responses at startup and after reconnect. Offer the saved session check and verify an empty read never causes another write.
 
-## Phase 118 backlog
+## Phase 119 backlog
 
-Goal: keep confirmed sessions reachable. Independent review found that a second read supersedes the creation refresh.
-1. Guard the read and expose disabled state during creation.
-2. Verify one GET, two intentional POSTs and re-enabled recovery after failure.
+Goal: avoid duplicate sessions. Reconnect currently calls create again on an empty list.
+1. Route automatic write failures to creation recovery and retire any prior reconnect action.
+2. Test initial load and reconnect with one POST each and verify ordinary startup read retries.
+
+## Phase 118 results
+
+Done in 144d185. Guarded both keyboard activation and check entry during creation. Failed refresh retains its saved row.
 
 ## Phase 117 results
 
@@ -480,6 +484,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 144d185. Build, 14 unit and 20 session creation browser tests passed. git diff --cached --check passed.
 
 Last verified code 568add3. Frontend build, 14 unit tests and six session creation browser tests passed. git diff --cached --check passed.
 
