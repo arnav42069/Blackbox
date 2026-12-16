@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 186 — Verify integrated panel recovery
 Issue: verify-integrated-panel-recovery
 Consecutive failures: 0
-Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
-Lease expires UTC: 2026-12-16T16:21:13Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Run the complete workspace-panels Playwright spec in an isolated fixture and the workspace_layout backend integration filter. Diagnose regressions without weakening assertions. Record actual coverage and remaining gaps.
+Run the complete workspace-panels Playwright spec in an isolated fixture with the local QA Python and a fresh report directory. Diagnose regressions without weakening assertions. Record actual coverage and remaining gaps.
 
 ## Phase 186 backlog
 
 Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
-1. Check backend layout storage and error handling.
-2. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
+1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
+2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
 
 ## Phase 185 results
 
