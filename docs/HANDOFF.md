@@ -4,8 +4,8 @@ State: active
 Phase: 134 — Keep newer navigation during workspace reconnect
 Issue: reconnect-selection-order
 Consecutive failures: 0
-Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
-Lease expires UTC: 2026-12-16T01:30:09Z
+Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
+Lease expires UTC: 2026-12-16T06:00:40Z
 
 ## Next prompt
 
