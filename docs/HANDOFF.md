@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
+Phase 139 in progress. Reproduced the wrong active row on the second detail failure at 9c38c41. Testing a separate startup session ID with retry, explicit selection and pairing reset. No code milestone yet.
+
 ## Next prompt
 
 Extend the reordered reconnect fixture with another failed detail GET after the full list arrives. Verify a subsequent retry opens the same confirmed ID with no repeat POST.
