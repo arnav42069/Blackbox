@@ -420,3 +420,30 @@ test('confirmed submission preserves a newer edit before pending render', async 
   await page.locator('.session-row.active').click();
   await expect(input).toHaveValue('next draft');
 });
+
+test('re-pairing hides previous session content until fresh selection', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('private fixture draft');
+  await page.route('**/api/sessions/*', route => route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+  await page.locator('.session-row.active').click();
+  await expect(input).toBeHidden();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  const pairing = rePairFixture(page);
+  try {
+    await expect(input).toBeVisible();
+    await expect(input).toBeDisabled({ timeout: 1500 });
+    await expect(input).toHaveValue('');
+    await expect(page.locator('.session-row')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'RUN', exact: true })).toBeDisabled();
+  } finally {
+    release();
+    await pairing;
+  }
+  await expect(input).toHaveValue('private fixture draft');
+  await expect(input).toBeEditable();
+});

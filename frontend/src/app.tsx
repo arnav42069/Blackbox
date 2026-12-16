@@ -257,6 +257,18 @@ export function App() {
       setPendingModels({});
       setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
+      // Restore text only after a fresh session selection, never during bootstrap.
+      setText('');
+      setCurrent(null);
+      setSessions([]);
+      setEvents([]);
+      transition.current = null;
+      setModels([]);
+      setConnected(false);
+      setConnection('Checking Ollama…');
+      setDependencyMessages([]);
+      setProtocolWarning('');
+      setRelease(null);
       clearImages();
       clearExport();
       currentID.current='';
