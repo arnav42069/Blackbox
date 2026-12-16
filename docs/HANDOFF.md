@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 4495d2c4-7d92-4b90-a1fc-1c0123ef716d
 Lease expires UTC: 2026-12-16T06:30:17Z
 
+Phase 147 in progress. Baseline fixture reproduced the missing saved row after a newer message refresh superseded creation. Testing earlier receipt tracking, deletion and the 200-row limit.
+
 ## Next prompt
 
 Hold a confirmed creation list GET, supersede it with a background list missing the new ID and fail the detail GET. Verify the saved row stays reachable and later complete results deduplicate it without another creation.
