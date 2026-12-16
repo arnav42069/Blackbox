@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 119 — Recover automatic session creation without replay
-Issue: startup-create-recovery
+Phase: 120 — Preserve keyboard focus when reconnect becomes read recovery
+Issue: reconnect-creation-focus
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-Simulate lost automatic creation responses at startup and after reconnect. Offer the saved session check and verify an empty read never causes another write.
+After a keyboard reconnect loses its creation response, transfer focus to Check saved sessions only if the user stayed on Reconnect.
 
-## Phase 119 backlog
+## Phase 120 backlog
 
-Goal: avoid duplicate sessions. Reconnect currently calls create again on an empty list.
-1. Route automatic write failures to creation recovery and retire any prior reconnect action.
-2. Test initial load and reconnect with one POST each and verify ordinary startup read retries.
+Goal: keep recovery keyboard accessible. The reconnect button unmounts on creation failure.
+1. Restore focus when the original retry still has it.
+2. Test focus transfer and navigation away during a delayed response.
+
+## Phase 119 results
+
+Done in ee007ee. Startup creation failures now offer read-only verification even after reconnect. Empty checks never posted again in both paths.
 
 ## Phase 118 results
 
@@ -484,6 +488,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code ee007ee. Build, 14 unit tests and 14 browser tests covering startup and recovery passed. git diff --cached --check passed.
 
 Last verified code 144d185. Build, 14 unit and 20 session creation browser tests passed. git diff --cached --check passed.
 
