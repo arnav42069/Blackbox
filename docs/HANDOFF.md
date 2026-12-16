@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 186 — Verify integrated panel recovery
 Issue: docking-focus
 Consecutive failures: 0
-Lease owner: e2985d54-ba22-4684-99e2-ca0604dfe44e
-Lease expires UTC: 2026-12-16T16:30:06Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
