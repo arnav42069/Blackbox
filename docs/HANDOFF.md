@@ -4,8 +4,8 @@ State: active
 Phase: 195 — Integrated Settings keyboard recovery
 Issue: settings-integration
 Consecutive failures: 0
-Lease owner: e808589a-3292-4bed-bfb8-c83dd0b287a8
-Lease expires UTC: 2026-12-16T17:00:08Z
+Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
+Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
@@ -14,6 +14,7 @@ Build the latest frontend. Run settings-transport, settings-focus, settings-pend
 ## Phase 195 backlog
 
 Goal: verify keyboard recovery with the final combined changes. Earlier batches ran on different builds.
+Recovered completed isolated build at e7a00db. All 14 units and 20 integrated browser tests passed.
 1. Verify all Settings transport outcomes together including expiry and pending writes.
 2. Verify stacked Escape, focus return and draft preservation together. Record failures without weakening assertions. Physical IME testing remains separate.
 
