@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 139 — Retain recovery identity through detail failures
 Issue: retain-recovery-identity-through-detail-failures
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
+Lease expires UTC: 2026-12-16T06:10:29Z
 
 ## Next prompt
 
