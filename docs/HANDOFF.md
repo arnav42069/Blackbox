@@ -4,8 +4,8 @@ State: active
 Phase: 178 — Keep focus when restored settings collapse a panel
 Issue: keep-focus-when-restored-settings-collapse-a-panel
 Consecutive failures: 0
-Lease owner: b51d43d1-72a4-4ef0-b758-aa4f14451ea7
-Lease expires UTC: 2026-12-16T12:00:05Z
+Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
+Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
