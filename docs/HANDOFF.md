@@ -3,7 +3,7 @@
 State: active
 Phase: 186 — Verify integrated panel recovery
 Issue: verify-integrated-panel-recovery
-Consecutive failures: 0
+Consecutive failures: 2
 Lease owner: e2985d54-ba22-4684-99e2-ca0604dfe44e
 Lease expires UTC: 2026-12-16T16:30:06Z
 
@@ -16,6 +16,7 @@ Run the complete workspace-panels Playwright spec in an isolated fixture with th
 Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
 1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
 2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
+3. Initial suite at aa1563f failed Sessions Escape at 390px. A focused regression in local drawer-escape.spec.ts reproduced Escape before effect registration. Move the dismissal listener into a layout effect before drawer focus then run both specs. Original full run still in progress.
 
 ## Phase 185 results
 
