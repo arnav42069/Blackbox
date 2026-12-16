@@ -117,6 +117,9 @@ export function useWorkspacePanels(authenticated: boolean) {
     opener.current = null;
     if (drawer || (document.activeElement !== document.body && !panel?.contains(document.activeElement))) return;
 
+    // Docking closes drawer mode without necessarily hiding its content.
+    const active = document.activeElement;
+    if (active && panel?.contains(active) && active.getClientRects().length) return;
     focusTrigger(source.side, source.trigger);
   }, [drawer]);
 

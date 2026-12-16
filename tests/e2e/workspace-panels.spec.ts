@@ -419,3 +419,19 @@ for (const side of ['sessions', 'activity']) {
     await expect(grip).toHaveAttribute('aria-valuenow', width!);
   });
 }
+
+test('docking keeps visible session focus and replaces a hidden Close target', async ({page}) => {
+  const row = page.locator('.session-row.active');
+  const toggle = page.locator('.panel-toggle[aria-controls="workspace-sessions"]');
+  const close = page.locator('.sessions .drawer-close');
+  for (const target of [close, row]) {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('#open-sessions-edge').press('Enter');
+    await expect(close).toBeFocused();
+    await target.focus();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(close).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(target === close ? toggle : row).toBeFocused();
+  }
+});

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 161 — Preserve focused drawer content on docking
-Issue: preserve-focused-drawer-content-on-docking
+Phase: 162 — Keep pending review reachable on widening
+Issue: keep-pending-review-reachable-on-widening
 Consecutive failures: 0
 Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
 Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
-Open Sessions on phone, focus a session row and widen to desktop. Keep the visible row focused while still restoring focus when Close disappears.
+With a fixture approval pending, focus Awaiting approval after closing Activity on phone and widen to desktop. Restore focus to the Activity toolbar when the review button unmounts. Never focus a consent action automatically.
 
-## Phase 161 backlog
+## Phase 162 backlog
 
-Goal: avoid moving keyboard users out of a panel that remains visible. Drawer cleanup currently restores the opener even for a surviving focused child.
-1. Skip opener restoration when panel focus survives docking.
-2. Verify row retention, hidden Close fallback and ordinary Escape.
+Goal: preserve keyboard position without approving. The review button disappears on docking and the resize capture currently considers only edge buttons.
+1. Reproduce the lost review focus and include the review trigger in resize capture.
+2. Verify pending state, composer isolation and existing Escape tests.
+
+## Phase 161 results
+
+Keep focus inside a drawer when its focused row remains visible after docking. Build, 14 units, 3 browser checks covering docking, Escape and pending review plus diff check passed.
 
 ## Phase 160 results
 
