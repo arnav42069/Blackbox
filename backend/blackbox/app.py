@@ -195,13 +195,18 @@ def create_app(settings: Settings | None = None, transport=None):
         return settings.prefs.model_dump()
 
     layout_file = settings.config_dir / 'workspace-layout.json'
+    layout_limit = 64 * 1024
 
     @app.get("/api/workspace-layout")
     async def get_workspace_layout():
         try:
             if not stat.S_ISREG(layout_file.stat().st_mode):
                 raise ValueError("Invalid layout file")
-            saved = WorkspaceLayout.model_validate_json(layout_file.read_bytes())
+            with layout_file.open("rb") as stream:
+                raw = stream.read(layout_limit + 1)
+            if len(raw) > layout_limit:
+                raise ValueError("Oversized layout")
+            saved = WorkspaceLayout.model_validate_json(raw)
         except FileNotFoundError:
             return None
         except (OSError, ValueError):

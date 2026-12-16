@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 169 — Bound saved layout reads
-Issue: bound-saved-layout-reads
+Phase: 170 — Explain layout persistence failures
+Issue: explain-layout-persistence-failures
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Limit the layout reader to 64 KiB plus one byte. Reject oversized files without modifying them and verify normal layouts still load.
+Inspect browser and server save paths. Add a nonblocking accessible notice for a failed latest layout PUT, distinguish local fallback from unavailable storage, and clear on success or expiry. Test held failures and normal recovery.
 
-## Phase 169 backlog
+## Phase 170 backlog
 
-Goal: avoid loading arbitrarily large damaged preferences into memory on every startup. The layout has four scalar fields but GET reads the entire file.
-1. Bound reads with room for pretty-printed preferences.
-2. Test the exact boundary, oversized input and preservation.
+Goal: tell users when resized panels may revert on reload. saveRemote and saveLocal both swallow failures and server reads supersede local preferences.
+1. Surface only current failures without exposing server details or interrupting keyboard focus.
+2. Verify local availability, newer saves, re-pair and no automatic retries.
+
+## Phase 169 results
+
+Bound preference reads at 64 KiB. Four layout integration tests and diff check passed including exact boundary, oversized preservation and valid width extremes.
 
 ## Phase 168 results
 

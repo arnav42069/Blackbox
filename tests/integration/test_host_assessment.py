@@ -141,3 +141,17 @@ async def test_workspace_layout_write_failure_preserves_previous_value(client, m
 
     assert (await client.put(path, json=changed)).status_code == 200
     assert (await client.get(path)).json() == changed
+
+
+async def test_workspace_layout_read_size_limit(app, client):
+    path = '/api/workspace-layout'
+    layout = app.state.settings.config_dir / 'workspace-layout.json'
+    value = {'sessions': {'width': 500, 'collapsed': False},
+             'activity': {'width': 200, 'collapsed': True}}
+    assert (await client.put(path, json=value)).status_code == 200
+    boundary = layout.read_bytes().ljust(65536)
+    layout.write_bytes(boundary)
+    assert (await client.get(path)).json() == value
+    layout.write_bytes(boundary + b' ')
+    assert (await client.get(path)).status_code == 500
+    assert layout.read_bytes() == boundary + b' '
