@@ -1,24 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 113 — Offer read-only recovery for confirmed creation
-Issue: creation-list-retry
+Phase: 114 — Protect dismissed creation refresh notices
+Issue: creation-retry-lifetime
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
-Phase 113 in progress. Separate confirmed refresh warnings from uncertain creation. Verifying failed retry, recovery, expiry and keyboard focus. No Phase 113 code published yet.
-
 ## Next prompt
 
-After confirmed creation and a failed or stale list GET, offer Refresh session list. Retry only the list, keep selection and drafts, and retire the notice after a verified list includes the new ID.
+Hold a confirmed creation list retry. Repeat activation, dismiss its warning and release a delayed failure. Verify no duplicate read, no recreated notice, no additional POST and intact draft.
 
-## Phase 113 backlog
+## Phase 114 backlog
 
-Goal — restore the list without creating another session.
-1. The confirmed creation warning currently offers only dismissal and shares state with uncertain writes.
-2. Track the confirmed ID separately. Guard repeated retries and ignore old results after expiry or dismissal.
-3. Test one POST, failed retry, successful retry, keyboard focus and uncertain creation warnings.
+Goal — a dismissed recovery warning stays dismissed while unrelated delivery warnings remain available.
+1. The confirmed creation retry has an identity check, but current tests settle it before dismissal.
+2. Verify overlapping activation and delayed failure against local fixtures, including an unrelated uncertain creation.
+3. Preserve drafts, keyboard focus, request counts and isolation. Fix only reproduced gaps.
+
+## Phase 113 results
+
+Done in 7206434. Confirmed creation refresh errors offer guarded GET-only recovery and no longer replace uncertain write warnings. Verified list membership retires the notice.
 
 ## Phase 112 results
 
@@ -463,6 +465,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 7206434. npm run build, npm test (14) and Playwright creation, navigation, uncertainty and expiry (8) passed. git diff --cached --check passed.
 
 Last verified code e5fed7c. Baseline empty response lacked recovery. npm run build, npm test (14) and Playwright confirmed message lists, navigation, creation and deletion recovery (8) passed. git diff --cached --check passed.
 
