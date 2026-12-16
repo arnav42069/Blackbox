@@ -1,24 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 122 — Prevent stale preferences after concurrent updates
-Issue: preference-response-order
+Phase: 123 — Retry preference verification without resubmitting changes
+Issue: preference-read-retry
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
-Phase 122 in progress. Baseline both orders lacked a verification read. Local reconciliation passed build, 14 units and 3 browser checks. Code pending failure and pairing coverage. Resume from the prompt if unavailable.
-
 ## Next prompt
 
-Using mock responses only, delay the header disable response across a Settings save. Verify whether stale preferences replace newer changes, then test the reverse order. Preserve disable availability and all approval safeguards.
+Offer a read-only retry after an offline or malformed verification. Double activate and assert one extra GET, no PATCH and Settings restored.
 
-## Phase 122 backlog
+## Phase 123 backlog
 
-Goal: display the authoritative local preferences after concurrent changes. Review of b89a2d8 found the header applies responses directly while dialog saves separately update preferences.
-1. Reproduce with mocked configuration and harmless visual preference changes. Never enable capabilities on a live host.
-2. If confirmed, reconcile overlapping responses with a fresh read. Test pairing expiry, read failure and both completion orders. Keep disable available.
-Physical checks and release sign-off remain separate and deferred.
+Goal: recover without reloading and losing drafts. Failed checks currently require a reload.
+1. Add guarded read recovery and test offline and malformed results.
+2. Follow up on independent review of repeated disable during reconciliation. Preserve disable access on failure.
+
+## Phase 122 results
+
+Done in 8a852cc. Both completion orders now reconcile from a fresh read. Pairing expiration clears request ownership. Mocks isolated all writes.
 
 ## Phase 121 results
 
@@ -499,6 +500,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 8a852cc. Build, 14 unit tests and five preference browser cases passed. Earlier seven-case batch included re-pairing and pending saves. git diff --cached --check passed.
 
 Last verified code c78da6e. Build, 14 unit tests and four browser tests covering lost responses passed. git diff --cached --check passed.
 
