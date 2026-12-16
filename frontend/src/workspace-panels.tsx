@@ -124,7 +124,7 @@ export function useWorkspacePanels(authenticated: boolean) {
     function remember(event: FocusEvent) {
       const target = event.target;
       lastPanelFocus.current = target instanceof HTMLElement && panes.current?.closest('.workbench')?.contains(target)
-        && target.closest('#workspace-sessions, #workspace-activity, .panel-toggle, .panel-edge-open') ? target : null;
+        && target.closest('#workspace-sessions, #workspace-activity, .panel-toggle, .panel-edge-open, .panel-grip') ? target : null;
     }
     function forget() {
       // A responsive display:none may blur the row before resize runs.

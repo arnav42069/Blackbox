@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 160 — Recover focus when a resize handle disappears
-Issue: recover-focus-when-a-resize-handle-disappears
+Phase: 161 — Preserve focused drawer content on docking
+Issue: preserve-focused-drawer-content-on-docking
 Consecutive failures: 0
 Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
 Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
-Focus each docked keyboard separator and narrow until CSS hides it. Restore its visible panel opener and verify keyboard operation without changing saved widths.
+Open Sessions on phone, focus a session row and widen to desktop. Keep the visible row focused while still restoring focus when Close disappears.
 
-## Phase 160 backlog
+## Phase 161 backlog
 
-Goal: avoid dropping keyboard focus when separators disappear. The tracked selectors exclude panel-grip even though it has tabIndex and aria-controls.
-1. Include focused resize handles in responsive recovery.
-2. Test each handle plus keyboard sizing and existing drawer navigation.
+Goal: avoid moving keyboard users out of a panel that remains visible. Drawer cleanup currently restores the opener even for a surviving focused child.
+1. Skip opener restoration when panel focus survives docking.
+2. Verify row retention, hidden Close fallback and ordinary Escape.
+
+## Phase 160 results
+
+Restore the visible panel control when a focused resize handle disappears. Build, 14 units, 8 browser tests including width preservation and diff check passed.
 
 ## Phase 159 results
 

@@ -398,3 +398,24 @@ for (const side of ['sessions', 'activity']) {
     await expect(toggle).toBeFocused();
   });
 }
+
+for (const side of ['sessions', 'activity']) {
+  test('hidden resize handle returns focus without changing width for ' + side, async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const grip = page.locator('.panel-divider-' + side + ' .panel-grip');
+    const width = await grip.getAttribute('aria-valuenow');
+    await grip.focus();
+    await expect(grip).toBeFocused();
+    await page.setViewportSize({width: side === 'sessions' ? 390 : 844, height: 844});
+    await expect(grip).toBeHidden();
+    const opener = page.locator(side === 'sessions' ? '#open-sessions-edge' : '.panel-toggle[aria-controls="workspace-activity"]');
+    await expect(opener).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#workspace-' + side + ' .drawer-close')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(grip).toBeVisible();
+    await expect(grip).toHaveAttribute('aria-valuenow', width!);
+  });
+}
