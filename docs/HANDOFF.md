@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 155 — Protect session keyboard outlines from clipping
-Issue: protect-session-keyboard-outlines-from-clipping
+Phase: 156 — Verify session focus recovery in narrow drawers
+Issue: verify-session-focus-recovery-in-narrow-drawers
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Inset focus-visible outlines on session rows and the Sessions landmark. Check computed focus outlines after keyboard navigation at the scroll boundary and panel recovery.
+Run disappearing-row recovery at 390px with a delayed check. Open the drawer before release, then assert panel focus, Tab to Close, Escape to opener and no duplicate submission.
 
-## Phase 155 backlog
+## Phase 156 backlog
 
-Goal: show the full keyboard indicator. The global 2px positive offset lies outside full-width rows in an overflow container.
-1. Scope inset outlines to Sessions.
-2. Test keyboard focus geometry and existing drawer navigation.
+Goal: preserve keyboard escape after list changes on narrow layouts. Desktop fallback tests omit the drawer-only Close control and opener restoration.
+1. Cover a delayed read while the drawer is open.
+2. Verify focus restoration and retained draft without new writes.
+
+## Phase 155 results
+
+Inset Sessions focus outlines within clipped containers. Build, 14 units, 5 browser tests including computed styles and responsive drawer navigation and diff check passed.
 
 ## Phase 154 results
 

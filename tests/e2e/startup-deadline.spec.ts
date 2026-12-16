@@ -769,17 +769,24 @@ test('a disappearing focused row returns keyboard navigation to the Sessions pan
   const add = page.getByRole('button', {name: '+ New session'});
   await add.click();
   try {
-    await page.getByRole('button', {name: 'Check saved sessions'}).click();
+    await page.getByRole('button', {name: 'Check saved sessions'}).press('Enter');
     await expect.poll(() => reads).toBe(2);
     await rows.last().focus();
   } finally {
     release();
   }
   await expect(rows).toHaveCount(1);
-  await expect(page.locator('#workspace-sessions')).toBeFocused();
+  const panel = page.locator('#workspace-sessions');
+  await expect(panel).toBeFocused();
+  await expect(panel).toHaveCSS('outline-style', 'solid');
+  await expect(panel).toHaveCSS('outline-offset', '-4px');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await expect(add).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(rows.first()).toBeFocused();
+  await expect(rows.first()).toHaveCSS('outline-style', 'solid');
+  await expect(rows.first()).toHaveCSS('outline-offset', '-4px');
   await expect(rows.first()).toHaveAttribute('aria-current', 'true');
   expect(posts).toBe(1);
 });

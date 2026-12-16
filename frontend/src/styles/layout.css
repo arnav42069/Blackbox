@@ -12,6 +12,7 @@
 .session-list,.activity-log { flex:1; min-height:0; }
 .session-list { display:flex; flex-direction:column; overflow:auto; }
 .session-list > * { flex-shrink:0; }
+.sessions:focus-visible,.session-row:focus-visible { outline-offset:-4px; }
 .session-list,.activity-log,.transcript { overscroll-behavior-y:contain; }
 .sessions { grid-column:1; grid-row:1; }
 .activity { grid-column:5; grid-row:1; }
