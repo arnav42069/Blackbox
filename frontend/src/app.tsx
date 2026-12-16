@@ -584,10 +584,15 @@ export function App() {
       if (!value.trim()) delete assessmentDraft.current[current.id];
     }
   }
-  function clearImages() {
-    setInputError(null);
-    pendingImages.current.forEach(image=>URL.revokeObjectURL(image.url));
-    replaceImages([]);
+  function clearImages(submitted?: DraftImage[]) {
+    // A receipt only covers the exact preview objects in its request.
+    const retained: DraftImage[] = [];
+    for (const image of pendingImages.current) {
+      if (!submitted || submitted.includes(image)) URL.revokeObjectURL(image.url);
+      else retained.push(image);
+    }
+    if (!retained.length) setInputError(null);
+    replaceImages(retained);
   }
   function resumeEditing(event:MouseEvent) {
     // Keyboard and assistive clicks have no pointer click count.
@@ -687,7 +692,7 @@ export function App() {
         delete assessmentDraft.current[sid];
         if(currentID.current===sid){
           if (unchanged) setText('');
-          clearImages();
+          clearImages(attachments);
         }
       }
       await refreshAfterMessage(sid);

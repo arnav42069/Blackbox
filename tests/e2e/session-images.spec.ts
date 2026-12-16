@@ -776,3 +776,49 @@ test('immediate submit excludes a just removed attachment', async ({ page }) => 
   await expect(page.locator('.attachment img')).toHaveCount(1);
   await expect(page.getByAltText('Preview second.png')).toBeVisible();
 });
+
+for (const confirmed of [true, false]) {
+  test('later preview survives ' + (confirmed ? 'confirmation' : 'rejection'), async ({ page }) => {
+    const revoked = await page.evaluateHandle(() => {
+      const urls: string[] = [];
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = url => { urls.push(url); revoke(url); };
+      return urls;
+    });
+    const first = await attach(page);
+    const original = await first.getAttribute('src');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let files: string[] = [];
+    await page.route('**/api/sessions/*/messages', async route => {
+      const body = route.request().postDataBuffer()?.toString('latin1') ?? '';
+      files = Array.from(body.matchAll(/filename="([^"]+)"/g), match => match[1]);
+      await held;
+      await route.fulfill(confirmed ? { json: { run_id: 'fixture' } } :
+        { status: 409, json: { detail: 'Fixture rejected' } });
+    });
+    const input = page.getByLabel('Message', { exact: true });
+    const later = page.getByAltText('Preview later.png');
+    try {
+      await input.evaluate((node: HTMLTextAreaElement, png) => {
+        node.form!.requestSubmit();
+        const data = new DataTransfer();
+        const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+        data.items.add(new File([bytes], 'later.png', { type: 'image/png' }));
+        node.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+      }, image.buffer.toString('base64'));
+      await expect(later).toBeVisible();
+      await expect.poll(() => files).toEqual(['draft.png']);
+    } finally {
+      release();
+    }
+    await expect(input).toBeEditable();
+    await expect(later).toBeVisible({ timeout: 1500 });
+    await expect(first).toHaveCount(confirmed ? 0 : 1);
+    expect(await revoked.jsonValue()).toEqual(confirmed ? [original] : []);
+    const retained = await later.getAttribute('src');
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(later).toHaveCount(0);
+    expect(await revoked.jsonValue()).toEqual([original, retained]);
+  });
+}
