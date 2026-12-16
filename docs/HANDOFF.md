@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 122 — Prevent stale preferences after concurrent updates
 Issue: preference-response-order
 Consecutive failures: 0
-Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
-Lease expires UTC: 2026-12-16T01:10:11Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
