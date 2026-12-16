@@ -88,6 +88,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   const pairing = useRef<AbortController | null>(null);
   const saving = useRef(false);
   const pendingLayout = useRef<{value: Layout; local: boolean} | null>(null);
+  const [canRetryLayout, setCanRetryLayout] = useState(false);
   const [layoutWarning, setLayoutWarning] = useState('');
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
@@ -197,6 +198,7 @@ export function useWorkspacePanels(authenticated: boolean) {
     pairing.current = new AbortController();
     function expire() {
       setLayoutWarning('');
+      setCanRetryLayout(false);
       pairing.current?.abort();
       pairing.current = null;
       saving.current = false;
@@ -210,8 +212,9 @@ export function useWorkspacePanels(authenticated: boolean) {
     };
   }, [authenticated]);
 
-  async function saveRemote(value: Layout, local: boolean) {
+  async function saveRemote(value: Layout, local: boolean, retry = false) {
     if (!pairing.current) return;
+    if (!retry) setCanRetryLayout(false);
     // Every update includes both panels, so only the latest waiting snapshot matters.
     pendingLayout.current = {value, local};
     if (saving.current) return;
@@ -242,7 +245,10 @@ export function useWorkspacePanels(authenticated: boolean) {
       }
       // Expiry detached this writer. A new pairing may already own the queue.
       if (signal.aborted) return;
-      if (!pendingLayout.current) setLayoutWarning(warning);
+      if (!pendingLayout.current) {
+        setLayoutWarning(warning);
+        setCanRetryLayout(!!warning);
+      }
     }
     saving.current = false;
   }
@@ -312,7 +318,13 @@ export function useWorkspacePanels(authenticated: boolean) {
   }
 
   return {
-    layoutWarning, panes, viewport, widths, resize, toggle,
+    layoutWarning, canRetryLayout,
+    async retryLayout() {
+      if (!canRetryLayout || saving.current || !pairing.current) return;
+      const current = layoutRef.current;
+      await saveRemote(current, saveLocal(current), true);
+    },
+    panes, viewport, widths, resize, toggle,
     fittedWidths: () => fit(layoutRef.current, viewport),
     expanded: (side: Side) => docked(side, viewport) ? !layout[side].collapsed : drawer === side,
     drawerOpen: (side: Side) => drawer === side && !docked(side, viewport),

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 175 — Retry a failed layout save without resizing
-Issue: retry-a-failed-layout-save-without-resizing
+Phase: 176 — Retire outdated layout warnings on new edits
+Issue: retire-outdated-layout-warnings-on-new-edits
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Add a keyboard accessible Retry layout save control only after a failed latest write. Resubmit the current snapshot once on explicit request. Keep it disabled during a retry and hide it on success, new edits or pairing expiry.
+Start with an unconfirmed save. Resize again while holding the second request. Remove the obsolete warning immediately, with no retry control until a new failure. Verify delayed status and no focus theft during manual retries.
 
-## Phase 175 backlog
+## Phase 176 backlog
 
-Goal: let users preserve the desired widths without changing them just to trigger a save. The current warning offers no recovery action.
-1. Keep retries separate from read failures and still-pending writes. Preserve focus and guard against duplicate requests.
-2. Verify held retries, current layout, no automatic retry and expiry.
+Goal: keep the notice accurate. A new edit hides the retry control but stale failure text currently remains until settlement, even when browser persistence changes.
+1. Clear the old failure when a fresh writer starts while preserving active delay information.
+2. Verify held writes, explicit retry focus change and expiry.
+
+## Phase 175 results
+
+Offer explicit layout save retry after an unconfirmed write. Build, 14 units, seven browser tests including held duplicate activation, retained draft and recovery plus diff check passed.
 
 ## Phase 174 results
 

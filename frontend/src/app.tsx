@@ -1231,7 +1231,14 @@ export function App() {
         </div>
         <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
           <div class="draft-extras">
-            {panels.layoutWarning && <div class="banner" role="status">{panels.layoutWarning}</div>}
+            {panels.layoutWarning && <div class="banner">
+              <span role="status">{panels.layoutWarning}</span>
+              {panels.canRetryLayout && <RecoveryButton label="Retry layout save" recover={async event => {
+                const button = event.currentTarget as HTMLButtonElement;
+                await panels.retryLayout();
+                if (!button.isConnected && document.activeElement === document.body && paired()) resumeEditing(event);
+              }}/>}
+            </div>}
             {createdListIssue && <div class="banner error" role="alert">
               Session created. Could not refresh the session list. {createdListIssue.message}
               <RecoveryButton key={createdListIssue.id} label="Refresh session list" recover={async event=>{

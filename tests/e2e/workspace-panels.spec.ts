@@ -753,3 +753,35 @@ for (const fault of ['missing', 'width', 'collapsed']) {
     expect(writes).toBe(2);
   });
 }
+
+test('retry layout save preserves the snapshot and blocks duplicate activation', async ({page}) => {
+  const writes: unknown[] = [];
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    const snapshot = route.request().postDataJSON();
+    writes.push(snapshot);
+    if (writes.length === 1) return route.fulfill({status: 500, json: {}});
+    await held;
+    await route.fulfill({json: snapshot});
+  });
+  const input = page.getByLabel('Message', {exact: true});
+  await input.fill('keep draft');
+  await page.getByRole('separator', {name: 'Resize Sessions'}).press('ArrowRight');
+  const retry = page.getByRole('button', {name: 'Retry layout save'});
+  try {
+    await expect(retry).toBeVisible();
+    expect(writes).toHaveLength(1);
+    await retry.press('Enter');
+    await expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await retry.press('Enter');
+    await expect.poll(() => writes.length).toBe(2);
+  } finally {
+    release();
+  }
+  await expect(retry).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('keep draft');
+  expect(writes).toEqual([writes[0], writes[0]]);
+});
