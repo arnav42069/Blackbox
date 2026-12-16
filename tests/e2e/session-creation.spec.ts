@@ -1,27 +1,30 @@
 import { test, expect } from './helpers';
 
-test('confirmed session creation survives a failed list refresh', async ({ page }) => {
-  const rows = page.locator('.session-row');
-  const count = await rows.count();
-  const input = page.getByLabel('Message', { exact: true });
-  await input.fill('keep this in the prior session');
-  let creates = 0;
-  await page.route('**/api/sessions', route => {
-    if (route.request().method() === 'POST') {
-      creates++;
-      return route.continue();
-    }
-    return route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
+for (const stale of [false, true]) {
+  test('confirmed session creation survives a ' + (stale ? 'stale' : 'failed') + ' list refresh', async ({ page }) => {
+    const rows = page.locator('.session-row');
+    const count = await rows.count();
+    const input = page.getByLabel('Message', { exact: true });
+    await input.fill('keep this in the prior session');
+    let creates = 0;
+    await page.route('**/api/sessions', route => {
+      if (route.request().method() === 'POST') {
+        creates++;
+        return route.continue();
+      }
+      if (stale) return route.fulfill({ json: [] });
+      return route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
+    });
+    await page.getByRole('button', { name: '+ New session' }).click();
+    await expect(page.getByRole('alert')).toContainText(stale ? 'out of date' : 'List unavailable');
+    await expect(rows).toHaveCount(count + 1);
+    await expect(rows.first()).toHaveClass(/active/);
+    await expect(input).toHaveValue('');
+    await rows.nth(1).click();
+    await expect(input).toHaveValue('keep this in the prior session');
+    expect(creates).toBe(1);
   });
-  await page.getByRole('button', { name: '+ New session' }).click();
-  await expect(page.getByRole('alert')).toContainText('List unavailable');
-  await expect(rows).toHaveCount(count + 1);
-  await expect(rows.first()).toHaveClass(/active/);
-  await expect(input).toHaveValue('');
-  await rows.nth(1).click();
-  await expect(input).toHaveValue('keep this in the prior session');
-  expect(creates).toBe(1);
-});
+}
 
 test('loss of a creation response never resends the POST', async ({ page }) => {
   const rows = page.locator('.session-row');

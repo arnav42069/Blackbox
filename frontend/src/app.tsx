@@ -412,9 +412,13 @@ export function App() {
     // Superseded responses must not be mistaken for an empty workspace.
     return undefined;
   }
-  async function refreshSessions(){
+  async function refreshSessions(createdID?: string){
     const list=await loadSessions();
-    if(list)setSessions(list);
+    if (!list) return;
+    if (createdID && !list.some(row => row.id === createdID)) {
+      throw new Error("The session list is out of date.");
+    }
+    setSessions(list);
   }
   function clearDetailRead(){
     detailRevision.current++;
@@ -496,7 +500,7 @@ export function App() {
       const session = await createSession();
       if (creatingRef.current !== request) return;
       try {
-        await refreshSessions();
+        await refreshSessions(session.id);
       }catch(e){
         // The POST succeeded. Keep its saved row reachable without retrying the write.
         if (creatingRef.current !== request) return;
