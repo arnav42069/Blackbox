@@ -487,3 +487,37 @@ test('dismissed saved session check cannot clear a confirmed creation warning', 
   await expect(input).toHaveValue('keep draft');
   expect(posts).toBe(2);
 });
+
+test('saved session check cannot interrupt a pending creation refresh', async ({ page }) => {
+  const rows = page.locator('.session-row');
+  const count = await rows.count();
+  let posts = 0;
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      if (++posts === 1) return route.abort('connectionreset');
+      return route.continue();
+    }
+    if (++reads === 1) await held;
+    await route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
+  });
+  const add = page.getByRole('button', { name: '+ New session' });
+  const check = page.getByRole('button', { name: 'Check saved sessions' });
+  await add.click();
+  await expect(check).toBeEnabled();
+  try {
+    await add.click();
+    await expect.poll(() => reads).toBe(1);
+    await check.press('Enter');
+    await expect(check).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveCount(count + 1);
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(check).toBeEnabled();
+  expect(reads).toBe(1);
+  expect(posts).toBe(2);
+});

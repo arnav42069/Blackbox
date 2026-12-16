@@ -49,11 +49,11 @@ async function readSession(sid: string, signal?: AbortSignal) {
   return snapshot;
 }
 
-function RecoveryButton({ label, recover }: { label: string; recover: (event: MouseEvent) => Promise<void> }) {
+function RecoveryButton({ label, recover, disabled = false }: { label: string; disabled?: boolean; recover: (event: MouseEvent) => Promise<void> }) {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   async function activate(event: MouseEvent) {
-    if (pending.current) return;
+    if (disabled || pending.current) return;
     pending.current = true;
     setBusy(true);
     try {
@@ -63,7 +63,7 @@ function RecoveryButton({ label, recover }: { label: string; recover: (event: Mo
       setBusy(false);
     }
   }
-  return <button type="button" aria-disabled={busy} aria-busy={busy} onClick={activate}>{label}</button>;
+  return <button type="button" aria-disabled={disabled || busy} aria-busy={busy} onClick={activate}>{label}</button>;
 }
 
 function useSessionPending(id?: string) {
@@ -127,7 +127,7 @@ export function App() {
     setCreationError(message);
   }
   async function checkSavedSessions() {
-    if (creationCheck.current) return;
+    if (creatingRef.current || creationCheck.current) return;
     const request = Symbol();
     creationCheck.current = request;
     setCheckResult('');
@@ -1014,7 +1014,7 @@ export function App() {
               }}>×</button>
             </div>}
             {creationError&&<div class="banner error" role="alert">{creationError}
-              <RecoveryButton label="Check saved sessions" recover={checkSavedSessions}/>
+              <RecoveryButton label="Check saved sessions" disabled={creating} recover={checkSavedSessions}/>
               {checkResult && <span role="status">{checkResult}</span>}
               <button class="dismiss" onClick={e=>{showCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
             </div>}
