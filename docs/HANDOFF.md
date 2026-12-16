@@ -1,24 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 108 — Preserve new attachments after confirmation
-Issue: draft-preview-receipt
+Phase: 109 — Release unsent preview URLs at pairing expiry
+Issue: preview-expiry
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Hold a mocked successful message receipt and synchronously drop another fixture image after submit. Check which images were sent and which previews remain. Release only submitted preview URLs, preserving later additions and session boundaries.
+Attach a fixture image, expire pairing and inspect URL revocation before re-pair. Verify no stale preview after re-pair, same-session text restoration and independent new attachments.
 
-## Phase 108 backlog
+## Phase 109 backlog
 
-Goal — a successful submission must not discard newly added files.
-1. Confirmation calls clearImages even if the preview list changed before the pending render. Reproduce with distinct fixture filenames.
-2. Remove only confirmed image objects in the same session. Keep full cleanup on navigation and deletion.
-3. Test URL revocation, successful and rejected submissions, removal, session switching and existing draft recovery.
+Goal — private preview URLs stop working as soon as pairing expires.
+1. Expiry clears export state but postpones image cleanup until a later selection.
+2. Clear the preview list and release URLs during expiry. Keep session-scoped text drafts.
+3. Test expiry, same-name replacement and old receipt isolation. Include same-name receipts in regression coverage.
 
-Follow-up from b89a2d8 review: investigate concurrent preference responses using mocks only, preserving safeguards and available disable controls. Physical testing and release sign-off remain separate and deferred.
+## Phase 108 results
+
+Done in cf00450. A delayed receipt removes only submitted preview objects. Rejection retains both and navigation revokes remaining URLs. Independent review suggested same-name coverage.
 
 ## Phase 107 results
 
@@ -443,6 +445,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code cf00450. Reproduced loss before fix. npm run build, npm test (14) and session-images delayed receipts, active row, consecutive drops, immediate removal and unconfirmed receipts (8) passed. git diff --cached --check passed.
 
 Last verified code 599387c. npm run build, npm test (14) and Playwright confirmed submission, refresh failures and pending session isolation (4) passed. git diff --cached --check passed.
 
