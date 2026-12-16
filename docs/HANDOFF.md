@@ -1,15 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 203 — Independent concurrent checks
-Issue: concurrent-read-timeout
+Phase: 204 — Verify model check responses
+Issue: verify-model-check-responses
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Extend settings-concurrent-checks.spec.ts with the reverse ordering. Hold both mocked requests, advance browser time 16 seconds, confirm only the list times out, then stop the model wait. Assert the retention edit survives, no preference write occurs and keyboard focus is usable.
+Return partial, invalid and valid fixture model responses in Settings. Reject invalid results before updating the summary or refreshing the catalog. Preserve retention edits and manual retry.
+
+## Phase 204 backlog
+
+The backend returns three capability booleans. Settings currently renders unchecked success JSON, allowing partial results to look verified.
+1. Validate the three flags and supplied diagnostic messages.
+2. Test recovery, no stale summary or refresh, and retain cancellation behavior.
+
+## Phase 203 results
+
+Verify independent list timeout while a model check remains pending. Build, 14 units and both concurrency checks passed. Retention survived with focus restored and zero preference writes. Broader Settings suite underway.
 
 ## Phase 202 results
 
