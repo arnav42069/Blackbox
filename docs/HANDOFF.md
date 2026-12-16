@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 130 — Recover stalled startup catalog reads
-Issue: startup-catalog-timeout
+Phase: 131 — Recover session list stalls without duplicate creation
+Issue: session-list-deadline
 Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
 ## Next prompt
 
-Hold preflight and model list reads independently on startup. Apply the workspace read deadline and test keyboard reconnect without creating sessions. Preserve catalog errors and pairing cleanup.
+Apply the workspace deadline to session list GETs. Verify a held startup list cannot create a session, keyboard reconnect reads again, and confirmed creation retains its fallback row when the refresh stalls.
 
-## Phase 130 backlog
+## Phase 131 backlog
 
-Goal: avoid blocking access to existing drafts. Startup awaits unbounded preflight and models requests before loading sessions.
-1. Bound catalog GETs and ensure timeouts propagate through catalog handling.
-2. Verify both deadlines, ordinary mobile reconnect and model selection regressions.
+Goal: prevent an unbounded list read blocking navigation. Startup and creation refresh share loadSessions.
+1. Pass the startup controller and preserve list revision guards.
+2. Exercise stalled startup and post-creation reads alongside existing stale and failed list cases.
+
+## Phase 130 results
+
+Done in a3bdbb0. Both catalog deadlines stop startup before session reads. Explicit keyboard reconnect recovered without writes.
 
 ## Phase 129 results
 
@@ -528,6 +532,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code a3bdbb0. Build, 14 unit and seven targeted browser tests passed. git diff --cached --check passed.
 
 Last verified code 3ef4bdf. Build, 14 unit, 21 combined browser cases and a separate two-case startup batch passed. git diff --cached --check passed.
 
