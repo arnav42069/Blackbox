@@ -655,3 +655,39 @@ test('late failed layout read cannot replace a newer saved resize', async ({page
   await expect(grip).toHaveAttribute('aria-valuenow', '240');
   await expect(page.getByRole('status').filter({hasText: /layout/i})).toHaveCount(0);
 });
+
+test('stalled layout read times out without cancelling the next save', async ({page}) => {
+  await page.clock.install();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let reads = 0, writes = 0;
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() === 'PUT') {
+      writes++;
+      return route.fulfill({json: route.request().postDataJSON()});
+    }
+    reads++;
+    await held;
+    await route.fulfill({json: {
+      sessions: {width: 450, collapsed: false}, activity: {width: 400, collapsed: false},
+    }});
+  });
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  try {
+    await page.reload();
+    await expect(page.locator('.session-row.active')).toBeVisible();
+    await expect.poll(() => reads).toBe(1);
+    const cancelled = page.waitForEvent('requestfailed', r => r.url().endsWith('/workspace-layout'));
+    await page.clock.fastForward(16000);
+    await cancelled;
+    const warning = page.getByRole('status').filter({hasText: 'Could not load the saved layout'});
+    await expect(warning).toBeVisible();
+    expect(writes).toBe(0);
+    await grip.press('ArrowRight');
+    await expect(warning).toHaveCount(0);
+    expect(writes).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(grip).toHaveAttribute('aria-valuenow', '240');
+});

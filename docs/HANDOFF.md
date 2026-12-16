@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 172 — Bound layout startup reads
-Issue: bound-layout-startup-reads
+Phase: 173 — Show delayed layout saves
+Issue: show-delayed-layout-saves
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Hold a layout GET beyond 15 seconds using the browser clock. Cancel that request only and show the fallback warning. Verify no automatic write, successful later resize and expiry isolation.
+Hold a PUT beyond 15 seconds and queue a resize. Show a nonblocking delayed status without cancelling or replaying the active write. Verify ordered settlement, expiry cleanup and no duplicate saves.
 
-## Phase 172 backlog
+## Phase 173 backlog
 
-Goal: avoid indefinite silent startup reads. Layout GET currently has no deadline unlike other workspace reads.
-1. Link a read-specific timer and controller to the pairing lifecycle.
-2. Test timeout, late response and independent writes.
+Goal: explain pending persistence when the layout writer stalls. Independent review confirmed the backend lacks revision checks so cancelling a PUT could allow an older write to land last.
+1. Add an informational timer scoped to the active writer.
+2. Exercise delayed success, queued updates and pairing expiry.
+
+## Phase 172 results
+
+Bound layout reads to 15 seconds with independent cancellation. Build, 14 units, five browser checks and diff check passed including timeout followed by a successful save.
 
 ## Phase 171 results
 

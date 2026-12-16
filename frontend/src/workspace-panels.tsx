@@ -245,7 +245,11 @@ export function useWorkspacePanels(authenticated: boolean) {
     function unavailable() {
       if (!stale()) setLayoutWarning('Could not load the saved layout. Using the current panel settings.');
     }
-    api('/workspace-layout', {signal}).then(value => {
+    const read = new AbortController();
+    const cancelRead = () => read.abort();
+    signal.addEventListener('abort', cancelRead, {once: true});
+    const timeout = window.setTimeout(cancelRead, 15000);
+    api('/workspace-layout', {signal: read.signal}).then(value => {
       if (stale()) return;
       const saved = readLayout(value);
       if (saved) {
@@ -258,8 +262,14 @@ export function useWorkspacePanels(authenticated: boolean) {
       } else {
         unavailable();
       }
-    }).catch(unavailable);
-    return () => { cancelled = true; };
+    }).catch(unavailable).finally(() => {
+      window.clearTimeout(timeout);
+      signal.removeEventListener('abort', cancelRead);
+    });
+    return () => {
+      cancelled = true;
+      cancelRead();
+    };
   }, [authenticated]);
 
   function update(side: Side, panel: Panel) {
