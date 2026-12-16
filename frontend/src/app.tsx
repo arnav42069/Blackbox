@@ -101,6 +101,7 @@ export function App() {
   const [streamGeneration,reconnect]=useState(0);
   const [startupError,setStartupError]=useState('');
   const [checkingCatalog, setCheckingCatalog] = useState(true);
+  const [startingWorkspace, setStartingWorkspace] = useState(true);
   const [startupGeneration,retryStartup]=useState(0);
   const reconnectButton = useRef<HTMLButtonElement>(null);
   const retryPending = useRef(false);
@@ -242,6 +243,7 @@ export function App() {
   useEffect(() => {
     function onPairingExpired() {
       pairingRevision.current++;
+      setStartingWorkspace(true);
       retryPending.current = false;
       focusAfterRetry.current = false;
       setReconnecting(false);
@@ -526,6 +528,7 @@ export function App() {
     if(!authenticated)return;
     let disposed=false;
     setCheckingCatalog(true);
+    setStartingWorkspace(true);
     (async()=>{
       try {
         const config=await api('/config');
@@ -544,6 +547,7 @@ export function App() {
       finally {
         if (!disposed) {
           retryPending.current = false;
+          setStartingWorkspace(false);
           setReconnecting(false);
         }
       }
@@ -904,7 +908,7 @@ export function App() {
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
     <div class="panes" ref={panels.panes}>
-      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
+      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={startingWorkspace || sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
       <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat">
         <div class="terminal-heading" ref={metadata.root}>

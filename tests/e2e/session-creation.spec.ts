@@ -386,3 +386,38 @@ test('dismissed creation list retry cannot replace an uncertain write warning', 
   await expect(input).toHaveValue('keep draft');
   expect({ posts, reads }).toEqual({ posts: 2, reads: 2 });
 });
+
+test('manual creation waits for startup configuration and session list', async ({ page }) => {
+  let config!: () => void;
+  let list!: () => void;
+  const configGate = new Promise<void>(resolve => { config = resolve; });
+  const listGate = new Promise<void>(resolve => { list = resolve; });
+  let reads = 0;
+  let writes = 0;
+  await page.route('**/api/config', async route => {
+    await configGate;
+    await route.continue();
+  });
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') writes++;
+    else { reads++; await listGate; }
+    await route.continue();
+  });
+  const add = page.getByRole('button', { name: '+ New session' });
+  try {
+    await page.reload();
+    await expect(add).toBeDisabled();
+    config();
+    await expect.poll(() => reads).toBe(1);
+    await expect(add).toBeDisabled();
+    await add.evaluate((button: HTMLButtonElement) => button.click());
+  } finally {
+    config();
+    list();
+  }
+  await expect(page.locator('.session-row.active')).toHaveCount(1);
+  await expect(add).toBeEnabled();
+  expect(writes).toBe(0);
+  await add.click();
+  await expect.poll(() => writes).toBe(1);
+});
