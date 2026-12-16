@@ -136,6 +136,7 @@ export function App() {
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
   const creatingRef = useRef<{sid:null} | null>(null);
+  const startupSessionID = useRef<string | undefined>(undefined);
   const [createdListIssue, setCreatedListIssue] = useState<{id: string; message: string} | null>(null);
   const [creationError, setCreationError] = useState('');
   const creationCheck = useRef<symbol | null>(null);
@@ -412,6 +413,7 @@ export function App() {
       clearImages();
       clearExport();
       currentID.current='';
+      startupSessionID.current = undefined;
       creatingRef.current = null;
       setCreating(false);
       showCreationError('');
@@ -618,6 +620,7 @@ export function App() {
         // Do not dismiss a newer failure that arrived while this read was pending.
         setModelError(previous => previous === modelError ? '' : previous);
       }
+      startupSessionID.current = undefined;
       currentID.current=sid;
       follow.current=true;
       applySnapshot(value);
@@ -647,6 +650,7 @@ export function App() {
       const session = await createSession();
       confirmed = true;
       if (creatingRef.current !== request) return;
+      if (propagate) startupSessionID.current = session.id;
       try {
         await refreshSessions({createdID: session.id});
       }catch(e){
@@ -708,12 +712,13 @@ export function App() {
           return;
         }
         readingSessions = true;
+        const recoveryID = startupSessionID.current ?? createdListIssue?.id;
         const list=await loadSessions({
-          controller: startup, requireRows: sessions.length > 0, createdID: createdListIssue?.id
+          controller: startup, requireRows: sessions.length > 0, createdID: recoveryID
         });
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
-        if(list.length) await select(createdListIssue?.id ?? list[0].id,{propagate:true, controller:startup});
+        if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
         else await create(true);
       } catch (error) {
         if (disposed) return;

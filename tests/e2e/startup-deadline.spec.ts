@@ -1,4 +1,4 @@
-import {test, expect} from './helpers';
+import {test, expect, rePairFixture} from './helpers';
 
 for (const path of ['config', 'preflight', 'models', 'sessions', 'sessions/*']) {
   test('stalled startup recovers by keyboard without writes for ' + path, async ({page}) => {
@@ -274,46 +274,60 @@ test('late reconnect configuration cannot replace a newer confirmed preference',
   expect(writes).toBe(1);
 });
 
-test('partial reconnect list cannot hide a confirmed fallback session', async ({page}) => {
-  let lists = 0;
-  let posts = 0;
-  let prior: unknown[] = [];
-  let createdID = '';
-  await page.route('**/api/sessions', async route => {
-    if (route.request().method() === 'POST') {
-      posts++;
-      const response = await route.fetch();
-      createdID = (await response.json()).id;
-      return route.fulfill({response});
+for (const recovery of ['retry', 'manual choice', 'pairing reset']) {
+  test('partial reconnect retains a confirmed session until ' + recovery, async ({page}) => {
+    let lists = 0;
+    let posts = 0;
+    let prior: unknown[] = [];
+    let createdID = '';
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        const response = await route.fetch();
+        createdID = (await response.json()).id;
+        return route.fulfill({response});
+      }
+      switch (++lists) {
+        case 1:
+          prior = await (await route.fetch()).json();
+          return route.fulfill({json: []});
+        case 2:
+          return route.fulfill({status: 503, json: {detail: 'List unavailable'}});
+        case 3:
+          return route.fulfill({json: prior});
+        default:
+          const list = await (await route.fetch()).json();
+          const created = list.find((row: {id: string}) => row.id === createdID);
+          return route.fulfill({json: [...prior, created]});
+      }
+    });
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 2});
+    await page.reload();
+    const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+    const rows = page.locator('.session-row');
+    await expect(retry).toBeVisible();
+    expect(prior.length).toBeGreaterThan(0);
+    await expect(rows).toHaveCount(1);
+    await retry.click();
+    await expect(page.getByText(/session list is out of date/i)).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    await retry.click();
+    await expect(rows).toHaveCount(prior.length + 1);
+    await expect(page.getByText(/Detail unavailable/)).toBeVisible();
+    if (recovery === 'manual choice') {
+      await rows.first().click();
+      await expect(rows.first()).toHaveClass(/active/);
+    } else if (recovery === 'pairing reset') {
+      await page.evaluate(() => window.dispatchEvent(new Event('blackbox-pairing-expired')));
+      await expect(page.locator('.pair-screen')).toBeVisible();
+      await rePairFixture(page);
+      await expect(rows.first()).toHaveClass(/active/);
+    } else {
+      await retry.click();
+      await expect(rows.last()).toHaveClass(/active/, {timeout: 2500});
     }
-    switch (++lists) {
-      case 1:
-        prior = await (await route.fetch()).json();
-        return route.fulfill({json: []});
-      case 2:
-        return route.fulfill({status: 503, json: {detail: 'List unavailable'}});
-      case 3:
-        return route.fulfill({json: prior});
-      default:
-        const list = await (await route.fetch()).json();
-        const created = list.find((row: {id: string}) => row.id === createdID);
-        return route.fulfill({json: [...prior, created]});
-    }
+    await expect(retry).toHaveCount(0);
+    expect(posts).toBe(1);
   });
-  await page.route('**/api/sessions/*', route =>
-    route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
-  await page.reload();
-  const retry = page.getByRole('button', {name: 'Reconnect workspace'});
-  const rows = page.locator('.session-row');
-  await expect(retry).toBeVisible();
-  expect(prior.length).toBeGreaterThan(0);
-  await expect(rows).toHaveCount(1);
-  await retry.click();
-  await expect(page.getByText(/session list is out of date/i)).toBeVisible();
-  await expect(rows).toHaveCount(1);
-  await retry.click();
-  await expect(rows).toHaveCount(prior.length + 1);
-  await expect(rows.last()).toHaveClass(/active/);
-  await expect(retry).toHaveCount(0);
-  expect(posts).toBe(1);
-});
+}
