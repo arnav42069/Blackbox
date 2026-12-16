@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 137 — Preserve confirmed fallback sessions on reconnect
-Issue: preserve-confirmed-fallback-sessions-on-reconnect
+Phase: 138 — Recover the intended session after reordering
+Issue: recover-the-intended-session-after-reordering
 Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
 ## Next prompt
 
-Fail the automatic creation list refresh and detail reads, then return a nonempty list missing the confirmed ID. Keep the fallback row and retry without a second POST.
+Reorder the complete list in the partial reconnect test so the confirmed session appears last. Select that verified ID on recovery and leave ordinary startup order unchanged.
 
-## Phase 137 backlog
+## Phase 138 backlog
 
-Goal: keep newly saved sessions reachable. Reconnect rejects empty lists but accepts partial lists missing the known fallback row.
-1. Check the pending created ID before replacing rows.
-2. Verify complete list recovery, no replay and existing stale empty behavior.
+Goal: reopen the intended saved session. Reconnect verifies the pending ID but still opens the first row.
+1. Use the validated ID when available.
+2. Assert the reordered session becomes active and no duplicate write occurs.
+
+## Phase 137 results
+
+Done in 3db2892. Partial reconnect lists missing the confirmed ID preserve its fallback row until a valid retry. Build, 14 unit and six browser cases passed. Diff check passed.
 
 ## Phase 136 results
 
@@ -556,6 +560,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 3db2892. Build, 14 unit and six browser cases passed.
 
 Last verified code ce9ca34. Build, 14 unit and ten preference and reconnect browser tests passed.
 
