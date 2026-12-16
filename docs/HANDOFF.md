@@ -1,21 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 121 — Explain empty saved session checks
-Issue: empty-check-status
+Phase: 122 — Prevent stale preferences after concurrent updates
+Issue: preference-response-order
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-Distinguish an empty check from a populated list without implying delivery failed. Verify both results preserve uncertainty.
+Using mock responses only, delay the header disable response across a Settings save. Verify whether stale preferences replace newer changes, then test the reverse order. Preserve disable availability and all approval safeguards.
 
-## Phase 121 backlog
+## Phase 122 backlog
 
-Goal: avoid directing users to review an empty Sessions drawer. Both outcomes currently show the same status.
-1. Explain empty results without asserting the write failed.
-2. Test both results and verify one POST.
+Goal: display the authoritative local preferences after concurrent changes. Review of b89a2d8 found the header applies responses directly while dialog saves separately update preferences.
+1. Reproduce with mocked configuration and harmless visual preference changes. Never enable capabilities on a live host.
+2. If confirmed, reconcile overlapping responses with a fresh read. Test pairing expiry, read failure and both completion orders. Keep disable available.
+Physical checks and release sign-off remain separate and deferred.
+
+## Phase 121 results
+
+Done in c78da6e. Empty checks describe the observed result. Populated lists retain review guidance. Both leave delivery uncertainty visible.
 
 ## Phase 120 results
 
@@ -492,6 +497,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c78da6e. Build, 14 unit tests and four browser tests covering lost responses passed. git diff --cached --check passed.
 
 Last verified code 67792b3. Build, 14 unit and five keyboard and startup browser tests passed. git diff --cached --check passed.
 
