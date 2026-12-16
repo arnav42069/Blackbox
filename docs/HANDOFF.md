@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 204 — Verify model check responses
-Issue: verify-model-check-responses
+Phase: 205 — Render cached diagnostics safely
+Issue: render-cached-diagnostics-safely
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Return partial, invalid and valid fixture model responses in Settings. Reject invalid results before updating the summary or refreshing the catalog. Preserve retention edits and manual retry.
+Mock missing and malformed model diagnostic messages on catalog load. Render result unavailable for unusable messages without altering valid statuses or submission safeguards.
 
-## Phase 204 backlog
+## Phase 205 backlog
 
-The backend returns three capability booleans. Settings currently renders unchecked success JSON, allowing partial results to look verified.
-1. Validate the three flags and supplied diagnostic messages.
-2. Test recovery, no stale summary or refresh, and retain cancellation behavior.
+The status formatter interpolates unchecked catalog messages, so non-text values can break rendering.
+1. Verify the terminal remains editable with malformed diagnostics.
+2. Test catalog and model selection regressions including verified vision.
+
+## Phase 204 results
+
+Reject incomplete model checks before rendering or catalog refresh. Baseline a653888 failed once. Build, 14 units and 24 Settings checks passed including invalid responses and successful retry. Previous integrated Settings run passed 23 checks.
 
 ## Phase 203 results
 

@@ -7,7 +7,7 @@ for (const status of [200, 503]) {
       const held = new Promise<void>(resolve => { release = resolve; });
       await page.route('**/api/models/*/probe', async route => {
         await held;
-        await route.fulfill({status, json: {}});
+        await route.fulfill({status, json: status === 200 ? {vision: true, tools: true, structured: true} : {}});
       });
       await page.getByRole('button', {name: 'Settings', exact: true}).press('Enter');
       const dialog = page.getByRole('dialog', {name: 'Settings'});

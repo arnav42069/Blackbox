@@ -18,7 +18,7 @@ for (const stage of ['check', 'refresh']) {
         started();
         await held;
       }
-      await route.fulfill({json: {}});
+      await route.fulfill({json: {vision: true, tools: true, structured: true}});
     });
     if (stage === 'refresh') {
       await page.route('**/api/preflight', async route => {

@@ -52,6 +52,20 @@ export function ScopeDialog({sid, scope, close, saved, error}:any) {
   </form></div>;
 }
 
+function validModelCheck(result: unknown): boolean {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
+  const data = result as Record<string, unknown>;
+  const diagnostics = data.diagnostics;
+  if (diagnostics !== undefined && (!diagnostics || typeof diagnostics !== 'object' || Array.isArray(diagnostics))) return false;
+  return ['vision', 'tools', 'structured'].every(kind => {
+    if (typeof data[kind] !== 'boolean') return false;
+    const detail = (diagnostics as Record<string, unknown> | undefined)?.[kind];
+    if (detail === undefined) return true;
+    return !!detail && typeof detail === 'object' && 'message' in detail &&
+      typeof detail.message === 'string' && detail.message.trim().length > 0;
+  });
+}
+
 export function capabilityStatus(model: any, kind: 'vision' | 'tools' | 'structured') {
   const diagnostic = model?.probes?.diagnostics?.[kind];
   if (model?.[kind] === true) return 'verified';
@@ -172,6 +186,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     try {
       const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: request.signal});
       if (probeRequest.current !== request) return;
+      if (!validModelCheck(result)) throw new Error('Invalid model check response. Please try again.');
       setProbeResult(result);
       const measured = {...result, probes: result};
       setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
