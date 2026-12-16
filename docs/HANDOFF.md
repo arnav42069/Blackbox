@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 141 — Retain read recovery after empty reconnect
-Issue: retain-read-recovery-after-empty-reconnect
+Phase: 142 — Guard reconnect during manual creation
+Issue: guard-reconnect-during-manual-creation
 Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
 ## Next prompt
 
-When reconnect sees an empty list following a manual creation attempt, keep an accessible retry even after dismissal. Verify a later read finds the saved row with one POST.
+Hold a manual creation after configuration failure. Press reconnect while pending and verify no competing read, then retry after creation and preserve the draft.
 
-## Phase 141 backlog
+## Phase 142 backlog
 
-Goal: avoid leaving a blank workspace without a read action. The empty path clears the reconnect button even when the creation warning was dismissed.
-1. Retain a clear read-only reconnect notice and keyboard focus.
-2. Test later read recovery and explicit new creation separately.
+Goal: avoid concurrent selection. Reconnect currently accepts activation while a manual creation owns the next selection.
+1. Guard the event and reflect pending state.
+2. Exercise keyboard activation and recovery after completion.
+
+## Phase 141 results
+
+Done in 59c2ff7. Empty reconnect retains a focused read action. A later valid list opens with no second POST. Explicit new creation still works. Build, 14 unit and six keyboard and reconnect cases passed. Diff check passed.
 
 ## Phase 140 results
 
@@ -572,6 +576,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 59c2ff7. Build, 14 unit and six keyboard and reconnect cases passed.
 
 Last verified code e4da2c7. Build and 14 unit tests passed. One startup locator failure in the first browser batch, all six passed unchanged on rerun.
 
