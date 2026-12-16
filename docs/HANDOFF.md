@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 111 — Keep confirmed sessions reachable after stale list refresh
-Issue: creation-stale-list
+Phase: 112 — Protect session navigation after message confirmation
+Issue: stale-message-list
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Return an empty or outdated successful list immediately after a confirmed session creation. Keep the created row and prior drafts reachable without replaying the write.
+Mock a successful session detail GET followed by an empty list after a confirmed message. Preserve visible rows and offer read-only retry with the next draft intact.
 
-## Phase 111 backlog
+## Phase 112 backlog
 
-Goal — avoid losing navigation after a successful creation.
-1. create handles list errors but accepts a list missing the new ID. An empty response replaces all visible rows.
-2. Check membership before applying the list and reuse confirmed-row fallback. Preserve superseded request handling.
-3. Test failed and stale list refresh, subsequent choice and expiry.
+Goal — a contradictory empty list must not erase active navigation.
+1. refreshAfterMessage verifies a session then accepts an empty list for that same session.
+2. Handle empty lists only in the confirmed refresh context. Preserve genuine empty startup and deletion handling.
+3. Check empty and malformed responses, one message write, retained rows, retry and navigation.
+
+## Phase 111 results
+
+Done in 10713ef. Creation refresh checks the new ID before replacing rows. Missing entries use the confirmed-row fallback without another POST.
 
 ## Phase 110 results
 
@@ -453,6 +457,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 10713ef. Baseline stale response lacked recovery. npm run build, npm test (14) and Playwright creation refresh, navigation, expiry and unavailable details (5) passed. git diff --cached --check passed.
 
 Last verified code 0206b7c. Reproduced editable stale draft during configuration load. npm run build, npm test (14), expired message, deletion, preview, Settings and held re-pair checks (7) passed. git diff --cached --check passed.
 
