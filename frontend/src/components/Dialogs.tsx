@@ -71,6 +71,24 @@ function modelMetadata(model: any) {
   return fields;
 }
 
+type ProfileSummary = {name: string; host: string; port: number};
+
+function profileSummaries(value: unknown): ProfileSummary[] {
+  const message = 'Invalid profile list. Check the local configuration and try again.';
+  if (!Array.isArray(value)) throw new Error(message);
+  const names = new Set<string>();
+  return value.map(row => {
+    const {name, host, port} = row ?? {};
+    if (typeof name !== 'string' || !name.trim() || names.has(name) ||
+        typeof host !== 'string' || !host.trim() ||
+        !Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(message);
+    }
+    names.add(name);
+    return {name, host, port};
+  });
+}
+
 export function SettingsDialog({release,prefs,models,selectedModel,close,save,saving,localError,refresh}:any) {
   useModalFocus(close);
   const [value,setValue]=useState({...prefs});
@@ -79,7 +97,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [probeTarget,setProbeTarget]=useState<string>(selectedModel || prefs.model);
   const [probeError,setProbeError]=useState('');
   const [probeResult,setProbeResult]=useState<any>(null);
-  const [profiles,setProfiles]=useState<any[]|null>(null);
+  const [profiles,setProfiles]=useState<ProfileSummary[]|null>(null);
   const [loadingProfiles,setLoadingProfiles]=useState(false);
   const [profileError,setProfileError]=useState('');
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
@@ -117,7 +135,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     setProfiles(null);
     setProfileError('');
     try {
-      setProfiles(await api('/ssh-profiles', {signal: checks.signal}));
+      setProfiles(profileSummaries(await api('/ssh-profiles', {signal: checks.signal})));
     } catch (err) {
       setProfileError(String(err));
     } finally {

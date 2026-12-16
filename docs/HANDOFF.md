@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 198 — Validate Settings list responses
-Issue: validate-settings-list-responses
+Phase: 199 — Bound stalled Settings reads
+Issue: bound-stalled-settings-reads
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Mock non-array, malformed and duplicate profile rows. Reject the full response with a local error. Preserve edits and verify successful retry.
+Hold a mocked profile list read for 16 seconds of browser time. Reuse the existing workspace read timeout and allow a fresh retry without losing edits.
 
-## Phase 198 backlog
+## Phase 199 backlog
 
-Settings passes unchecked JSON to map, which can throw or display partial data.
-1. Validate the display fields before setting state and retain only display fields.
-2. Verify no page errors, no partial output and recovery with a valid response.
+The dialog list request only stops on unmount, so the button can stay disabled indefinitely.
+1. Use a separate controller per read and abort on unmount.
+2. Verify slow response, retry, cancellation and existing startup deadlines.
+
+## Phase 198 results
+
+Validate Settings profile summaries before rendering. Non-array JSON raised a map error once on 1906816. Build, 14 units and 13 browser checks passed including invalid data, retry and draft preservation.
 
 ## Phase 197 results
 
