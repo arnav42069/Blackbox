@@ -4,7 +4,7 @@ export function useDisclosure() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     function outside(event: Event) {
       if (!root.current?.contains(event.target as Node)) setOpen(false);

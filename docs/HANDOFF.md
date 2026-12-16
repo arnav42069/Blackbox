@@ -3,13 +3,13 @@
 State: active
 Phase: 186 — Verify integrated panel recovery
 Issue: docking-focus
-Consecutive failures: 1
+Consecutive failures: 2
 Lease owner: e2985d54-ba22-4684-99e2-ca0604dfe44e
 Lease expires UTC: 2026-12-16T16:30:06Z
 
 ## Next prompt
 
-Diagnose docking focus failure in combined panel run. Run focused docking tests and record full suite results.
+Verify restoration of the previously focused panel element only when docking leaves focus on body and that element is visible again. Repeat docking coverage, then verify combined panel and mobile suites.
 
 ## Phase 186 backlog
 
@@ -18,12 +18,12 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
 3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. Combined rerun in progress.
 4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
-5. Combined run with previous expiry fixture still running. Docking focus failed once. Follow up on immediate Escape in Terminal and Session tools where local expansion probes failed once each at a9550ff.
+5. Combined run with previous expiry fixture still running. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Local restoration fix under test.
 
 ## Phase 187 backlog — Immediate disclosure dismissal
 
 Goal: keyboard users can dismiss Terminal / Chat and Session tools from the moment they expand. Both use passive listeners. MutationObserver probes at 390px reproduced missed Escape for each at a9550ff (one failure each).
-1. Exact prompt — Register useDisclosure dismissal during layout, then dispatch Escape when aria-expanded changes to true. Assert both triggers collapse and regain focus.
+1. Registered dismissal during layout. Both immediate Escape regressions passed at 390px along with build and 14 units. Mobile suite underway.
 2. Verify all mobile-terminal tests, including outside dismissal and deletion cancellation. Use a separate Vite output directory when panel verification is running.
 
 ## Phase 185 results
