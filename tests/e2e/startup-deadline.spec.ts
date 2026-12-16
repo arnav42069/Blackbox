@@ -500,3 +500,40 @@ for (const step of ['configuration', 'detail']) {
     await expect(page.locator('.session-row.active')).toHaveCount(0);
   });
 }
+
+test('a partial saved session check retains an unopened confirmed row', async ({page}) => {
+  const rows = page.locator('.session-row');
+  const count = await rows.count();
+  const add = page.getByRole('button', {name: '+ New session'});
+  let posts = 0;
+  let reads = 0;
+  let saved = '';
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      if (++posts === 2) return route.abort('connectionreset');
+      const receipt = await route.fetch();
+      saved = (await receipt.json()).id;
+      return route.fulfill({response: receipt});
+    }
+    if (++reads === 1) return route.fulfill({status: 503, json: {detail: 'List unavailable'}});
+    if (reads === 2) {
+      const list = await (await route.fetch()).json();
+      return route.fulfill({json: list.filter((row: {id: string}) => row.id !== saved)});
+    }
+    return route.continue();
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+  await add.click();
+  await expect(page.getByText(/Detail unavailable/)).toBeVisible();
+  await expect(rows).toHaveCount(count + 1);
+  await add.click();
+  const check = page.getByRole('button', {name: 'Check saved sessions'});
+  await check.click();
+  await expect(page.getByText(/Could not check saved sessions/)).toBeVisible();
+  await expect(rows).toHaveCount(count + 1);
+  await check.click();
+  await expect(page.getByText(/Session list refreshed/)).toBeVisible();
+  await expect(rows).toHaveCount(count + 1);
+  expect([posts, reads]).toEqual([2, 3]);
+});

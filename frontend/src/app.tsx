@@ -163,6 +163,9 @@ export function App() {
       if (currentID.current && !list.some(row => row.id === currentID.current)) {
         throw new Error('The active session is missing from the list.');
       }
+      if (Array.from(unlistedSessions.current.keys()).some(id => !list.some(row => row.id === id))) {
+        throw new Error('A newly saved session is missing from the list. Check again.');
+      }
       applySessionList(list);
       if (list.length) setStartupError(previous => previous?.step === 'list' ? null : previous);
       setCheckResult(list.length
@@ -348,6 +351,7 @@ export function App() {
   const selectionRequest=useRef<{sid:string|null}|null>(null);
   const listRevision=useRef(0);
   // Session IDs are unique. Ignore delayed rows for deletions confirmed in this workspace.
+  const unlistedSessions = useRef(new Map<string, Awaited<ReturnType<typeof createSession>>>());
   const removedSessions = useRef(new Set<string>());
   const transition=useRef<any>(null);
   const reconciled=(snapshot:any)=>reconcileSession(snapshot,transition.current);
@@ -430,6 +434,7 @@ export function App() {
       showCreationError('');
       setCreatedListIssue(null);
       removedSessions.current.clear();
+      unlistedSessions.current.clear();
       selectionRequest.current=null;
       listRevision.current++;
       clearDetailRead();
@@ -567,7 +572,9 @@ export function App() {
     return undefined;
   }
   function applySessionList(list: any[]) {
-    setSessions(list);
+    for (const row of list) unlistedSessions.current.delete(row.id);
+    const missing = Array.from(unlistedSessions.current.values()).reverse();
+    setSessions(missing.length ? [...missing, ...list] : list);
     setListReadError('');
     setCreatedListIssue(issue => issue && list.some(row => row.id === issue.id) ? null : issue);
   }
@@ -669,6 +676,7 @@ export function App() {
         // The POST succeeded. Keep its saved row reachable without retrying the write.
         if (creatingRef.current !== request) return;
         if(!paired())throw e;
+        unlistedSessions.current.set(session.id, session);
         setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
         setCreatedListIssue({id: session.id, message: String(e)});
       }
@@ -995,6 +1003,7 @@ export function App() {
       if (revision !== pairingRevision.current) return;
       // Clear confirmed deletions even when the follow-up list request fails.
       removedSessions.current.add(sid);
+      unlistedSessions.current.delete(sid);
       setCreatedListIssue(issue => issue?.id === sid ? null : issue);
       delete draft.current[sid];
       delete assessmentDraft.current[sid];
