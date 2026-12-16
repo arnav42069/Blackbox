@@ -521,10 +521,10 @@ export function App() {
     };
   }, [authenticated, needsCatalogRefresh]);
 
-  async function loadSessions({createdID, afterMessage = false}: {createdID?: string; afterMessage?: boolean} = {}){
+  async function loadSessions({createdID, afterMessage = false, controller}: {createdID?: string; afterMessage?: boolean; controller?: AbortController} = {}){
     const revision=++listRevision.current;
     try {
-      const list=await api('/sessions');
+      const list=await readWorkspace('/sessions', controller);
       if(revision===listRevision.current){
         if (!Array.isArray(list) ||
             list.some(row => typeof row?.id !== 'string' || !row.id.trim()) ||
@@ -685,7 +685,7 @@ export function App() {
         await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
-        const list=await loadSessions();
+        const list=await loadSessions({controller: startup});
         if(disposed || !list)return;
         applySessionList(list);
         if(list.length) await select(list[0].id,{propagate:true});
