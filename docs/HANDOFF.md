@@ -2,14 +2,14 @@
 
 State: active
 Phase: 190 — Focus when Activity replaces Sessions
-Issue: drawer-switch
-Consecutive failures: 0
+Issue: composition-escape
+Consecutive failures: 1
 Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
 Lease expires UTC: 2026-12-16T16:50:41Z
 
 ## Next prompt
 
-At 390px test manual keyboard switches from Sessions to Activity and back using the edge openers. Check that Close receives focus in the new drawer, Escape restores its own opener and outside focus is preserved during automatic replacement. Run all drawer specs together with workspace-panels on the latest build.
+Finish the combined 69-case panel verification and Phase 191 Escape regression batch. Verify composing and already-handled Escape preserve Settings edits and drawer state.
 
 ## Phase 190 backlog
 
@@ -25,6 +25,7 @@ Goal: preserve keyboard navigation when an asynchronous approval hides a focused
 Goal: cancelling input method composition must not also close Settings or a workspace drawer. Composer Enter and divider keyboard handlers check isComposing, but global Escape and the modal Escape handler do not.
 1. Exact prompt — Dispatch composing and already-cancelled Escape in Settings with an unsaved retention edit and in the composer with a drawer open. Verify focus, values and visibility persist, then verify ordinary Escape still dismisses.
 2. Check other Escape listeners for the same gap, protect drag previews and disclosures, and run regression coverage. Synthetic events do not substitute for hardware IME verification.
+3. At 92dfd1c three baseline failures in one run. Settings dismissed for composing and already-handled keys, Activity dismissed during composition. Already-handled drawer check passed. Local keyboard.ts adds isDismissKey for all four handlers. Focused checks running.
 
 ## Phase 189 results
 
