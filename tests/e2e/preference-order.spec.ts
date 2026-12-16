@@ -65,6 +65,14 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
       await expect(page.locator('main')).toHaveClass(/effects/);
     }
     expect(reads).toBe(2);
+    if (last === 'offline' || last === 'malformed') {
+      const retry = page.getByRole('button', {name: 'Check current settings'});
+      await retry.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+      await expect(retry).toHaveCount(0);
+      await expect(page.getByRole('button', {name: 'Settings', exact: true})).toBeEnabled();
+      await expect(page.locator('main')).toHaveClass(/effects/);
+      expect(reads).toBe(3);
+    }
     expect([saves, disables]).toEqual([1, 1]);
   });
 }

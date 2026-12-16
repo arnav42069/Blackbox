@@ -189,7 +189,7 @@ export function App() {
   const [preferenceError, setPreferenceError] = useState('');
 
   async function reconcilePreferences() {
-    if (!overlappingWrites.current || disableRequest.current || settingsRequest.current) return;
+    if (!overlappingWrites.current || preferenceRead.current || disableRequest.current || settingsRequest.current) return;
     const request = Symbol();
     preferenceRead.current = request;
     setCheckingPreferences(true);
@@ -202,7 +202,7 @@ export function App() {
       setPreferenceError('');
     } catch {
       if (preferenceRead.current === request) {
-        setPreferenceError('Could not verify current settings. Reload before editing settings.');
+        setPreferenceError('Could not verify current settings. Check again before editing.');
       }
     } finally {
       if (preferenceRead.current === request) {
@@ -1120,7 +1120,9 @@ export function App() {
                 if(e.detail===0)modelSelect.current?.focus();
               }} aria-label="Dismiss model error">×</button>
             </div>}
-            {preferenceError && <div class="banner error" role="alert">{preferenceError}</div>}
+            {preferenceError && <div class="banner error" role="alert">{preferenceError}
+              <RecoveryButton label="Check current settings" disabled={disabling || checkingPreferences} recover={reconcilePreferences}/>
+            </div>}
             {settingsError && dialog !== 'settings' && <div class="banner error" role="alert">{settingsError}
               <button class="dismiss" aria-label="Dismiss settings error" onClick={event=>{
                 setSettingsError('');
