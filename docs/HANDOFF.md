@@ -1,24 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 129 — Recover stalled workspace configuration reads
-Issue: startup-config-timeout
+Phase: 130 — Recover stalled startup catalog reads
+Issue: startup-catalog-timeout
 Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
-Phase 129 in progress. Shared GET deadline and keyboard fixture in local testing with combined preference suites. No milestone claimed yet.
-
 ## Next prompt
 
-Hold the initial GET /config using a browser fixture and advance the clock. Bound the read, offer Reconnect workspace and verify no automatic creation occurs before valid configuration and list reads.
+Hold preflight and model list reads independently on startup. Apply the workspace read deadline and test keyboard reconnect without creating sessions. Preserve catalog errors and pairing cleanup.
 
-## Phase 129 backlog
+## Phase 130 backlog
 
-Goal: restore startup when configuration never returns. Startup awaits an unbounded GET while Settings and session creation remain unavailable.
-1. Reuse the tested 15-second preference read deadline and cancel obsolete startup reads.
-2. Verify keyboard reconnect, no stale response after pairing expiry, and no duplicate writes. Run the combined Settings and preference suites after the change.
-Physical testing and release sign-off remain separate and deferred.
+Goal: avoid blocking access to existing drafts. Startup awaits unbounded preflight and models requests before loading sessions.
+1. Bound catalog GETs and ensure timeouts propagate through catalog handling.
+2. Verify both deadlines, ordinary mobile reconnect and model selection regressions.
+
+## Phase 129 results
+
+Done in 3ef4bdf. Startup configuration now has a 15-second deadline and aborts on pairing expiry. Verified keyboard recovery without a write and cancellation via a simulated expiry event.
 
 ## Phase 128 results
 
@@ -527,6 +528,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 3ef4bdf. Build, 14 unit, 21 combined browser cases and a separate two-case startup batch passed. git diff --cached --check passed.
 
 Last verified code 6c3b895. Build, 14 unit and two focused offline and stalled read browser tests passed. git diff --cached --check passed.
 
