@@ -331,6 +331,7 @@ export function App() {
     setExportError('');
   }
   // A create reserves the same navigation slot as an explicit selection.
+  const navigationRevision = useRef(0);
   const selectionRequest=useRef<{sid:string|null}|null>(null);
   const listRevision=useRef(0);
   // Session IDs are unique. Ignore delayed rows for deletions confirmed in this workspace.
@@ -586,6 +587,7 @@ export function App() {
     }
   }
   async function select(sid:string, {propagate=false, created=false, controller}: {propagate?: boolean; created?: boolean; controller?: AbortController}={}){
+    if (!propagate) navigationRevision.current++;
     const request={sid};
     selectionRequest.current=request;
     try {
@@ -678,6 +680,8 @@ export function App() {
     if(!authenticated)return;
     let disposed=false;
     const startup = new AbortController();
+    const navigation = navigationRevision.current;
+    let readingSessions = false;
     setCheckingCatalog(true);
     setStartingWorkspace(true);
     (async()=>{
@@ -689,12 +693,17 @@ export function App() {
         await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
+        readingSessions = true;
         const list=await loadSessions({controller: startup, requireRows: sessions.length > 0});
-        if(disposed || !list)return;
+        if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
         if(list.length) await select(list[0].id,{propagate:true, controller:startup});
         else await create(true);
-      }catch(e){if(!disposed){setCheckingCatalog(false);setStartupError(String(e));}}
+      } catch (error) {
+        if (disposed) return;
+        setCheckingCatalog(false);
+        if (!readingSessions || navigation === navigationRevision.current) setStartupError(String(error));
+      }
       finally {
         if (!disposed) {
           retryPending.current = false;

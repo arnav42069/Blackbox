@@ -169,3 +169,37 @@ test('empty reconnect after confirmed startup creation cannot post again', async
   await expect(retry).toHaveCount(0);
   expect([lists, posts]).toEqual([4, 1]);
 });
+
+for (const failed of [false, true]) {
+  test('late reconnect preserves newer navigation on ' + (failed ? 'failure' : 'success'), async ({page}) => {
+    let lists = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+    await page.route('**/api/sessions', async route => {
+      if (++lists === 2) {
+        await held;
+        if (failed) return route.fulfill({status: 503, json: {detail: 'Late failure'}});
+      }
+      await route.continue();
+    });
+    await page.reload();
+    const rows = page.locator('.session-row');
+    const input = page.getByLabel('Message', {exact: true});
+    const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+    try {
+      await retry.click();
+      await expect.poll(() => lists).toBe(2);
+      await rows.nth(1).click();
+      await expect(rows.nth(1)).toHaveClass(/active/);
+      await input.fill('stay in my choice');
+    } finally {
+      release();
+    }
+    await expect(page.getByRole('button', {name: '+ New session'})).toBeEnabled();
+    await expect(rows.nth(1)).toHaveClass(/active/, {timeout: 1500});
+    await expect(input).toHaveValue('stay in my choice');
+    await expect(retry).toHaveCount(0, {timeout: 1500});
+  });
+}
