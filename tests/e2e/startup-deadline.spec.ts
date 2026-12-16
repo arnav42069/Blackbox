@@ -476,7 +476,27 @@ for (const first of ['check', 'reconnect', 'expired check', 'empty check']) {
     await other.click();
     await expect(page.locator('.session-row').first()).toBeVisible();
     await expect(page.locator('.session-row.active')).toHaveCount(first === 'reconnect' ? 0 : 1);
-    if (first !== 'reconnect') await expect(result).toHaveCount(0);
+    await expect(result).toHaveCount(0);
+    await expect(page.getByText(/Delivery is uncertain/)).toBeVisible();
     expect([lists, posts]).toEqual([3, 1]);
+  });
+}
+
+for (const step of ['configuration', 'detail']) {
+  test('saved list check keeps unrelated startup failure for ' + step, async ({page}) => {
+    const endpoint = step === 'configuration' ? '**/api/config' : '**/api/sessions/*';
+    await page.route(endpoint, route =>
+      route.fulfill({status: 503, json: {detail: 'Startup unavailable'}}), {times: 1});
+    await page.route('**/api/sessions', route => route.request().method() === 'POST'
+      ? route.abort('connectionreset') : route.continue());
+    await page.reload();
+    const warning = page.getByText(/Startup unavailable/);
+    await expect(warning).toBeVisible();
+    await page.getByRole('button', {name: '+ New session'}).click();
+    await page.getByRole('button', {name: 'Check saved sessions'}).click();
+    await expect(page.getByText(/Session list refreshed/)).toBeVisible();
+    await expect(warning).toBeVisible();
+    await expect(page.getByText(/Delivery is uncertain/)).toBeVisible();
+    await expect(page.locator('.session-row.active')).toHaveCount(0);
   });
 }

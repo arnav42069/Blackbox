@@ -117,9 +117,9 @@ export function App() {
   const [inputError,setInputError]=useState<InputError|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
-  const [sessionStartupError,setStartupError]=useState('');
+  const [sessionStartupError,setStartupError] = useState<{step: 'list' | 'detail'; message: string} | null>(null);
   const [configurationError,setConfigurationError]=useState('');
-  const startupError = configurationError || sessionStartupError;
+  const startupError = configurationError || sessionStartupError?.message;
   const [checkingCatalog, setCheckingCatalog] = useState(true);
   const [startingWorkspace, setStartingWorkspace] = useState(true);
   const [startupGeneration,retryStartup]=useState(0);
@@ -164,7 +164,7 @@ export function App() {
         throw new Error('The active session is missing from the list.');
       }
       applySessionList(list);
-      if (list.length) setStartupError(previous => previous === emptyReconnectMessage ? '' : previous);
+      if (list.length) setStartupError(previous => previous?.step === 'list' ? null : previous);
       setCheckResult(list.length
         ? 'Session list refreshed. Review Sessions before creating another session.'
         : 'No saved sessions appeared in this check. Check again before creating another session.');
@@ -387,7 +387,7 @@ export function App() {
       retryPending.current = false;
       focusAfterRetry.current = false;
       setReconnecting(false);
-      setStartupError('');
+      setStartupError(null);
       setConfigurationError('');
       setPrefs(null);
       setDisableConfirmed(false);
@@ -621,7 +621,7 @@ export function App() {
       setSelectionError('');
       clearMessageRefresh();
       finishKeyboardRetry();
-      setStartupError('');
+      setStartupError(null);
       if(currentID.current!==sid){
         clearExport();
         clearImages();
@@ -685,7 +685,7 @@ export function App() {
             }
           });
         }
-        setStartupError('');
+        setStartupError(null);
         focusAfterRetry.current = false;
       }
       if (selectionRequest.current === request) panels.closeDrawer('sessions');
@@ -703,7 +703,7 @@ export function App() {
     let disposed=false;
     const startup = new AbortController();
     const navigation = navigationRevision.current;
-    let readingSessions = false;
+    let step: 'configuration' | 'list' | 'detail' = 'configuration';
     let configurationReady = false;
     setCheckingCatalog(true);
     setStartingWorkspace(true);
@@ -720,10 +720,10 @@ export function App() {
         configurationReady = true;
         if (currentID.current) {
           finishKeyboardRetry();
-          setStartupError('');
+          setStartupError(null);
           return;
         }
-        readingSessions = true;
+        step = 'list';
         const recoveryID = startupSessionID.current ?? createdListIssue?.id;
         const list=await loadSessions({
           controller: startup, requireRows: sessions.length > 0, createdID: recoveryID
@@ -731,14 +731,15 @@ export function App() {
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
         setCheckResult('');
+        step = 'detail';
         if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
         else if (!creationAttempted.current) await create(true);
-        else setStartupError(emptyReconnectMessage);
+        else setStartupError({step: 'list', message: emptyReconnectMessage});
       } catch (error) {
         if (disposed) return;
         setCheckingCatalog(false);
-        if (!readingSessions) setConfigurationError(String(error));
-        else if (navigation === navigationRevision.current) setStartupError(String(error));
+        if (step === 'configuration') setConfigurationError(String(error));
+        else if (navigation === navigationRevision.current) setStartupError({step, message: String(error)});
       }
       finally {
         if (!disposed) {
