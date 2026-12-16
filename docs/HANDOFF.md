@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 168 — Report layout save failures safely
-Issue: report-layout-save-failures-safely
+Phase: 169 — Bound saved layout reads
+Issue: bound-saved-layout-reads
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Simulate an atomic write error containing a fixture path. Return a stable sanitized error and ensure the prior layout remains readable and a later save succeeds.
+Limit the layout reader to 64 KiB plus one byte. Reject oversized files without modifying them and verify normal layouts still load.
 
-## Phase 168 backlog
+## Phase 169 backlog
 
-Goal: preserve a usable layout when storage fails. The PUT handler lets directory and atomic write errors escape.
-1. Handle filesystem errors without disclosing paths.
-2. Test failed replacement, unchanged prior data and subsequent recovery.
+Goal: avoid loading arbitrarily large damaged preferences into memory on every startup. The layout has four scalar fields but GET reads the entire file.
+1. Bound reads with room for pretty-printed preferences.
+2. Test the exact boundary, oversized input and preservation.
+
+## Phase 168 results
+
+Return a stable save error on filesystem failure. Three layout integration tests and diff check passed including recovery and preservation of previous data.
 
 ## Phase 167 results
 

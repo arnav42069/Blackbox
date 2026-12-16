@@ -215,8 +215,11 @@ def create_app(settings: Settings | None = None, transport=None):
     async def set_workspace_layout(body: WorkspaceLayout):
         if not body.valid_widths():
             raise HTTPException(422, 'Sidebar width is out of range')
-        layout_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        atomic_write(layout_file, body.model_dump_json().encode())
+        try:
+            layout_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            atomic_write(layout_file, body.model_dump_json().encode())
+        except OSError:
+            raise HTTPException(500, 'Could not save workspace layout') from None
         return body
 
     def require_idle_settings():

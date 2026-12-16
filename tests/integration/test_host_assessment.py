@@ -119,3 +119,25 @@ async def test_workspace_layout_invalid_storage_is_private_and_recoverable(app, 
 
     assert (await client.put(path, json=valid)).status_code == 200
     assert (await client.get(path)).json() == valid
+
+
+async def test_workspace_layout_write_failure_preserves_previous_value(client, monkeypatch):
+    path = '/api/workspace-layout'
+    original = {'sessions': {'width': 224, 'collapsed': False},
+                'activity': {'width': 340, 'collapsed': False}}
+    changed = {**original, 'activity': {'width': 380, 'collapsed': True}}
+    assert (await client.put(path, json=original)).status_code == 200
+
+    def fail_write(destination, data):
+        raise OSError(f'private-fixture {destination}')
+
+    with monkeypatch.context() as patch:
+        patch.setattr('blackbox.app.atomic_write', fail_write)
+        response = await client.put(path, json=changed)
+        assert response.status_code == 500
+        assert 'Could not save workspace layout' in response.text
+        assert 'private-fixture' not in response.text
+        assert (await client.get(path)).json() == original
+
+    assert (await client.put(path, json=changed)).status_code == 200
+    assert (await client.get(path)).json() == changed
