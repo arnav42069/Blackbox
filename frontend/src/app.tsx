@@ -196,8 +196,10 @@ export function App() {
     const retryButton = event?.detail === 0 ? event.currentTarget : null;
     preferenceRead.current = request;
     setCheckingPreferences(true);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const latest = await api('/config');
+      const latest = await api('/config', {signal: controller.signal});
       if (preferenceRead.current !== request) return;
       if (!validPreferences(latest)) throw new Error('Invalid preferences.');
       setPrefs(latest);
@@ -216,6 +218,7 @@ export function App() {
         setPreferenceError('Could not verify current settings. Check again before editing.');
       }
     } finally {
+      window.clearTimeout(timeout);
       if (preferenceRead.current === request) {
         setDisableConfirmed(false);
         preferenceRead.current = null;

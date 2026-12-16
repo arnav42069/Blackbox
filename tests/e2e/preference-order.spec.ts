@@ -110,7 +110,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
   });
 }
 
-for (const outcome of ['lost', 'invalid', 'offline']) {
+for (const outcome of ['lost', 'invalid', 'offline', 'stalled']) {
   test('standalone disable checks current state after ' + outcome, async ({page}) => {
     let prefs: any;
     let reads = 0;
@@ -133,18 +133,23 @@ for (const outcome of ['lost', 'invalid', 'offline']) {
       await route.abort('connectionreset');
     });
     await page.reload();
+    if (outcome === 'stalled') await page.clock.install();
     const open = page.getByRole('button', {name: 'Settings', exact: true});
     const disable = page.getByRole('button', {name: 'Disable EZ mode'});
     try {
       await disable.click();
       await expect.poll(() => reads).toBe(2);
       await expect(open).toBeDisabled();
+      if (outcome === 'stalled') {
+        await page.clock.fastForward(16000);
+        await expect(page.getByRole('button', {name: 'Check current settings'})).toBeVisible();
+      }
       await open.press('Enter');
       await expect(page.getByRole('dialog', {name: 'Settings'})).toHaveCount(0);
     } finally {
       release();
     }
-    if (outcome === 'offline') {
+    if (outcome === 'offline' || outcome === 'stalled') {
       await expect(disable).toBeEnabled();
       await page.getByRole('button', {name: 'Check current settings'}).click();
     }
@@ -152,6 +157,6 @@ for (const outcome of ['lost', 'invalid', 'offline']) {
     await open.click();
     await expect(page.getByRole('checkbox', {name: /EZ/})).not.toBeChecked();
     expect(writes).toBe(1);
-    expect(reads).toBe(outcome === 'offline' ? 3 : 2);
+    expect(reads).toBe(outcome === 'offline' || outcome === 'stalled' ? 3 : 2);
   });
 }
