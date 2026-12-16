@@ -2,14 +2,14 @@
 
 State: active
 Phase: 190 — Focus when Activity replaces Sessions
-Issue: settings-initial-focus
-Consecutive failures: 1
+Issue: held-escape
+Consecutive failures: 2
 Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
 Lease expires UTC: 2026-12-16T16:50:41Z
 
 ## Next prompt
 
-Finish the 69-case panel run and Phase 192 Settings keyboard checks. Record exact results and investigate regressions.
+Complete the panel run and verify the local Settings layout listener and Phase 193 repeat guard using settings-focus, workspace-focus, composition-escape and Settings save tests.
 
 ## Phase 190 backlog
 
@@ -31,7 +31,13 @@ Goal: cancelling input method composition must not also close Settings or a work
 
 Goal: keyboard users can dismiss Settings immediately upon entering the dialog. A focusin-triggered Escape left the dialog open once on the composition build. The shared modal hook registers after focusing.
 1. Exact prompt — Install the modal key listener in a layout effect before focusing the first control. Verify immediate Escape and focus return in settings-focus.spec.ts.
-2. Check pending saves, dismissed saves, unsaved edits and stacked drawer Escape handling. Local build and tests underway.
+2. Check pending saves, dismissed saves, unsaved edits and stacked drawer Escape handling. Immediate Escape and six related checks passed. Expanded held-key check failed separately.
+
+## Phase 193 backlog — One dismissal per Escape press
+
+Goal: keep underlying Activity open after a held key dismisses Settings. Two runs on the local Settings focus build closed both layers.
+1. Exact prompt — Reject repeated keydown in isDismissKey. Hold Escape across Settings dismissal and verify Activity remains visible with focus on Settings.
+2. Verify key release and a fresh press close Activity without losing draft text. Run the other Escape and pending save regressions. Local tests running.
 
 ## Phase 189 results
 
