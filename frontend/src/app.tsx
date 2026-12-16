@@ -129,7 +129,7 @@ export function App() {
   const [reconnecting, setReconnecting] = useState(false);
   const focusAfterRetry = useRef(false);
   function reconnectWorkspace(event: MouseEvent) {
-    if (retryPending.current || creatingRef.current) return;
+    if (retryPending.current || creatingRef.current || creationCheck.current) return;
     retryPending.current = true;
     focusAfterRetry.current = event.detail === 0;
     setReconnecting(true);
@@ -142,17 +142,20 @@ export function App() {
   const creationAttempted = useRef(false);
   const [createdListIssue, setCreatedListIssue] = useState<{id: string; message: string} | null>(null);
   const [creationError, setCreationError] = useState('');
+  const [checkingSaved, setCheckingSaved] = useState(false);
   const creationCheck = useRef<symbol | null>(null);
   const [checkResult, setCheckResult] = useState('');
   function showCreationError(message: string) {
     creationCheck.current = null;
+    setCheckingSaved(false);
     setCheckResult('');
     setCreationError(message);
   }
   async function checkSavedSessions() {
-    if (creatingRef.current || creationCheck.current) return;
+    if (retryPending.current || creatingRef.current || creationCheck.current) return;
     const request = Symbol();
     creationCheck.current = request;
+    setCheckingSaved(true);
     setCheckResult('');
     try {
       const list = await loadSessions();
@@ -168,7 +171,10 @@ export function App() {
     } catch (error) {
       if (creationCheck.current === request) setCheckResult('Could not check saved sessions. ' + String(error));
     } finally {
-      if (creationCheck.current === request) creationCheck.current = null;
+      if (creationCheck.current === request) {
+        creationCheck.current = null;
+        setCheckingSaved(false);
+      }
     }
   }
   const [creating, setCreating] = useState(false);
@@ -724,6 +730,7 @@ export function App() {
         });
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
+        setCheckResult('');
         if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
         else if (!creationAttempted.current) await create(true);
         else setStartupError(emptyReconnectMessage);
@@ -1151,7 +1158,7 @@ export function App() {
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}
           {protocolWarning&&<div class="banner error" role="alert">{protocolWarning}</div>}
-          {startupError&&<div class="banner error" role="alert">{startupError} <button ref={reconnectButton} aria-disabled={reconnecting || creating}
+          {startupError&&<div class="banner error" role="alert">{startupError} <button ref={reconnectButton} aria-disabled={reconnecting || creating || checkingSaved}
             aria-busy={reconnecting} onClick={reconnectWorkspace}>Reconnect workspace</button></div>}
           {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
           {deleting && <div class="banner" role="status">Deleting session…</div>}
@@ -1175,7 +1182,7 @@ export function App() {
               }}>×</button>
             </div>}
             {creationError&&<div ref={creationNotice} class="banner error" role="alert">{creationError}
-              <RecoveryButton label="Check saved sessions" disabled={creating} recover={checkSavedSessions}/>
+              <RecoveryButton label="Check saved sessions" disabled={creating || reconnecting} recover={checkSavedSessions}/>
               {checkResult && <span role="status">{checkResult}</span>}
               <button class="dismiss" onClick={e=>{showCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
             </div>}

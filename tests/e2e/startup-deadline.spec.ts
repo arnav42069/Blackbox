@@ -417,3 +417,66 @@ test('reconnect waits for a pending manual creation after configuration failure'
   await expect(input).toHaveValue('draft after creation');
   expect([configs, posts]).toEqual([2, 1]);
 });
+
+for (const first of ['check', 'reconnect', 'expired check', 'empty check']) {
+  test('overlapping recovery keeps ownership with ' + first, async ({page}) => {
+    let lists = 0;
+    let posts = 0;
+    let configs = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/config', route => ++configs === 1
+      ? route.fulfill({status: 503, json: {detail: 'Configuration unavailable'}})
+      : route.continue());
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        return route.abort('connectionreset');
+      }
+      if (++lists === 1) return route.fulfill({json: []});
+      if (lists === 2) {
+        await held;
+        if (first === 'expired check') return route.fulfill({status: 401, json: {detail: 'Pair again'}});
+        if (first === 'empty check') return route.fulfill({json: []});
+        return route.fulfill({status: 503, json: {detail: 'Held read failed'}});
+      }
+      await route.continue();
+    });
+    await page.reload();
+    const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+    const check = page.getByRole('button', {name: 'Check saved sessions'});
+    await expect(retry).toBeVisible();
+    await page.getByRole('button', {name: '+ New session'}).click();
+    await expect(check).toBeVisible();
+    await retry.click();
+    await expect(page.getByText(/No sessions appeared/)).toBeVisible();
+    const [owner, other] = first !== 'reconnect' ? [check, retry] : [retry, check];
+    try {
+      await owner.click();
+      await expect.poll(() => lists).toBe(2);
+      await expect(other).toBeDisabled({timeout: 1500});
+      await other.press('Enter');
+      await other.evaluate((button: HTMLButtonElement) => button.click());
+    } finally {
+      release();
+    }
+    if (first === 'expired check') {
+      await expect(page.locator('.pair-screen')).toBeVisible();
+      await rePairFixture(page);
+      await expect(check).toHaveCount(0);
+      await expect(retry).toHaveCount(0);
+      await expect(page.getByRole('button', {name: '+ New session'})).toBeEnabled();
+      expect(posts).toBe(1);
+      return;
+    }
+    const result = page.getByText(first === 'empty check' ? /No saved sessions appeared/ : /Held read failed/);
+    await expect(result).toBeVisible();
+    await expect(other).toBeEnabled();
+    expect([lists, configs, posts]).toEqual([2, first === 'reconnect' ? 3 : 2, 1]);
+    await other.click();
+    await expect(page.locator('.session-row').first()).toBeVisible();
+    await expect(page.locator('.session-row.active')).toHaveCount(first === 'reconnect' ? 0 : 1);
+    if (first !== 'reconnect') await expect(result).toHaveCount(0);
+    expect([lists, posts]).toEqual([3, 1]);
+  });
+}
