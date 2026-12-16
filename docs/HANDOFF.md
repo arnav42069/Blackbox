@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 145 — Remove obsolete list errors after successful checks
-Issue: remove-obsolete-list-errors-after-successful-checks
+Phase: 146 — Keep unlisted confirmed sessions reachable
+Issue: keep-unlisted-confirmed-sessions-reachable
 Consecutive failures: 0
 Lease owner: 0a1776a9-a665-4e1e-bd44-c1446ec242d6
 Lease expires UTC: 2026-12-16T06:20:58Z
 
 ## Next prompt
 
-After reconnect fails to read the session list, use Check saved sessions. Verify the old list failure clears on a populated result but configuration and detail failures remain visible.
+Fail the list and detail reads after creating B with A active. Lose a subsequent creation response and check a list omitting B. Preserve B and its warning through incomplete reads, then verify recovery without duplicates.
 
-## Phase 145 backlog
+## Phase 146 backlog
 
-Goal: avoid stale failure messages. Current successful check clears only the empty message by matching its text.
-1. Track the failed startup step explicitly.
-2. Test both list and non-list failures, preserving uncertainty and explicit navigation.
+Goal: keep saved rows reachable. Independent review found accepted lists can drop an unresolved fallback row.
+1. Retain unlisted confirmed rows across list replacements, clearing on authoritative listing, deletion or pairing reset.
+2. Test partial and complete results. Follow up on superseded creation refreshes.
+
+## Phase 145 results
+
+Done in 5823341. A populated check now resolves list errors by source without hiding configuration, detail or delivery errors. Build, 14 unit and eight recovery browser cases passed. Diff check passed.
 
 ## Phase 144 results
 
@@ -588,6 +592,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 5823341. Build, 14 unit and eight recovery browser cases passed.
 
 Last verified code 2802660. Build, 14 units and six browser tests passed. Extended tests passed after waiting for pairing UI before invoking the fixture.
 
