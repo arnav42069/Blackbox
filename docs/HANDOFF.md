@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 109 — Release unsent preview URLs at pairing expiry
-Issue: preview-expiry
+Phase: 110 — Hide previous session during re-pairing
+Issue: stale-workspace
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Attach a fixture image, expire pairing and inspect URL revocation before re-pair. Verify no stale preview after re-pair, same-session text restoration and independent new attachments.
+Hold the configuration GET during re-pairing. Verify the old draft, rows and session content are absent and composer unavailable until fresh selection restores the session-scoped draft.
 
-## Phase 109 backlog
+## Phase 110 backlog
 
-Goal — private preview URLs stop working as soon as pairing expires.
-1. Expiry clears export state but postpones image cleanup until a later selection.
-2. Clear the preview list and release URLs during expiry. Keep session-scoped text drafts.
-3. Test expiry, same-name replacement and old receipt isolation. Include same-name receipts in regression coverage.
+Goal — prevent displaying stale session data during recovery.
+1. Pairing expiry clears currentID but leaves current, text, events and rows rendered when the pair screen closes.
+2. Clear displayed session state, preserving per-session draft storage and request invalidation.
+3. Test delayed configuration, expired sends, deletion and preview isolation.
+
+## Phase 109 results
+
+Done in c435a57. Expired preview URLs are released before re-pair. Same-name attachments remain isolated across delayed receipts.
 
 ## Phase 108 results
 
@@ -445,6 +449,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code c435a57. Browser blob fetch was unavailable so tested image decoding directly. Baseline remained readable at expiry. npm run build, npm test (14), Playwright expiry, same-name receipts and duplicate names (5) passed. git diff --cached --check passed.
 
 Last verified code cf00450. Reproduced loss before fix. npm run build, npm test (14) and session-images delayed receipts, active row, consecutive drops, immediate removal and unconfirmed receipts (8) passed. git diff --cached --check passed.
 
