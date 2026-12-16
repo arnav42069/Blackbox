@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 140 — Prevent automatic creation after manual uncertainty
-Issue: prevent-automatic-creation-after-manual-uncertainty
+Phase: 141 — Retain read recovery after empty reconnect
+Issue: retain-read-recovery-after-empty-reconnect
 Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
-Phase 140 in progress. Both manual replay fixtures passed. One existing lost startup case could not find the recovery button in a slow six-case batch. One failure at 37ac99d plus local guard, rerunning unchanged.
-
 ## Next prompt
 
-Fail configuration, lose a manual creation response, then reconnect to an empty list before and after dismissing the warning. Verify exactly one POST and explicit creation remains possible.
+When reconnect sees an empty list following a manual creation attempt, keep an accessible retry even after dismissal. Verify a later read finds the saved row with one POST.
 
-## Phase 140 backlog
+## Phase 141 backlog
 
-Goal: avoid duplicate sessions. Independent review found reconnect still auto-creates after a lost manual write.
-1. Remember attempted creation independently of alert visibility for this pairing.
-2. Test both dismissal paths and allow intentional manual creation after recovery.
+Goal: avoid leaving a blank workspace without a read action. The empty path clears the reconnect button even when the creation warning was dismissed.
+1. Retain a clear read-only reconnect notice and keyboard focus.
+2. Test later read recovery and explicit new creation separately.
+
+## Phase 140 results
+
+Done in e4da2c7. A pairing-scoped attempt flag prevents automatic replay even when delivery uncertainty was dismissed. Explicit creation remains possible. Build and 14 unit tests passed. One startup locator failure in the first browser batch, all six passed unchanged on rerun. Diff check passed.
 
 ## Phase 139 results
 
@@ -570,6 +572,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e4da2c7. Build and 14 unit tests passed. One startup locator failure in the first browser batch, all six passed unchanged on rerun.
 
 Last verified code 4d82f8d. Build, 14 unit and six browser cases passed.
 
