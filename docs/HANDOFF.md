@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 147 — Retain confirmed sessions when refresh is superseded
-Issue: retain-confirmed-sessions-when-refresh-is-superseded
+Phase: 148 — Keep the active session at the list limit
+Issue: keep-the-active-session-at-the-list-limit
 Consecutive failures: 0
 Lease owner: 4495d2c4-7d92-4b90-a1fc-1c0123ef716d
 Lease expires UTC: 2026-12-16T06:30:17Z
 
-Phase 147 in progress. Baseline fixture reproduced the missing saved row after a newer message refresh superseded creation. Testing earlier receipt tracking, deletion and the 200-row limit.
-
 ## Next prompt
 
-Hold a confirmed creation list GET, supersede it with a background list missing the new ID and fail the detail GET. Verify the saved row stays reachable and later complete results deduplicate it without another creation.
+With an unlisted confirmed row, return 200 rows placing the active session last. Ensure the active row and its draft remain reachable alongside the confirmed row within the display cap.
 
-## Phase 147 backlog
+## Phase 148 backlog
 
-Goal: keep confirmed writes reachable during concurrent refreshes. Independent review found that loadSessions returns undefined for superseded responses and bypasses the fallback catch.
-1. Track confirmed rows from POST success before launching refresh. Respect newer navigation and pairing reset.
-2. Exercise supersession, explicit deletion of an unlisted row and subsequent list replacement. Check the existing 200-row display limit with retained rows. Physical testing and release approval remain separate and deferred.
+Goal: keep active navigation visible. Prepending fallback rows before slicing can evict the active row.
+1. Preserve the active ID during both fallback insertion and replacement.
+2. Test capped list, active draft, selection and deletion.
+
+## Phase 147 results
+
+Done in 2ca248e. The baseline lost a confirmed creation during a competing message refresh. Receipt tracking now starts before refresh and complete reads deduplicate the saved row. Build, 14 units, six creation and recovery tests and one full-list deletion test passed. Diff check passed.
 
 ## Phase 146 results
 
@@ -598,6 +600,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 2ca248e. Build, 14 units, six creation and recovery tests and one full-list deletion test passed.
 
 Last verified code 8621f55. Build and 14 unit tests passed. Seven creation and recovery checks passed. Final build with four targeted browser checks covered partial lists and ordinary deletion.
 
