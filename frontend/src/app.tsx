@@ -183,14 +183,15 @@ export function App() {
 
   const disableRequest = useRef<symbol | null>(null);
   const preferenceRead = useRef<symbol | null>(null);
-  const overlappingWrites = useRef(false);
+  const needsPreferenceRead = useRef(false);
+  const [disableError, setDisableError] = useState('');
   const [disableConfirmed, setDisableConfirmed] = useState(false);
   const [disabling, setDisabling] = useState(false);
   const [checkingPreferences, setCheckingPreferences] = useState(false);
   const [preferenceError, setPreferenceError] = useState('');
 
   async function reconcilePreferences() {
-    if (!overlappingWrites.current || preferenceRead.current || disableRequest.current || settingsRequest.current) return;
+    if (!needsPreferenceRead.current || preferenceRead.current || disableRequest.current || settingsRequest.current) return;
     const request = Symbol();
     preferenceRead.current = request;
     setCheckingPreferences(true);
@@ -199,7 +200,8 @@ export function App() {
       if (preferenceRead.current !== request) return;
       if (!validPreferences(latest)) throw new Error('Invalid preferences.');
       setPrefs(latest);
-      overlappingWrites.current = false;
+      if (!latest.ez) setDisableError('');
+      needsPreferenceRead.current = false;
       setPreferenceError('');
     } catch {
       if (preferenceRead.current === request) {
@@ -219,7 +221,7 @@ export function App() {
     const request = Symbol();
     disableRequest.current = request;
     setDisabling(true);
-    if (settingsRequest.current) overlappingWrites.current = true;
+    if (settingsRequest.current) needsPreferenceRead.current = true;
     preferenceRead.current = null;
     setCheckingPreferences(false);
     try {
@@ -228,10 +230,16 @@ export function App() {
       if (!validPreferences(result) || result.ez !== false) {
         throw new Error('Could not confirm EZ was disabled. Check settings before continuing.');
       }
-      if (overlappingWrites.current) setDisableConfirmed(true);
-      else setPrefs(result);
+      if (needsPreferenceRead.current) setDisableConfirmed(true);
+      else {
+        setDisableError('');
+        setPrefs(result);
+      }
     } catch (error) {
-      if (disableRequest.current === request) setError(String(error));
+      if (disableRequest.current === request) {
+        needsPreferenceRead.current = true;
+        setDisableError(String(error));
+      }
     } finally {
       if (disableRequest.current === request) {
         disableRequest.current = null;
@@ -257,7 +265,7 @@ export function App() {
           fields.some(key => !Object.prototype.hasOwnProperty.call(confirmed, key) || confirmed[key] !== value[key])) {
         throw new Error('Could not confirm saved settings. Delivery is uncertain. Reload to check before retrying.');
       }
-      if (!overlappingWrites.current) setPrefs(confirmed);
+      if (!needsPreferenceRead.current) setPrefs(confirmed);
       setDialog(current => current === 'settings' ? '' : current);
     } catch (error) {
       if (settingsRequest.current === request) setSettingsError(String(error));
@@ -340,8 +348,9 @@ export function App() {
       setStartupError('');
       setPrefs(null);
       setDisableConfirmed(false);
+      setDisableError('');
       disableRequest.current = preferenceRead.current = null;
-      overlappingWrites.current = false;
+      needsPreferenceRead.current = false;
       setDisabling(false);
       setCheckingPreferences(false);
       setPreferenceError('');
@@ -1015,7 +1024,7 @@ export function App() {
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
         aria-disabled={busy || disabling || disableConfirmed} aria-busy={disabling} onClick={disableEZ}>EZ</button>}
       <button ref={settingsOpener} disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings || disabling || checkingPreferences || !!preferenceError} onClick={()=>{
-        if (!settingsRequest.current && !disableRequest.current && !overlappingWrites.current) setDialog('settings');
+        if (!settingsRequest.current && !disableRequest.current && !needsPreferenceRead.current) setDialog('settings');
       }}>Settings</button>
       {(disableConfirmed || checkingPreferences) && <span role="status">Verifying settings…</span>}
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
@@ -1125,6 +1134,7 @@ export function App() {
                 if(e.detail===0)modelSelect.current?.focus();
               }} aria-label="Dismiss model error">×</button>
             </div>}
+            {disableError && <div class="banner error" role="alert">{disableError}</div>}
             {preferenceError && <div class="banner error" role="alert">{preferenceError}
               <RecoveryButton label="Check current settings" disabled={disabling || checkingPreferences} recover={reconcilePreferences}/>
             </div>}

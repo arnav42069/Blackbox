@@ -80,3 +80,49 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
     expect([saves, disables]).toEqual([1, 1]);
   });
 }
+
+for (const outcome of ['lost', 'invalid', 'offline']) {
+  test('standalone disable checks current state after ' + outcome, async ({page}) => {
+    let prefs: any;
+    let reads = 0;
+    let writes = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/config', async route => {
+      expect(route.request().method()).toBe('GET');
+      if (++reads === 1) prefs = {...await (await route.fetch()).json(), ez: true};
+      if (reads === 2) {
+        await held;
+        if (outcome === 'offline') return route.abort('connectionreset');
+      }
+      await route.fulfill({json: prefs});
+    });
+    await page.route('**/api/config/ez', async route => {
+      writes++;
+      prefs.ez = false;
+      if (outcome === 'invalid') return route.fulfill({json: {ez: false}});
+      await route.abort('connectionreset');
+    });
+    await page.reload();
+    const open = page.getByRole('button', {name: 'Settings', exact: true});
+    const disable = page.getByRole('button', {name: 'Disable EZ mode'});
+    try {
+      await disable.click();
+      await expect.poll(() => reads).toBe(2);
+      await expect(open).toBeDisabled();
+      await open.press('Enter');
+      await expect(page.getByRole('dialog', {name: 'Settings'})).toHaveCount(0);
+    } finally {
+      release();
+    }
+    if (outcome === 'offline') {
+      await expect(disable).toBeEnabled();
+      await page.getByRole('button', {name: 'Check current settings'}).click();
+    }
+    await expect(disable).toHaveCount(0);
+    await open.click();
+    await expect(page.getByRole('checkbox', {name: /EZ/})).not.toBeChecked();
+    expect(writes).toBe(1);
+    expect(reads).toBe(outcome === 'offline' ? 3 : 2);
+  });
+}
