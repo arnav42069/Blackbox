@@ -240,3 +240,36 @@ for (const late of [true, false]) {
     expect(configs).toBe(3);
   });
 }
+
+test('late reconnect configuration cannot replace a newer confirmed preference', async ({page}) => {
+  let reads = 0;
+  let writes = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', async route => {
+    if (route.request().method() === 'PATCH') {
+      writes++;
+      return route.fulfill({json: route.request().postDataJSON()});
+    }
+    const config = await (await route.fetch()).json();
+    if (++reads === 2) await held;
+    return route.fulfill({json: {...config, visual_effects: false}});
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+  await page.reload();
+  const main = page.locator('main');
+  try {
+    await page.getByRole('button', {name: 'Reconnect workspace'}).click();
+    await expect.poll(() => reads).toBe(2);
+    await page.getByRole('button', {name: 'Settings', exact: true}).click();
+    await page.getByLabel('Subtle header texture').check();
+    await page.getByRole('button', {name: 'Save settings'}).click();
+    await expect(main).toHaveClass(/effects/);
+  } finally {
+    release();
+  }
+  await expect(page.locator('.session-row.active')).toHaveCount(1);
+  await expect(main).toHaveClass(/effects/);
+  expect(writes).toBe(1);
+});

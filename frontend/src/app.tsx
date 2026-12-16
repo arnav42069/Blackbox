@@ -696,7 +696,8 @@ export function App() {
         const config=await readWorkspace('/config', startup);
         if(disposed)return;
         if (!validPreferences(config)) throw new Error('Invalid preferences from GET /api/config. Reconnect to try again.');
-        setPrefs(config);
+        // A concurrent save may have already replaced this snapshot.
+        setPrefs((current: any) => current === prefs ? config : current);
         await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
