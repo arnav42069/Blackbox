@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 197 — Keep edits during slow model checks
-Issue: keep-edits-during-slow-model-checks
+Phase: 198 — Validate Settings list responses
+Issue: validate-settings-list-responses
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Hold a mocked model check after editing retention. Add Stop waiting inside Settings. Confirm draft and focus survive, Save becomes available, and a new check works.
+Mock non-array, malformed and duplicate profile rows. Reject the full response with a local error. Preserve edits and verify successful retry.
 
-## Phase 197 backlog
+## Phase 198 backlog
 
-A model check disables Save while multiple backend calls can take minutes. Closing Settings discards unsaved changes.
-1. Cancel only the browser wait and explain that server work may continue. Never retry automatically.
-2. Guard late results and preserve independent checks. Test cancellation during catalog refresh and focus recovery.
+Settings passes unchecked JSON to map, which can throw or display partial data.
+1. Validate the display fields before setting state and retain only display fields.
+2. Verify no page errors, no partial output and recovery with a valid response.
+
+## Phase 197 results
+
+Allow users to stop waiting for a model check or its catalog refresh without discarding edits. Build, 14 units and 15 Settings browser checks passed including manual retry and focus recovery. Browser cancellation does not guarantee server cancellation.
 
 ## Phase 196 results
 

@@ -85,7 +85,31 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
   // Dialog checks belong to this mount. Preference writes are owned by the workspace.
   const [checks] = useState(() => new AbortController());
-  useLayoutEffect(() => () => checks.abort(), [checks]);
+  const probeRequest = useRef<AbortController | null>(null);
+  const probeButton = useRef<HTMLButtonElement>(null);
+  const restoreProbeFocus = useRef(false);
+  useLayoutEffect(() => () => {
+    checks.abort();
+    probeRequest.current?.abort();
+    probeRequest.current = null;
+  }, [checks]);
+  useLayoutEffect(() => {
+    if (!probing && restoreProbeFocus.current) {
+      restoreProbeFocus.current = false;
+      probeButton.current?.focus();
+    }
+  }, [probing]);
+
+  function stopWaiting() {
+    const request = probeRequest.current;
+    if (!request) return;
+    probeRequest.current = null;
+    request.abort();
+    restoreProbeFocus.current = true;
+    setProbing(false);
+    setProbe(probeResult ? probe + ' Model list refresh cancelled.' :
+      'Stopped waiting. The model check may still be running on the server.');
+  }
 
   async function checkProfiles() {
     cancel.current?.focus();
@@ -109,6 +133,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     void save(value);
   }
   async function runProbe() {
+    if (probeRequest.current || saving) return;
+    const request = new AbortController();
+    probeRequest.current = request;
     const target = probeTarget;
     setProbeError('');
     setProbeResult(null);
@@ -116,21 +143,26 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     setProbing(true);
     setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
     try {
-      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: checks.signal});
-      if (checks.signal.aborted) return;
+      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: request.signal});
+      if (probeRequest.current !== request) return;
       setProbeResult(result);
       const measured = {...result, probes: result};
       setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
       try {
-        await refresh();
+        await refresh(request);
       } catch (err) {
+        if (probeRequest.current !== request) return;
         setProbeError(`The probe finished. Model list refresh failed. ${String(err)}`);
       }
     } catch (err) {
+      if (probeRequest.current !== request) return;
       setProbe('');
       setProbeError(String(err));
     } finally {
-      setProbing(false);
+      if (probeRequest.current === request) {
+        probeRequest.current = null;
+        setProbing(false);
+      }
     }
   }
   return <div class="modal-shade"><form class="modal" role="dialog" aria-modal="true" aria-label="Settings" aria-busy={saving} onSubmit={submit}><h2>Settings</h2>
@@ -140,7 +172,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);setProbeTarget(model);setProbeResult(null);setProbe('');setProbeError('');}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <small class="field">Probe model <code>{probeTarget}</code></small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
-    <button type="button" disabled={probing} onClick={runProbe}>Probe capabilities</button>{probe&&<p role="status">{probe}</p>}
+    <button type="button" ref={probeButton} disabled={probing} onClick={runProbe}>Probe capabilities</button>
+    {probing && <button type="button" onClick={stopWaiting}>Stop waiting</button>}
+    {probe&&<p role="status">{probe}</p>}
     {probeError && <p role="alert" class="error">{probeError}</p>}
     <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision === true).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
     <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
