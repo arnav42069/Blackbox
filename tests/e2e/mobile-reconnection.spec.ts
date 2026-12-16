@@ -205,8 +205,9 @@ test('malformed startup preferences offer reconnect without opening Settings', a
   const invalid = [
     null, {visual_effects: 'false'}, {retention_days: 366}, {num_ctx: 2047},
     {num_predict: 0}, {temperature: 1.1}, {max_tool_calls: 21},
+    {keep_alive: 'forever'}, {model: 'x'.repeat(161)}, {model: 'bad\nname'},
   ];
-  const replies = [...invalid, {num_ctx: 2048, num_predict: 16384, retention_days: 365, temperature: 0}];
+  const replies = [...invalid, {num_ctx: 2048, num_predict: 16384, retention_days: 365, temperature: 0, keep_alive: "0", model: "😀".repeat(160)}];
   await page.route('**/api/config', async route => {
     const response = await route.fetch();
     const patch = replies.shift();

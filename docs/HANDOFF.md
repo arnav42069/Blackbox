@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 208 — Check model names and keep-alive choices
-Issue: check-model-names-and-keep-alive-choices
+Phase: 209 — Reject unknown preference fields
+Issue: reject-unknown-preference-fields
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Align preference model names and keep_alive with backend validators and exclude unsavable catalog names. Verify recovery and Unicode boundaries.
+Reject extra response fields before the editor can echo them into a PATCH. Test startup recovery and reconciliation after concurrent saves.
 
-## Phase 208 backlog
+## Phase 209 backlog
 
-The UI accepts control characters, oversized model names and unsupported keep-alive strings that the backend refuses on save.
-1. Reject invalid response values before editing.
-2. Test reconnect and catalog retry without PATCH.
+Preferences forbids extras but the editor copies every returned key. Users should recover by reading a valid response without repeating a write.
+1. Check keys at the shared validator.
+2. Verify reconnect and manual reconciliation preserve write counts.
+
+## Phase 208 results
+
+Validate model names and keep-alive choices against backend constraints. Build, 14 units and six browser checks passed including 160 supplementary characters, invalid catalog retry and reconnect.
 
 ## Phase 207 results
 

@@ -380,6 +380,7 @@ test('startup waits for preflight before offering connection recovery', async ({
 });
 
 for (const [kind, invalid] of [
+  ['long name', [{ name: 'x'.repeat(161) }]], ['control character', [{ name: 'bad\nname' }]],
   ['non-array', {}], ['null row', [null]], ['blank name', [{ name: '   ' }]],
 ] as const) {
   test('invalid catalog recovers from ' + kind, async ({ page }) => {

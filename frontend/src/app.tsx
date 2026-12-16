@@ -28,11 +28,17 @@ const preferenceBounds: Record<string, [number, number]> = {
   discovery_timeout_seconds: [1, 40],
 };
 
+// Python counts Unicode code points. Each can occupy up to two UTF-16 units.
+function validModelName(name: unknown): name is string {
+  return typeof name === 'string' && name.length > 0 && name.length <= 320 &&
+    Array.from(name).length <= 160 && !/[\x00-\x1f]/.test(name);
+}
+
 function validPreferences(value: any): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  return typeof value.model === 'string' && value.model.length > 0 &&
+  return validModelName(value.model) &&
     (value.mode === 'manual' || value.mode === 'auto_safe') &&
-    typeof value.keep_alive === 'string' &&
+    ['0', '5m', '10m', '20m', '30m'].includes(value.keep_alive) &&
     (value.vision_model === null || typeof value.vision_model === 'string') &&
     Number.isFinite(value.temperature) && value.temperature >= 0 && value.temperature <= 1 &&
     ['ez', 'think', 'visual_effects'].every(key => typeof value[key] === 'boolean') &&
@@ -529,7 +535,7 @@ export function App() {
         try {
           const catalog = await readWorkspace('/models', controller);
           if (Array.isArray(catalog) && catalog.every(row =>
-            typeof row?.name === 'string' && row.name.trim().length > 0
+            validModelName(row?.name) && row.name.trim().length > 0
           ) && new Set(catalog.map(row => row.name)).size === catalog.length) {
             installed = catalog;
           } else {
