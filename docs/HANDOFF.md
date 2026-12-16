@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 182 — Discard interrupted panel drags
-Issue: discard-interrupted-panel-drags
+Phase: 183 — Prevent repeated keyboard panel toggles
+Issue: prevent-repeated-keyboard-panel-toggles
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Simulate window blur during a held drag and ensure the original widths return without saving. Cancel on document hiding too. Verify a later normal drag works.
+Hold Enter or Space on a panel separator. Apply a single collapse until key release, preserve arrow repeats and ignore composition events. Verify width and write counts.
 
-## Phase 182 backlog
+## Phase 183 backlog
 
-Goal: avoid stale previews if the browser loses focus before pointer release. Current cancellation requires key, geometry or pointer events.
-1. Bind lifecycle cancellation to active gestures only.
-2. Verify preview reset, no stale save and a subsequent intentional resize.
+Goal: avoid toggling a panel and saving on each repeated keydown. The divider keyboard handler currently accepts every repeated activation.
+1. Filter repeats for toggle keys only and skip composition.
+2. Test repeated activation, fresh presses, arrow repeats and composition.
+
+## Phase 182 results
+
+Discard interrupted drags on blur and document hiding. Build, 14 units and seven browser checks passed including simulated lifecycle events and follow-up drags. Diff check passed.
 
 ## Phase 181 results
 

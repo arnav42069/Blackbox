@@ -1001,8 +1001,10 @@ for (const source of ['keyboard', 'read']) {
   });
 }
 
-for (const side of ['sessions', 'activity']) {
-  test('Escape cancels a live divider preview for ' + side, async ({page}) => {
+for (const [side, interruption] of [
+  ['sessions', 'Escape'], ['activity', 'Escape'], ['sessions', 'blur'], ['activity', 'hidden'],
+]) {
+  test(interruption + ' cancels a live divider preview for ' + side, async ({page}) => {
     let writes = 0;
     await page.route('**/api/workspace-layout', route => {
       if (route.request().method() !== 'PUT') return route.continue();
@@ -1019,12 +1021,21 @@ for (const side of ['sessions', 'activity']) {
     try {
       await page.mouse.move(x + (side === 'sessions' ? 45 : -45), box.y + 100);
       await expect.poll(async () => (await bounds(panel)).width).toBe(original + 45);
-      await page.keyboard.press('Escape');
+      if (interruption === 'Escape') await page.keyboard.press('Escape');
+      else if (interruption === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      else await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        Reflect.deleteProperty(document, 'hidden');
+      });
       await expect.poll(async () => (await bounds(panel)).width).toBe(original);
       await expect(page.locator('.panes')).not.toHaveAttribute('data-resizing', 'true');
     } finally {
       await page.mouse.up();
     }
     expect(writes).toBe(0);
+    await drag(page, grip, side === 'sessions' ? 30 : -30);
+    await expect.poll(() => writes).toBe(1);
+    await expect.poll(async () => (await bounds(panel)).width).toBe(original + 30);
   });
 }

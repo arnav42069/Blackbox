@@ -395,6 +395,10 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
     if (!panes || event.button !== 0 || panes.dataset.resizing === 'true') return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const listeners = new AbortController();
+    window.addEventListener('blur', () => finishDrag(false), {signal: listeners.signal});
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) finishDrag(false);
+    }, {signal: listeners.signal});
     window.addEventListener('keydown', key => {
       if (key.key !== 'Escape' || key.defaultPrevented || document.querySelector('[role="dialog"]')) return;
       key.preventDefault();
