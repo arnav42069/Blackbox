@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 0a1776a9-a665-4e1e-bd44-c1446ec242d6
 Lease expires UTC: 2026-12-16T06:20:58Z
 
+Phase 144 in progress. Both overlap fixtures reproduced enabled competing actions at 351b86e. Local mutual exclusion under test. Pairing reset and stale result coverage pending.
+
 ## Next prompt
 
 After a lost manual creation and empty reconnect, hold Check saved sessions and activate Reconnect workspace. Reverse the order in a second fixture. Verify one recovery owns navigation and the other cannot silently supersede it.
