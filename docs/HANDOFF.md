@@ -1,25 +1,19 @@
 # BlackBox continuous development
 
 State: active
-Phase: 186 — Verify integrated panel recovery
-Issue: automatic-review-focus
+Phase: 189 — Keyboard return from automatic review
+Issue: automatic-review-docking
 Consecutive failures: 1
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
 ## Next prompt
 
-Finish the combined panel run and verify Phase 189 automatic review focus for Enter and Escape. Preserve manual openers and outside focus.
+Verify automatic Activity focus recovery on docking and Enter/Escape dismissal. Use focusin inside the open Activity drawer to record a missing opener and prefer the pending review button on return. Preserve manual openers, outside focus and pending approval.
 
-## Phase 186 backlog
+## Phase 186 results
 
-Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
-1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
-2. Playwright listed 58 cases. Combined run finished before final fixes. Repeat on latest branch. Keep device testing separate.
-3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. See combined results below.
-4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
-5. Combined run with previous expiry fixture passed 59 of 60. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Restore visible previous panel focus only on docking with body active. Build, 14 units, diff check and one focused post-fix docking test passed. Repetition and full post-fix suite pending.
-6. At 994f187 build and 14 units passed. Five isolated docking repetitions passed. Combined browser run in progress.
+At 994f187 the frontend build, 14 units, all 60 workspace-panels and drawer-escape checks and five separate docking repetitions passed. Earlier four layout integration tests passed. Physical testing and sign-off remain separate.
 
 ## Phase 187 results — Immediate disclosure dismissal
 
@@ -39,6 +33,8 @@ Goal: start a new pairing with no drawer carried over from a previous workspace.
 Goal: keep a pending approval reachable when keyboard users close an automatically revealed Activity drawer. At 994f187 the new focus assertion after Close failed once. Existing coverage pressed the review button without checking its focus.
 1. Exact prompt — Restore focus to Awaiting approval on keyboard dismissal from inside automatic Activity. Preserve outside focus and manual opener behavior. Never activate approval.
 2. Verify Close and Escape at 390px, no focus theft on automatic reveal and approval still pending. Recheck manual drawer handling.
+
+3. Nine focused checks passed for the local dismissal-only version, but widening from 390 to 1440 while automatic Close had focus failed to focus the toolbar. New local approval-docking test and shared focusin solution under verification.
 
 ## Phase 185 results
 
