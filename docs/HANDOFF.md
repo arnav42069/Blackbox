@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 210 — Preserve restored sessions with invalid model alternatives
-Issue: preserve-restored-sessions-with-invalid-model-alternatives
+Phase: 211 — Retain saved model recovery controls
+Issue: retain-saved-model-recovery-controls
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Guard the restored model banner against a string or mixed array in alternatives. Retain the saved model and transcript, show valid alternatives and keep refresh available.
+Test a restored missing model with absent, blank and non-text availability messages. Provide a plain fallback and preserve Refresh models, selected model and history without automatic writes.
 
-## Phase 210 backlog
+## Phase 211 backlog
 
-The banner calls join on any truthy length, so malformed alternatives can break restoration.
-1. Render only valid lists without automatic model changes.
-2. Test malformed and normal missing model responses and transcript access.
+The banner gates recovery on a truthy server message and renders the raw value. Users need a visible recovery path even without usable text.
+1. Supply a fallback for missing status and preserve valid messages.
+2. Exercise refresh and transcript access with no automatic model switch or save.
+
+## Phase 210 results
+
+Guard restored model alternatives against malformed lists. Build, 14 units and three restored model tests passed with valid, string and mixed alternatives, explicit model selection and preserved transcript.
 
 ## Phase 209 results
 

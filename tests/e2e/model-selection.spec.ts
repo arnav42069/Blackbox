@@ -1,13 +1,16 @@
 import {test,expect,rePairFixture} from './helpers';
 
-test('restored missing model stays selected and offers installed alternatives',async({page})=>{
+for (const [kind, alternatives] of [
+  ['valid', ['fixture:4b']], ['string', 'fixture:4b'], ['mixed', ['fixture:4b', {}]],
+] as const) {
+test('restored missing model stays selected with ' + kind + ' alternatives',async({page})=>{
   await page.route('**/api/sessions/*',async route=>{
     const response=await route.fetch();
     if(route.request().method()!=='GET')return route.fulfill({response});
     const value=await response.json();
     if(value.model){
       value.model='namespace/removed:4b';
-      value.model_availability={status:'missing',message:'Saved model namespace/removed:4b is unavailable. Select an installed alternative explicitly.',alternatives:['fixture:4b']};
+      value.model_availability={status:'missing',message:'Saved model namespace/removed:4b is unavailable. Select an installed alternative explicitly.',alternatives};
       value.messages=[{
         id:'history-only', role:'user', content:'Saved transcript entry',
         created_at:Date.now()/1000, attachment_ids:[], metadata:{},
@@ -17,7 +20,10 @@ test('restored missing model stays selected and offers installed alternatives',a
   });
   await page.reload();
   await expect(page.getByLabel('Model',{exact:true})).toHaveValue('namespace/removed:4b');
-  await expect(page.locator('.banner').filter({hasText:'Saved model namespace/removed:4b'})).toContainText('Installed alternatives: fixture:4b');
+  const banner = page.locator('.banner').filter({hasText:'Saved model namespace/removed:4b'});
+  await expect(banner.getByRole('button',{name:'Refresh models'})).toBeVisible();
+  if (kind === 'valid') await expect(banner).toContainText('Installed alternatives: fixture:4b');
+  else await expect(banner).not.toContainText('Installed alternatives:');
   await expect(page.getByLabel('Model',{exact:true}).locator('option')).toHaveText(['namespace/removed:4b','fixture:4b']);
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Settings'});
@@ -30,6 +36,7 @@ test('restored missing model stays selected and offers installed alternatives',a
   await expect(page.getByText('Saved model namespace/removed:4b',{exact:false})).toBeHidden();
   await expect(page.getByText('Saved transcript entry',{exact:true})).toBeVisible();
 });
+}
 
 test('restored session recovers model availability without a reload',async({page})=>{
   let offline=true;
