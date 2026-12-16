@@ -1143,7 +1143,7 @@ export function App() {
     }
   }
   async function retry(){
-    if(!current||busy||deleting||pendingModel)return;
+    if (submissionBlocked) return;
     const revision = pairingRevision.current;
     const sid=current.id;
     if (!setSending(sid, true)) return;
@@ -1173,7 +1173,7 @@ export function App() {
     {label:'HTTP evidence review', action:()=>setHttpReviewOpen(!httpReviewOpen)},
     {label:'Report browser', action:()=>setReportBrowserOpen(!reportBrowserOpen)},
     {label:'Defensive assessment', action:()=>setAssessmentOpen(!assessmentOpen)},
-    {label:'Retry last message', action:retry, disabled:busy||!!pendingModel},
+    {label:'Retry last message', action:retry, disabled:submissionBlocked},
     {label:'Export', action:exportSession, disabled:exporting},
     {label:'Delete session', action:()=>{if(window.confirm('Delete this session and its saved evidence?')) void removeSession();}, disabled:busy},
   ];

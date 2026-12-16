@@ -686,6 +686,7 @@ test('manual catalog failure clears on successful recovery without a write', asy
 test('a nonempty catalog missing the saved model blocks submission until refresh', async ({page}) => {
   let writes = 0;
   page.on('request', request => {
+    if (request.url().endsWith('/retry')) writes++;
     if (request.method() === 'PATCH' || request.url().endsWith('/messages') && request.method() === 'POST') writes++;
   });
   await page.route('**/api/models', route => route.fulfill({json: [{name: 'other:4b'}]}), {times: 1});
@@ -695,9 +696,17 @@ test('a nonempty catalog missing the saved model blocks submission until refresh
   await composer.fill('wait for my saved model');
   await expect(run).toBeDisabled();
   await composer.press('Enter');
+  const tools = page.getByRole('button', {name:'Session tools', exact:true});
+  const retry = page.getByRole('button', {name:'Retry last message'});
+  await tools.click();
+  await expect(retry).toBeDisabled();
+  await page.keyboard.press('Escape');
   const banner = page.getByRole('alert').filter({hasText:'Installed alternatives: other:4b'});
   await banner.getByRole('button', {name: 'Refresh models'}).click();
   await expect(run).toBeEnabled();
+  await tools.click();
+  await expect(retry).toBeEnabled();
+  await page.keyboard.press('Escape');
   await expect(page.getByLabel('Model', {exact:true})).toHaveValue('fixture:4b');
   await expect(composer).toHaveValue('wait for my saved model');
   expect(writes).toBe(0);

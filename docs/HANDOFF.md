@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 216 — Align retry with saved model availability
-Issue: align-retry-with-saved-model-availability
+Phase: 217 — Distinguish catalog errors from service outages
+Issue: distinguish-catalog-errors-from-service-outages
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-Share RUN availability with Retry last message in Session tools and its handler. Test disabled retry when the saved model is absent and re-enable after recovery without replay.
+When preflight succeeds but the model list is invalid, report the list failure once with retry and no service startup advice. Verify distinct offline and saved model warnings remain visible.
 
-## Phase 216 backlog
+## Phase 217 backlog
 
-Retry also requires the saved model on the backend yet only checks pending operations in the UI.
-1. Apply the submission guard to both retry entry points.
-2. Verify catalog recovery and existing synthetic retry behavior.
+A failed manual list refresh repeats its message in connection and saved-model banners and suggests starting a connected service.
+1. Retain service reachability separately from catalog validity.
+2. Test repeated invalid reads, offline recovery and no duplicate alert text.
+
+## Phase 216 results
+
+Align Retry last message with RUN availability. Build, 14 units and eight browser checks passed including blocked retry and recovery, uncertain receipts, navigation and pairing expiry.
 
 ## Phase 215 results
 
