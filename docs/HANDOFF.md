@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 0a1776a9-a665-4e1e-bd44-c1446ec242d6
 Lease expires UTC: 2026-12-16T06:20:58Z
 
+Phase 146 in progress. Local fallback tracking and omitted-row fixture under verification. No pass claimed. Independent review also found that superseded creation reads may bypass fallback registration.
+
 ## Next prompt
 
 Fail the list and detail reads after creating B with A active. Lose a subsequent creation response and check a list omitting B. Preserve B and its warning through incomplete reads, then verify recovery without duplicates.
