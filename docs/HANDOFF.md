@@ -2,14 +2,14 @@
 
 State: active
 Phase: 186 — Verify integrated panel recovery
-Issue: docking-focus
-Consecutive failures: 0
+Issue: pairing-drawer
+Consecutive failures: 1
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
 ## Next prompt
 
-Build the latest frontend and run workspace-panels with drawer-escape in a fresh isolated QA fixture. Repeat the docking keeps case five times to assess the intermittent focus loss. Record results and investigate failures without weakening assertions.
+Finish combined panel verification and validate the Phase 188 expiry fix with drawer-pairing, drawer-escape and panel expiry tests.
 
 ## Phase 186 backlog
 
@@ -19,7 +19,7 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. See combined results below.
 4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
 5. Combined run with previous expiry fixture passed 59 of 60. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Restore visible previous panel focus only on docking with body active. Build, 14 units, diff check and one focused post-fix docking test passed. Repetition and full post-fix suite pending.
-6. At 994f187 build and 14 units passed. Combined browser run and five isolated docking repetitions in progress.
+6. At 994f187 build and 14 units passed. Five isolated docking repetitions passed. Combined browser run in progress.
 
 ## Phase 187 backlog — Immediate disclosure dismissal
 
@@ -32,6 +32,7 @@ Goal: keyboard users can dismiss Terminal / Chat and Session tools from the mome
 Goal: start a new pairing with no drawer carried over from a previous workspace. The expiry handler clears layout requests but retains drawer and opener references.
 1. Exact prompt — Open Activity and Sessions separately at 390px, dispatch pairing expiry, use rePairFixture and assert each drawer starts closed. Reopen and verify Escape restores the opener.
 2. If reproduced, clear stale drawer and focus references on expiry. Preserve saved widths, automatic approval handling and normal keyboard behavior. Run the drawer and expiry checks.
+3. At 994f187 Activity stayed open after pairing again. Sessions passed. Local expire handler clears opener, lastPanelFocus, resizingTrigger and drawer. Focused verification running.
 
 ## Phase 185 results
 
