@@ -1,21 +1,22 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 170 — Explain layout persistence failures
 Issue: explain-layout-persistence-failures
-Consecutive failures: 0
-Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
-Lease expires UTC: 2026-12-16T11:40:52Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Inspect browser and server save paths. Add a nonblocking accessible notice for a failed latest layout PUT, distinguish local fallback from unavailable storage, and clear on success or expiry. Test held failures and normal recovery.
+Resume the local layout save warning test in tests/e2e/workspace-panels.spec.ts. Have saveLocal report success and carry it with the queued snapshot in useWorkspacePanels. Add a nonblocking accessible notice for a failed latest layout PUT, distinguish local fallback from unavailable storage, and clear on success or expiry. Test held failures and normal recovery.
 
 ## Phase 170 backlog
 
 Goal: tell users when resized panels may revert on reload. saveRemote and saveLocal both swallow failures and server reads supersede local preferences.
 1. Surface only current failures without exposing server details or interrupting keyboard focus.
 2. Verify local availability, newer saves, re-pair and no automatic retries.
+3. Reproduced at 75345c2. First keyboard resize PUT returned 500 and no layout status appeared within two seconds. Local failing test expects browser fallback text, no server details, retained separator focus and recovery on a successful second resize. No fix attempted yet.
 
 ## Phase 169 results
 
