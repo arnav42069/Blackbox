@@ -405,7 +405,7 @@ export function App() {
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
   const draftLocked = sending || deleting;
-  const submissionBlocked = !current || busy || deleting || !!pendingModel || !connected;
+  const submissionBlocked = !current || busy || deleting || !!pendingModel || !connected || models.length === 0;
   const canAttach=!!current && !busy && !deleting;
   const metadata=useDisclosure();
   const tools=useDisclosure();
@@ -1240,7 +1240,12 @@ export function App() {
           close={() => setAssessmentOpen(false)} />}
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
           {checkingCatalog && <div role="status">Checking model availability…</div>}
-          {!checkingCatalog && !startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><RecoveryButton label="Retry connection" recover={retryCatalog}/></div>}
+          {!checkingCatalog && !startupError && prefs && (!connected||!models.length)&&<div class="banner">
+            {connected ? <>No models are installed. Install a model, then retry the connection.
+              <p><code>ollama pull qwen3.5:4b</code></p></>
+              : <>{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p></>}
+            <RecoveryButton label="Retry connection" recover={retryCatalog}/>
+          </div>}
           {availability?.status!=='available'&&availabilityMessage&&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{canRefreshModel&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}

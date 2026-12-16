@@ -419,7 +419,7 @@ for (const [kind, invalid] of [
   });
 }
 
-for (const reason of ['offline', 'invalid catalog']) {
+for (const reason of ['offline', 'invalid catalog', 'empty catalog']) {
   test('Enter respects disabled RUN when ' + reason, async ({ page }) => {
     let blocked = true;
     let posts = 0;
@@ -428,7 +428,7 @@ for (const reason of ['offline', 'invalid catalog']) {
         ? route.fulfill({ json: { conversation_protocol: 1, ollama: { connected: false, message: 'Offline' } } })
         : route.continue());
     } else {
-      await page.route('**/api/models', route => blocked ? route.fulfill({ json: {} }) : route.continue());
+      await page.route('**/api/models', route => blocked ? route.fulfill({ json: reason === 'empty catalog' ? [] : {} }) : route.continue());
     }
     await page.route('**/api/sessions/*/messages', route => {
       posts++;
@@ -437,6 +437,11 @@ for (const reason of ['offline', 'invalid catalog']) {
     await page.reload();
     const input = page.getByLabel('Message', { exact: true });
     const run = page.getByRole('button', { name: 'RUN', exact: true });
+    if (reason === 'empty catalog') {
+      const banner = page.locator('.banner').filter({hasText: 'No models are installed'});
+      await expect(banner).toContainText('ollama pull');
+      await expect(banner).not.toContainText('ollama serve');
+    }
     await input.fill('unsent');
     await expect(run).toBeDisabled();
     await input.press('Enter');

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 214 — Explain empty model catalogs
-Issue: explain-empty-model-catalogs
+Phase: 215 — Recover when the catalog excludes the saved model
+Issue: recover-when-the-catalog-excludes-the-saved-model
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-Distinguish a connected empty catalog from service failure. Offer installation guidance and retry without telling users to start an already connected service. Confirm recovery keeps draft and selection.
+With a stale available session and a nonempty catalog missing its model, block RUN and Enter, offer refresh, and verify recovery preserves the draft without automatic model selection.
 
-## Phase 214 backlog
+## Phase 215 backlog
 
-The same banner shows ollama serve and pull for every listing failure, even a successful empty list.
-1. Give an accurate empty state and preserve offline guidance.
-2. Test no submission, retry, and verified recovery.
+The backend checks the saved model before processing messages. A nonempty list currently permits submission for a missing model and the stale session hides refresh.
+1. Use installed membership for submission and recovery.
+2. Verify refresh restores RUN without writes and test explicit selection.
+
+## Phase 214 results
+
+Explain connected empty catalogs and block submission until a model is installed. Prior empty banner test failed. Build, 14 units and ten browser checks passed including Enter, retry and invalid catalogs.
 
 ## Phase 213 results
 
