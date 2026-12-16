@@ -74,6 +74,19 @@ export async function api(path: string, init: RequestInit = {}) {
   }
   return body;
 }
+
+export async function readWorkspace(path: string, controller = new AbortController()) {
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    return await api(path, {signal: controller.signal});
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Workspace read timed out. Please try again.');
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 // Keep the downloaded file limited to the fields in the local export contract.
 function validExportMessage(message: any) {
   return typeof message?.role === 'string' && typeof message.content === 'string' &&

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, readWorkspace, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -41,18 +41,6 @@ function attachmentError(file: File, count: number): InputError | null {
   if(file.size>8*1024*1024) return {kind:'file',message:'Each image must be at most 8 MiB'};
   if(count>=4) return {kind:'count',message:'Maximum four images per message'};
   return null;
-}
-
-async function readWorkspace(path: string, controller = new AbortController()) {
-  const timeout = window.setTimeout(() => controller.abort(), 15000);
-  try {
-    return await api(path, {signal: controller.signal});
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error('Workspace read timed out. Please try again.');
-    throw error;
-  } finally {
-    window.clearTimeout(timeout);
-  }
 }
 
 async function readSession(sid: string, options: {signal?: AbortSignal; controller?: AbortController} = {}) {

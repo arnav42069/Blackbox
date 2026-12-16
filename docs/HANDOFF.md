@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 199 — Bound stalled Settings reads
-Issue: bound-stalled-settings-reads
+Phase: 200 — Keep focus after check completion
+Issue: keep-focus-after-check-completion
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Hold a mocked profile list read for 16 seconds of browser time. Reuse the existing workspace read timeout and allow a fresh retry without losing edits.
+Hold the mocked model response while Stop waiting has focus. Release it and assert the check button takes focus only if the disappearing control was focused. Verify Escape and moved focus.
 
-## Phase 199 backlog
+## Phase 200 backlog
 
-The dialog list request only stops on unmount, so the button can stay disabled indefinitely.
-1. Use a separate controller per read and abort on unmount.
-2. Verify slow response, retry, cancellation and existing startup deadlines.
+Stop waiting unmounts automatically on completion. Losing focus to body prevents the modal Escape listener from receiving key presses.
+1. Reproduce and restore keyboard access.
+2. Verify normal cancellation, moved focus and late completion. Finish Phase 199 broad verification.
+
+## Phase 199 results
+
+Bound Settings list reads using the workspace timeout. One baseline timeout failure on 2e0754e. Build, 14 units, mocked timeout, retry and cancellation passed. Full 52-case Settings and startup run in progress.
 
 ## Phase 198 results
 

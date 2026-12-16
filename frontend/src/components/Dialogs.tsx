@@ -1,6 +1,6 @@
 import { isDismissKey } from '../keyboard';
 import { useState, useLayoutEffect, useRef } from 'preact/hooks';
-import { api } from '../api';
+import { api, readWorkspace } from '../api';
 
 function useModalFocus(close:()=>void) {
   useLayoutEffect(()=>{
@@ -102,15 +102,16 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [profileError,setProfileError]=useState('');
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
   // Dialog checks belong to this mount. Preference writes are owned by the workspace.
-  const [checks] = useState(() => new AbortController());
+  const profileRequest = useRef<AbortController | null>(null);
   const probeRequest = useRef<AbortController | null>(null);
   const probeButton = useRef<HTMLButtonElement>(null);
   const restoreProbeFocus = useRef(false);
   useLayoutEffect(() => () => {
-    checks.abort();
+    profileRequest.current?.abort();
+    profileRequest.current = null;
     probeRequest.current?.abort();
     probeRequest.current = null;
-  }, [checks]);
+  }, []);
   useLayoutEffect(() => {
     if (!probing && restoreProbeFocus.current) {
       restoreProbeFocus.current = false;
@@ -130,16 +131,23 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   }
 
   async function checkProfiles() {
+    if (profileRequest.current) return;
+    const request = new AbortController();
+    profileRequest.current = request;
     cancel.current?.focus();
     setLoadingProfiles(true);
     setProfiles(null);
     setProfileError('');
     try {
-      setProfiles(profileSummaries(await api('/ssh-profiles', {signal: checks.signal})));
+      const rows = await readWorkspace('/ssh-profiles', request);
+      if (profileRequest.current === request) setProfiles(profileSummaries(rows));
     } catch (err) {
-      setProfileError(String(err));
+      if (profileRequest.current === request) setProfileError(String(err));
     } finally {
-      setLoadingProfiles(false);
+      if (profileRequest.current === request) {
+        profileRequest.current = null;
+        setLoadingProfiles(false);
+      }
     }
   }
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
