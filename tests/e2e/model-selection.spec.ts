@@ -600,3 +600,31 @@ test('conflicting duplicate models block image submission until catalog recovery
   await expect(page.getByAltText('Preview pixel.png')).toBeVisible();
   expect(posts).toBe(0);
 });
+
+for (const [kind, message] of [['absent', undefined], ['blank', '  '], ['object', {}]] as const) {
+  test('missing model refresh survives ' + kind + ' message', async ({page}) => {
+    let writes = 0;
+    page.on('request', request => { if (request.method() === 'PATCH') writes++; });
+    await page.route('**/api/sessions/*', async route => {
+      const response = await route.fetch();
+      const value = await response.json();
+      if (value.model) {
+        value.model = 'removed:4b';
+        value.model_availability = {status: 'missing', message};
+        value.messages = [{id:'saved', role:'user', content:'Saved transcript entry',
+          created_at:Date.now()/1000, attachment_ids:[], metadata:{}}];
+      }
+      await route.fulfill({json: value});
+    });
+    await page.reload();
+    const banner = page.getByRole('alert').filter({hasText: 'Saved model is unavailable'});
+    await expect(banner).toBeVisible();
+    const refreshed = page.waitForResponse('**/api/models');
+    await banner.getByRole('button', {name:'Refresh models'}).click();
+    await refreshed;
+    await expect(page.getByText(/Saved model removed:4b is unavailable/)).toBeVisible();
+    await expect(page.getByLabel('Model', {exact:true})).toHaveValue('removed:4b');
+    await expect(page.getByText('Saved transcript entry', {exact:true})).toBeVisible();
+    expect(writes).toBe(0);
+  });
+}

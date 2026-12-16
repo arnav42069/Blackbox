@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 211 — Retain saved model recovery controls
-Issue: retain-saved-model-recovery-controls
+Phase: 212 — Allow manual verification of unknown saved models
+Issue: allow-manual-verification-of-unknown-saved-models
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-Test a restored missing model with absent, blank and non-text availability messages. Provide a plain fallback and preserve Refresh models, selected model and history without automatic writes.
+When a connected catalog and an unknown saved model status coexist, offer Refresh models immediately even without a message. Verify keyboard recovery without altering drafts or saving.
 
-## Phase 211 backlog
+## Phase 212 backlog
 
-The banner gates recovery on a truthy server message and renders the raw value. Users need a visible recovery path even without usable text.
-1. Supply a fallback for missing status and preserve valid messages.
-2. Exercise refresh and transcript access with no automatic model switch or save.
+Unknown status currently leaves users waiting for a timer despite an available catalog.
+1. Provide a fallback and reuse existing refresh safeguards.
+2. Verify a manual read restores verified status and offline recovery remains available.
+
+## Phase 211 results
+
+Keep missing model refresh available without a usable message. Build, 14 units and seven browser checks passed. Three strengthened refresh assertions also passed with history intact and zero PATCH requests.
 
 ## Phase 210 results
 
