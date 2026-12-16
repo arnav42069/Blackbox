@@ -362,7 +362,7 @@ export function PanelEdge({ side, workspace }: { side: Side; workspace: Workspac
 }
 
 export function PanelDivider({ side, workspace }: { side: Side; workspace: Workspace }) {
-  const drag = useRef<{ pointer: number; start: number; startWidth: number; widths: Widths;
+  const drag = useRef<{ handle: HTMLDivElement; pointer: number; start: number; startWidth: number; widths: Widths;
     maximum: number; frame: number; pendingWidth: number; moved: boolean;
     threshold: number; collapsed: boolean }>();
   const width = workspace.widths[side];
@@ -371,11 +371,25 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
   const maximum = Math.min(limits[side].max,
     workspace.viewport - chatMinimum - other - (other ? 2 : 1) * dividerSize);
 
+  useLayoutEffect(() => {
+    // A drag uses the viewport geometry captured at pointer down.
+    const state = drag.current;
+    if (!state) return;
+    drag.current = undefined;
+    cancelAnimationFrame(state.frame);
+    const panes = workspace.panes.current;
+    if (panes) {
+      delete panes.dataset.resizing;
+      paint(panes, workspace.fittedWidths());
+    }
+    if (state.handle.hasPointerCapture(state.pointer)) state.handle.releasePointerCapture(state.pointer);
+  }, [workspace.viewport]);
+
   function start(event: JSX.TargetedPointerEvent<HTMLDivElement>) {
     const panes = workspace.panes.current;
     if (!panes || event.button !== 0 || panes.dataset.resizing === 'true') return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, start: event.clientX, startWidth: width,
+    drag.current = { handle: event.currentTarget, pointer: event.pointerId, start: event.clientX, startWidth: width,
       widths: workspace.widths, maximum, frame: 0, pendingWidth: width, moved: false,
       threshold: collapseThreshold(panes), collapsed: width === 0 };
     panes.dataset.resizing = 'true';

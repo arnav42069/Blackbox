@@ -922,3 +922,36 @@ for (const destination of ['row', 'composer']) {
     }
   });
 }
+
+for (const side of ['sessions', 'activity']) {
+  test('viewport change cancels an active drag for ' + side, async ({page}) => {
+    let writes = 0;
+    await page.route('**/api/workspace-layout', route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      writes++;
+      return route.fulfill({json: route.request().postDataJSON()});
+    });
+    await page.setViewportSize({width: 1440, height: 900});
+    const grip = page.locator('.panel-divider-' + side + ' .panel-grip');
+    const original = Number(await grip.getAttribute('aria-valuenow'));
+    const delta = side === 'sessions' ? 40 : -40;
+    const box = await bounds(grip);
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + 100);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x + delta, box.y + 100);
+      await expect(page.locator('.panes')).toHaveAttribute('data-resizing', 'true');
+      await page.setViewportSize({width: 390, height: 844});
+      await expect(page.locator('.panes')).not.toHaveAttribute('data-resizing', 'true');
+    } finally {
+      await page.mouse.up();
+    }
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(grip).toHaveAttribute('aria-valuenow', String(original));
+    expect(writes).toBe(0);
+    await drag(page, grip, delta);
+    await expect(grip).toHaveAttribute('aria-valuenow', String(original + 40));
+    await expect.poll(() => writes).toBe(1);
+  });
+}
