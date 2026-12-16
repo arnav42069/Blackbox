@@ -18,7 +18,7 @@ Goal: preserve keyboard navigation when an asynchronous approval hides a focused
 2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
 3. At 97701be the approval appeared but the Sessions opener was inactive. The fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, 14 units and five drawer-switch, approval-docking and drawer-escape cases passed. Manual switch and integrated verification remain open.
 
-4. Manual switches in both directions and outside focus coverage added locally. Build and unit checks completed. Combined drawer, approval docking and workspace panel tests running.
+4. All four drawer-switch checks passed for both manual directions and automatic replacement with focus inside and outside Sessions. Build and unit checks completed. Combined 69-test run still underway.
 
 ## Phase 191 backlog — Preserve edits during text composition
 
