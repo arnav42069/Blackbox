@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 215 — Recover when the catalog excludes the saved model
-Issue: recover-when-the-catalog-excludes-the-saved-model
+Phase: 216 — Align retry with saved model availability
+Issue: align-retry-with-saved-model-availability
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-With a stale available session and a nonempty catalog missing its model, block RUN and Enter, offer refresh, and verify recovery preserves the draft without automatic model selection.
+Share RUN availability with Retry last message in Session tools and its handler. Test disabled retry when the saved model is absent and re-enable after recovery without replay.
 
-## Phase 215 backlog
+## Phase 216 backlog
 
-The backend checks the saved model before processing messages. A nonempty list currently permits submission for a missing model and the stale session hides refresh.
-1. Use installed membership for submission and recovery.
-2. Verify refresh restores RUN without writes and test explicit selection.
+Retry also requires the saved model on the backend yet only checks pending operations in the UI.
+1. Apply the submission guard to both retry entry points.
+2. Verify catalog recovery and existing synthetic retry behavior.
+
+## Phase 215 results
+
+Block submission when the saved model is absent from a populated catalog. Build, 14 units and 11 browser checks passed including manual recovery without writes, automatic recovery, vision checks and explicit model selection.
 
 ## Phase 214 results
 

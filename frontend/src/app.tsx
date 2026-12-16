@@ -405,7 +405,8 @@ export function App() {
   const imageRef=useRef<DraftImage[]>([]);
   const busy=current?.status==='running' || sending;
   const draftLocked = sending || deleting;
-  const submissionBlocked = !current || busy || deleting || !!pendingModel || !connected || models.length === 0;
+  const capability=models.find(m=>m.name===current?.model);
+  const submissionBlocked = !current || busy || deleting || !!pendingModel || !connected || !capability;
   const canAttach=!!current && !busy && !deleting;
   const metadata=useDisclosure();
   const tools=useDisclosure();
@@ -422,7 +423,11 @@ export function App() {
   const displayMessages=conversationMessages(current?.messages || [],events);
   const state=executionState(current?.status,events);
   const goalPhase=events.findLast(e=>e.type==='goal_state'&&e.goal_id===current?.task_goal?.id);
-  const availability = current?.model_availability;
+  const savedAvailability = current?.model_availability;
+  const availability = current && connected && models.length && !capability &&
+    savedAvailability?.status !== 'missing' && savedAvailability?.status !== 'unknown'
+    ? {status: 'missing', alternatives: models.map(model => model.name)}
+    : savedAvailability;
   const availabilityMessage = typeof availability?.message === 'string' && availability.message.trim()
     ? availability.message
     : availability?.status === 'missing' ? 'Saved model is unavailable. Select an installed alternative.'
@@ -432,7 +437,6 @@ export function App() {
   const alternatives = availability?.alternatives;
   const alternativeNames = Array.isArray(alternatives) &&
     alternatives.every(name => validModelName(name) && name.trim()) ? alternatives.join(', ') : '';
-  const capability=models.find(m=>m.name===current?.model);
   const needsCatalogRefresh = Boolean(current?.model && (!connected || !capability || current.model_availability?.status === 'unknown'));
   const modelStatus = !connected || current?.model_availability?.status === 'unknown'
     ? 'Model availability unknown'
