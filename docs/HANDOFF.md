@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 142 — Guard reconnect during manual creation
-Issue: guard-reconnect-during-manual-creation
+Phase: 143 — Clear obsolete empty list guidance
+Issue: clear-obsolete-empty-list-guidance
 Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
 ## Next prompt
 
-Hold a manual creation after configuration failure. Press reconnect while pending and verify no competing read, then retry after creation and preserve the draft.
+After an empty reconnect, use Check saved sessions to retrieve a populated list. Clear only the stale empty guidance while retaining delivery uncertainty and other errors.
 
-## Phase 142 backlog
+## Phase 143 backlog
 
-Goal: avoid concurrent selection. Reconnect currently accepts activation while a manual creation owns the next selection.
-1. Guard the event and reflect pending state.
-2. Exercise keyboard activation and recovery after completion.
+Goal: avoid contradictory guidance. A successful saved session check reports refreshed rows but the empty reconnect notice remains visible.
+1. Scope dismissal to the empty notice.
+2. Verify the warning remains, no navigation and no second POST until explicit creation.
+
+## Phase 142 results
+
+Done in bb8410c. Reconnect is disabled and guarded during a pending manual creation. Recovery afterwards retains the draft. Build, 14 units and four creation browser cases passed. Diff check passed.
 
 ## Phase 141 results
 
@@ -576,6 +580,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code bb8410c. Build, 14 units and four creation browser cases passed.
 
 Last verified code 59c2ff7. Build, 14 unit and six keyboard and reconnect cases passed.
 
