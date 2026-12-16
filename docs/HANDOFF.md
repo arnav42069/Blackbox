@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
-State: active
-Phase: 194 — Keep focus inside Settings during pending checks
-Issue: settings-pending-focus
-Consecutive failures: 1
-Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
-Lease expires UTC: 2026-12-16T16:50:41Z
+State: ready
+Phase: 195 — Integrated Settings keyboard recovery
+Issue: settings-integration
+Consecutive failures: 0
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Use settings-pending-focus.spec.ts to hold the mocked model check, verify Cancel receives focus and Escape restores Settings. Check the same disabling pattern for the profile list button with a mocked response only.
+Build the latest frontend. Run settings-transport, settings-focus, settings-pending-focus, composition-escape and workspace-focus together in one fresh isolated fixture. Check focus and unsaved edits across error recovery.
 
-## Phase 194 backlog
+## Phase 195 backlog
 
-Goal: keyboard users can leave Settings while a check is pending. The disabled model check lost focus to body once on the Phase 193 build.
-1. Local fix focuses Cancel before disabling. Run the mocked pending check and model regression tests.
-2. Verify the profile list action in isolation and ensure existing pending save behavior remains intact.
+Goal: verify keyboard recovery with the final combined changes. Earlier batches ran on different builds.
+1. Verify all Settings transport outcomes together including expiry and pending writes.
+2. Verify stacked Escape, focus return and draft preservation together. Record failures without weakening assertions. Physical IME testing remains separate.
+
+## Phase 194 results
+
+Focus Cancel before disabling either pending check. Model-only batch passed four checks. Corrected a stale test variable after one failed parameterized run. Final build, 14 units and all four pending focus, profile lookup and save checks passed with mocked requests.
 
 ## Phase 193 results
 

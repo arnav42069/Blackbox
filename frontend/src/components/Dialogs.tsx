@@ -84,6 +84,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [profileError,setProfileError]=useState('');
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
   async function checkProfiles() {
+    cancel.current?.focus();
     setLoadingProfiles(true);
     setProfiles(null);
     setProfileError('');
@@ -107,6 +108,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     const target = probeTarget;
     setProbeError('');
     setProbeResult(null);
+    cancel.current?.focus();
     setProbing(true);
     setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
     try {
