@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
+Phase 134 in progress. Both held list tests reproduced stale navigation or an obsolete reconnect error. Initial guard passed ten cases. Retesting after narrowing to session reads so configuration failures remain visible.
+
 ## Next prompt
 
 Hold the reconnect list after failed startup selection. Select the second known row, edit a draft, release the list and verify the newer choice survives.
