@@ -70,6 +70,9 @@ export function capabilityStatus(model: any, kind: 'vision' | 'tools' | 'structu
   const diagnostic = model?.probes?.diagnostics?.[kind];
   if (model?.[kind] === true) return 'verified';
   if (diagnostic?.code === 'unsupported' || (kind !== 'structured' && model?.[`${kind}_advertised`] === false)) return 'unsupported';
+  if (diagnostic !== undefined && (typeof diagnostic?.message !== 'string' || !diagnostic.message.trim())) {
+    return 'result unavailable';
+  }
   return diagnostic ? `probe failed: ${diagnostic.message}` : 'unprobed';
 }
 

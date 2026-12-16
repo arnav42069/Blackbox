@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 205 — Render cached diagnostics safely
-Issue: render-cached-diagnostics-safely
+Phase: 206 — Edit required numeric preferences
+Issue: edit-required-numeric-preferences
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Mock missing and malformed model diagnostic messages on catalog load. Render result unavailable for unusable messages without altering valid statuses or submission safeguards.
+Keep cleared Context tokens, Tool budget and Retention days empty until retyped. Require all three before save and preserve nullable output tokens.
 
-## Phase 205 backlog
+## Phase 206 backlog
 
-The status formatter interpolates unchecked catalog messages, so non-text values can break rendering.
-1. Verify the terminal remains editable with malformed diagnostics.
-2. Test catalog and model selection regressions including verified vision.
+Clearing a required number coerces the edit to zero. The new browser regression failed on the first cleared value.
+1. Preserve blank drafts and native validation focus.
+2. Verify no invalid PATCH and one numeric save after correction.
+
+## Phase 205 results
+
+Handle malformed cached capability diagnostics safely. Reproduced a conversion error on 64c75d2. Build, 14 units and 30 catalog and selection checks passed, then both blank and missing message cases passed.
 
 ## Phase 204 results
 
