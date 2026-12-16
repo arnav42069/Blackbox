@@ -1,13 +1,12 @@
 import { isDismissKey } from '../keyboard';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useLayoutEffect, useRef } from 'preact/hooks';
 import { api } from '../api';
 
 function useModalFocus(close:()=>void) {
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const prior=document.activeElement as HTMLElement;
     const modal=document.querySelector('.modal') as HTMLElement;
     const controls=()=>Array.from(modal.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]'));
-    controls()[0]?.focus();
     function key(e:KeyboardEvent){
       if(isDismissKey(e)){e.preventDefault();close();}
       if(e.key==='Tab'){
@@ -17,6 +16,7 @@ function useModalFocus(close:()=>void) {
       }
     }
     modal.addEventListener('keydown',key);
+    controls()[0]?.focus();
     return ()=>{modal.removeEventListener('keydown',key);prior?.focus();};
   },[]);
 }

@@ -1,24 +1,33 @@
 # BlackBox continuous development
 
 State: active
-Phase: 190 — Focus when Activity replaces Sessions
-Issue: held-escape
-Consecutive failures: 2
+Phase: 194 — Keep focus inside Settings during pending checks
+Issue: settings-pending-focus
+Consecutive failures: 1
 Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
 Lease expires UTC: 2026-12-16T16:50:41Z
 
 ## Next prompt
 
-Complete the panel run and verify the local Settings layout listener and Phase 193 repeat guard using settings-focus, workspace-focus, composition-escape and Settings save tests.
+Use settings-pending-focus.spec.ts to hold the mocked model check, verify Cancel receives focus and Escape restores Settings. Check the same disabling pattern for the profile list button with a mocked response only.
 
-## Phase 190 backlog
+## Phase 194 backlog
 
-Goal: preserve keyboard navigation when an asynchronous approval hides a focused Sessions drawer. The drawer effect clears its source and returns early on a switch.
-1. Reproduce with drawer-switch.spec.ts using a held route and assert the opener receives focus.
-2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
-3. At 97701be the approval appeared but the Sessions opener was inactive. The fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, 14 units and five drawer-switch, approval-docking and drawer-escape cases passed. Manual switch and integrated verification remain open.
+Goal: keyboard users can leave Settings while a check is pending. The disabled model check lost focus to body once on the Phase 193 build.
+1. Local fix focuses Cancel before disabling. Run the mocked pending check and model regression tests.
+2. Verify the profile list action in isolation and ensure existing pending save behavior remains intact.
 
-4. All four drawer-switch checks passed for both manual directions and automatic replacement with focus inside and outside Sessions. Build and unit checks completed. Combined 69-test run still underway.
+## Phase 193 results
+
+Ignore repeat keydowns so a held Escape dismisses only Settings. Two baseline failures resolved. Build, 14 units and 18 targeted browser tests passed including fresh dismissal and draft preservation.
+
+## Phase 192 results
+
+Install the listener before focusing Settings in a layout effect. Immediate Escape, stacked dismissal and pending saves passed in the 18-case batch.
+
+## Phase 190 results
+
+Build, 14 units and all 69 combined drawer, approval docking and workspace panel cases passed on the starting frontend at 92dfd1c including both manual directions and external focus.
 
 ## Phase 191 results — Preserve edits during text composition
 
@@ -26,18 +35,6 @@ Goal: cancelling input method composition must not also close Settings or a work
 1. Exact prompt — Dispatch composing and already-cancelled Escape in Settings with an unsaved retention edit and in the composer with a drawer open. Verify focus, values and visibility persist, then verify ordinary Escape still dismisses.
 2. Check other Escape listeners for the same gap, protect drag previews and disclosures, and run regression coverage. Synthetic events do not substitute for hardware IME verification.
 3. At 92dfd1c three baseline failures in one run. Settings dismissed for composing and already-handled keys, Activity dismissed during composition. Already-handled drawer check passed. Shared keyboard.ts adds isDismissKey for all four handlers. Build, 14 units and 15 focused browser checks passed. Composition failures reset to zero. Physical IME behavior remains unverified.
-
-## Phase 192 backlog — Settings keyboard readiness
-
-Goal: keyboard users can dismiss Settings immediately upon entering the dialog. A focusin-triggered Escape left the dialog open once on the composition build. The shared modal hook registers after focusing.
-1. Exact prompt — Install the modal key listener in a layout effect before focusing the first control. Verify immediate Escape and focus return in settings-focus.spec.ts.
-2. Check pending saves, dismissed saves, unsaved edits and stacked drawer Escape handling. Immediate Escape and six related checks passed. Expanded held-key check failed separately.
-
-## Phase 193 backlog — One dismissal per Escape press
-
-Goal: keep underlying Activity open after a held key dismisses Settings. Two runs on the local Settings focus build closed both layers.
-1. Exact prompt — Reject repeated keydown in isDismissKey. Hold Escape across Settings dismissal and verify Activity remains visible with focus on Settings.
-2. Verify key release and a fresh press close Activity without losing draft text. Run the other Escape and pending save regressions. Local tests running.
 
 ## Phase 189 results
 

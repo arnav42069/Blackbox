@@ -46,10 +46,17 @@ test('Escape dismisses Settings before the underlying Activity drawer', async ({
   await settings.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await expect(dialog.getByLabel('Default model')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(settings).toBeFocused();
-  await expect(drawer).toBeVisible();
+  await page.keyboard.down('Escape');
+  try {
+    await expect(dialog).toBeHidden();
+    await expect(settings).toBeFocused();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.down('Escape');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    await expect(drawer).toBeVisible();
+  } finally {
+    await page.keyboard.up('Escape');
+  }
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
   await expect(settings).toBeFocused();
