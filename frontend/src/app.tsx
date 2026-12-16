@@ -160,7 +160,10 @@ export function App() {
     try {
       const list = await loadSessions();
       if (!list || creationCheck.current !== request) return;
-      if (currentID.current && !list.some(row => row.id === currentID.current)) {
+      const active = currentID.current;
+      const omitted = active && !list.some(row => row.id === active);
+      if (omitted && (list.length < sessionLimit || removedSessions.current.has(active) ||
+          !sessions.some(row => row.id === active))) {
         throw new Error('The active session is missing from the list.');
       }
       if (Array.from(unlistedSessions.current.keys()).some(id => !list.some(row => row.id === id))) {
@@ -168,7 +171,9 @@ export function App() {
       }
       applySessionList(list);
       if (list.length) setStartupError(previous => previous?.step === 'list' ? null : previous);
-      setCheckResult(list.length
+      setCheckResult(omitted
+        ? 'Showing recent sessions and the previously open session. Review Sessions before creating another session.'
+        : list.length
         ? 'Session list refreshed. Review Sessions before creating another session.'
         : 'No saved sessions appeared in this check. Check again before creating another session.');
     } catch (error) {
@@ -571,8 +576,9 @@ export function App() {
     // Superseded responses must not be mistaken for an empty workspace.
     return undefined;
   }
+  const sessionLimit = 200;
   function visibleSessions(rows: any[], previous: any[]) {
-    const limit = 200;
+    const limit = sessionLimit;
     if (rows.length < limit) return rows;
     const activeID = currentID.current;
     const visible = rows.slice(0, limit);

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 150 — Review recent sessions after uncertain creation
-Issue: review-recent-sessions-after-uncertain-creation
+Phase: 151 — Keep confirmed rows during capped checks
+Issue: keep-confirmed-rows-during-capped-checks
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Simulate a lost creation response with the active session omitted from a full server page. Allow a qualified read-only check while retaining the draft.
+Extend the partial saved session check with a 200-row page missing the confirmed creation, then a complete read. Retain the warning until confirmation.
 
-## Phase 150 backlog
+## Phase 151 backlog
 
-Goal: show recent results when checkSavedSessions rejects a capped list missing a known open session.
-1. Distinguish pagination from incomplete short reads.
-2. Verify one POST, 200 rows, preserved selection and uncertainty.
+Goal: review recent sessions even when a previously confirmed creation is outside the page. The unlisted ID guard rejects every such check.
+1. Allow qualified full reads while retaining confirmed rows and warnings.
+2. Verify short rejection, capped review, eventual reconciliation and POST count.
+
+## Phase 150 results
+
+Allow review of recent sessions when a full page omits the open row. Short reads still fail safely. Build, 14 units, 3 browser tests and diff check passed.
 
 ## Phase 149 results
 

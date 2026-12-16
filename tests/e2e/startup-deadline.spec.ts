@@ -630,14 +630,16 @@ test('full lists retain an unlisted session until explicit deletion', async ({pa
   expect([posts, deletes]).toEqual([1, 1]);
 });
 
-for (const source of ['server', 'client']) {
+for (const source of ['server', 'client', 'lost response']) {
   test('active tail row survives truncation by ' + source, async ({page}) => {
-    let reads = 0;
+    let reads = 0, posts = 0;
     let created = '';
     await page.route('**/api/sessions', async route => {
       if (route.request().method() === 'POST') {
         const response = await route.fetch();
         created = (await response.json()).id;
+        posts++;
+        if (source === 'lost response') return route.abort('connectionreset');
         return route.fulfill({response});
       }
       if (++reads === 2 && source === 'client') return route.fulfill({status: 503, json: {detail: 'List offline'}});
@@ -645,9 +647,10 @@ for (const source of ['server', 'client']) {
       const rows = pageRows.filter((r: {id: string}) => r.id !== created);
       const filler = Array.from({length: 198}, (_, i) => ({...rows[0], id: 'extra-' + i, title: 'row-' + reads + '-' + i}));
       const list = [rows[0], ...filler, rows[1]];
-      if (created && source === 'server') {
+      if (created && source !== 'client') {
         list.unshift(pageRows.find((r: {id: string}) => r.id === created));
         list.pop();
+        if (source === 'lost response' && reads === 2) list.pop();
       }
       await route.fulfill({json: list});
     });
@@ -658,6 +661,21 @@ for (const source of ['server', 'client']) {
     await expect(rows.last()).toHaveClass(/active/);
     const input = page.getByLabel('Message', {exact: true});
     await input.fill('tail draft');
+    if (source === 'lost response') {
+      await page.getByRole('button', {name: '+ New session'}).click();
+      const check = page.getByRole('button', {name: 'Check saved sessions'});
+      await check.click();
+      await expect(page.getByText(/active session is missing/)).toBeVisible();
+      await check.click();
+      await expect(page.getByText(/Showing recent sessions/)).toBeVisible();
+      await expect(rows.nth(2)).toContainText('row-3-0');
+      await expect(rows).toHaveCount(200);
+      await expect(rows.last()).toHaveClass(/active/);
+      await expect(input).toHaveValue('tail draft');
+      await expect(check).toBeVisible();
+      expect(posts).toBe(1);
+      return;
+    }
     await page.route('**/api/sessions/*', route =>
       route.fulfill({status: 503, json: {detail: 'Detail offline'}}), {times: 1});
     await page.getByRole('button', {name: '+ New session'}).click();
