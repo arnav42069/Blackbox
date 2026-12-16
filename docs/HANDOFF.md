@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 149 — Keep active rows omitted by server pagination
-Issue: keep-active-rows-omitted-by-server-pagination
+Phase: 150 — Review recent sessions after uncertain creation
+Issue: review-recent-sessions-after-uncertain-creation
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Simulate a capped server response omitting the active oldest row after creation. Fail opening the new detail and keep the active row, draft and new row available within 200 entries.
+Simulate a lost creation response with the active session omitted from a full server page. Allow a qualified read-only check while retaining the draft.
 
-## Phase 149 backlog
+## Phase 150 backlog
 
-Goal: preserve navigation across server truncation. Independent review found the server already limits responses to 200 rows, so client trimming alone misses the omitted row.
-1. Retain an existing active summary when absent from a full response, respecting confirmed removal and pairing reset.
-2. Verify failed and successful navigation, row limits and no duplicates.
+Goal: show recent results when checkSavedSessions rejects a capped list missing a known open session.
+1. Distinguish pagination from incomplete short reads.
+2. Verify one POST, 200 rows, preserved selection and uncertainty.
+
+## Phase 149 results
+
+Keep the open row when server pagination omits it. Recovered build, 14 unit and 3 browser passes including server and client truncation. Diff check passed.
 
 ## Phase 148 results
 
