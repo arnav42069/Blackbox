@@ -20,6 +20,12 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
 5. Combined run with previous expiry fixture still running. Docking focus failed once. Follow up on immediate Escape in Terminal and Session tools where local expansion probes failed once each at a9550ff.
 
+## Phase 187 backlog — Immediate disclosure dismissal
+
+Goal: keyboard users can dismiss Terminal / Chat and Session tools from the moment they expand. Both use passive listeners. MutationObserver probes at 390px reproduced missed Escape for each at a9550ff (one failure each).
+1. Exact prompt — Register useDisclosure dismissal during layout, then dispatch Escape when aria-expanded changes to true. Assert both triggers collapse and regain focus.
+2. Verify all mobile-terminal tests, including outside dismissal and deletion cancellation. Use a separate Vite output directory when panel verification is running.
+
 ## Phase 185 results
 
 Expose keyboard instructions and Escape hints on both dividers. Build, 14 units, three browser checks and diff check passed including collapsed descriptions.
