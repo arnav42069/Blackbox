@@ -53,8 +53,12 @@ async function readWorkspace(path: string, controller = new AbortController()) {
   }
 }
 
-async function readSession(sid: string, signal?: AbortSignal) {
-  const snapshot = await api(`/sessions/${sid}`, { signal });
+async function readSession(sid: string, options: {signal?: AbortSignal; controller?: AbortController} = {}) {
+  const path = `/sessions/${sid}`;
+  // Stream restoration owns its cancellation and reconnect policy.
+  const snapshot = options.signal
+    ? await api(path, {signal: options.signal})
+    : await readWorkspace(path, options.controller);
   if (snapshot?.id !== sid || !Array.isArray(snapshot.events) || !Array.isArray(snapshot.messages)) {
     throw new Error('Could not verify the session. Refresh or select it again.');
   }
@@ -581,11 +585,11 @@ export function App() {
       if(active() && revision===detailRevision.current)setDetailReadError(String(e));
     }
   }
-  async function select(sid:string, {propagate=false, created=false}={}){
+  async function select(sid:string, {propagate=false, created=false, controller}: {propagate?: boolean; created?: boolean; controller?: AbortController}={}){
     const request={sid};
     selectionRequest.current=request;
     try {
-      const value=await readSession(sid);
+      const value=await readSession(sid, {controller});
       if(request!==selectionRequest.current)return;
       // Successful navigation resolves read errors, never an uncertain write.
       setSelectionError('');
@@ -688,7 +692,7 @@ export function App() {
         const list=await loadSessions({controller: startup});
         if(disposed || !list)return;
         applySessionList(list);
-        if(list.length) await select(list[0].id,{propagate:true});
+        if(list.length) await select(list[0].id,{propagate:true, controller:startup});
         else await create(true);
       }catch(e){if(!disposed){setCheckingCatalog(false);setStartupError(String(e));}}
       finally {
@@ -720,7 +724,7 @@ export function App() {
     const after=Math.max(0,...events.map(e=>e.event_id));
     setStreamError('');
     const restoreSnapshot=async (signal:AbortSignal)=>{
-      const snapshot=await readSession(sid, signal);
+      const snapshot=await readSession(sid, {signal});
       if(currentID.current!==sid || signal.aborted)return;
       applySnapshot(snapshot);
       setEvents(old=>mergeJournal(old,snapshot.events));

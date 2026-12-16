@@ -1,6 +1,6 @@
 import {test, expect} from './helpers';
 
-for (const path of ['config', 'preflight', 'models', 'sessions']) {
+for (const path of ['config', 'preflight', 'models', 'sessions', 'sessions/*']) {
   test('stalled startup recovers by keyboard without writes for ' + path, async ({page}) => {
     let reads = 0;
     let posts = 0;
@@ -30,12 +30,12 @@ for (const path of ['config', 'preflight', 'models', 'sessions']) {
       await page.clock.fastForward(16000);
       const reconnect = page.getByRole('button', {name: 'Reconnect workspace'});
       await expect(reconnect).toBeEnabled();
-      expect(lists).toBe(0);
+      expect(lists).toBe(path === 'sessions/*' ? 1 : 0);
       await reconnect.press('Enter');
       await expect(page.locator('.session-row.active')).toHaveCount(1);
       await expect(page.getByLabel('Message', {exact: true})).toBeFocused();
       expect(reads).toBe(2);
-      expect(lists).toBe(1);
+      expect(lists).toBe(path === 'sessions/*' ? 2 : 1);
     } finally {
       release();
     }
@@ -106,4 +106,37 @@ test('stalled list after confirmed creation retains a reachable row and never re
   }
   await expect(rows).toHaveCount(count + 1);
   expect([reads, writes]).toEqual([2, 1]);
+});
+
+test('stalled snapshot after a saved message retries reads and keeps the next draft', async ({page}) => {
+  let posts = 0;
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.clock.install();
+  await page.route('**/api/sessions/*/messages', route => {
+    posts++;
+    return route.fulfill({json: {run_id: 'confirmed'}});
+  });
+  await page.route('**/api/sessions/*', async route => {
+    if (++reads === 1) await held;
+    await route.continue();
+  });
+  const input = page.getByLabel('Message', {exact: true});
+  try {
+    await input.fill('saved fixture');
+    await page.getByRole('button', {name: 'RUN', exact: true}).click();
+    await expect.poll(() => reads).toBe(1);
+    await page.clock.fastForward(16000);
+    const warning = page.getByRole('alert').filter({hasText: 'Message saved'});
+    await expect(warning).toContainText('Workspace read timed out');
+    await input.fill('next draft');
+    await warning.getByRole('button', {name: 'Refresh session', exact: true}).press('Enter');
+    await expect(warning).toHaveCount(0);
+    await expect(input).toBeFocused();
+  } finally {
+    release();
+  }
+  await expect(input).toHaveValue('next draft');
+  expect([reads, posts]).toEqual([2, 1]);
 });
