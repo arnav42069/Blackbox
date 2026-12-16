@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
+Phase 113 in progress. Separate confirmed refresh warnings from uncertain creation. Verifying failed retry, recovery, expiry and keyboard focus. No Phase 113 code published yet.
+
 ## Next prompt
 
 After confirmed creation and a failed or stale list GET, offer Refresh session list. Retry only the list, keep selection and drafts, and retire the notice after a verified list includes the new ID.
