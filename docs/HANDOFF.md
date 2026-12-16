@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 110 — Hide previous session during re-pairing
-Issue: stale-workspace
+Phase: 111 — Keep confirmed sessions reachable after stale list refresh
+Issue: creation-stale-list
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Hold the configuration GET during re-pairing. Verify the old draft, rows and session content are absent and composer unavailable until fresh selection restores the session-scoped draft.
+Return an empty or outdated successful list immediately after a confirmed session creation. Keep the created row and prior drafts reachable without replaying the write.
 
-## Phase 110 backlog
+## Phase 111 backlog
 
-Goal — prevent displaying stale session data during recovery.
-1. Pairing expiry clears currentID but leaves current, text, events and rows rendered when the pair screen closes.
-2. Clear displayed session state, preserving per-session draft storage and request invalidation.
-3. Test delayed configuration, expired sends, deletion and preview isolation.
+Goal — avoid losing navigation after a successful creation.
+1. create handles list errors but accepts a list missing the new ID. An empty response replaces all visible rows.
+2. Check membership before applying the list and reuse confirmed-row fallback. Preserve superseded request handling.
+3. Test failed and stale list refresh, subsequent choice and expiry.
+
+## Phase 110 results
+
+Done in 0206b7c. Expiry clears displayed workspace data and obsolete catalog indicators. Text is restored only after selection.
 
 ## Phase 109 results
 
@@ -449,6 +453,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 0206b7c. Reproduced editable stale draft during configuration load. npm run build, npm test (14), expired message, deletion, preview, Settings and held re-pair checks (7) passed. git diff --cached --check passed.
 
 Last verified code c435a57. Browser blob fetch was unavailable so tested image decoding directly. Baseline remained readable at expiry. npm run build, npm test (14), Playwright expiry, same-name receipts and duplicate names (5) passed. git diff --cached --check passed.
 
