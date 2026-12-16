@@ -1,6 +1,6 @@
 import {test, expect} from './helpers';
 
-for (const path of ['config']) {
+for (const path of ['config', 'preflight', 'models']) {
   test('stalled startup recovers by keyboard without writes for ' + path, async ({page}) => {
     let reads = 0;
     let posts = 0;

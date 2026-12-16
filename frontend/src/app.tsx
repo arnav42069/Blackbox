@@ -447,11 +447,11 @@ export function App() {
       modelSelect.current?.focus();
     });
   }
-  async function refreshModels(){
+  async function refreshModels(controller = new AbortController()){
     const request = Symbol();
     catalogRequest.current = request;
     try {
-      const p=await api('/preflight');
+      const p=await readWorkspace('/preflight', controller);
       if (catalogRequest.current !== request) return;
       const release = p?.release;
       setRelease(typeof release?.version === 'string' && release.version.trim()
@@ -469,7 +469,7 @@ export function App() {
         ? service.message : 'Could not verify the Ollama connection. Retry the connection.';
       if(service?.connected === true){
         try {
-          const catalog = await api('/models');
+          const catalog = await readWorkspace('/models', controller);
           if (Array.isArray(catalog) && catalog.every(row =>
             typeof row?.name === 'string' && row.name.trim().length > 0
           ) && new Set(catalog.map(row => row.name)).size === catalog.length) {
@@ -478,7 +478,7 @@ export function App() {
             message = 'Could not verify the model list. Retry the connection.';
           }
         } catch(e) {
-          if(e instanceof ApiConnectionError) throw e;
+          if(controller.signal.aborted || e instanceof ApiConnectionError) throw e;
           message=String(e);
         }
       }
@@ -682,7 +682,7 @@ export function App() {
         if(disposed)return;
         if (!validPreferences(config)) throw new Error('Invalid preferences from GET /api/config. Reconnect to try again.');
         setPrefs(config);
-        await refreshModels();
+        await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
         const list=await loadSessions();
