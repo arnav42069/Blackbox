@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 131 — Recover session list stalls without duplicate creation
-Issue: session-list-deadline
+Phase: 132 — Bound session snapshot recovery
+Issue: session-snapshot-timeout
 Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
 ## Next prompt
 
-Apply the workspace deadline to session list GETs. Verify a held startup list cannot create a session, keyboard reconnect reads again, and confirmed creation retains its fallback row when the refresh stalls.
+Hold the selected session snapshot during startup and after a confirmed message. Offer existing read recovery without a duplicate write. Keep stream cancellation separate.
 
-## Phase 131 backlog
+## Phase 132 backlog
 
-Goal: prevent an unbounded list read blocking navigation. Startup and creation refresh share loadSessions.
-1. Pass the startup controller and preserve list revision guards.
-2. Exercise stalled startup and post-creation reads alongside existing stale and failed list cases.
+Goal: recover blocked navigation and sends. Session detail GETs still have no deadline.
+1. Bound ordinary snapshot reads and pass the startup controller during selection.
+2. Verify keyboard reconnect, post-message recovery and draft preservation. Preserve stream ownership.
+
+## Phase 131 results
+
+Done in 567617b. A stalled list cannot trigger automatic creation. A confirmed new session stays reachable after timeout and retries only its list read.
 
 ## Phase 130 results
 
@@ -532,6 +536,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 567617b. Build, 14 unit and 12 session browser tests passed. git diff --cached --check passed.
 
 Last verified code a3bdbb0. Build, 14 unit and seven targeted browser tests passed. git diff --cached --check passed.
 
