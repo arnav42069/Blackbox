@@ -1,3 +1,4 @@
+import { isDismissKey } from './keyboard';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api, pairingExpiredEvent } from './api';
@@ -115,7 +116,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   useLayoutEffect(() => {
     if (!drawer) return;
     function dismiss(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+      if (isDismissKey(event) && !document.querySelector('[role="dialog"]')) {
         setDrawer(null);
       }
     }
@@ -420,7 +421,7 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
       if (document.hidden) finishDrag(false);
     }, {signal: listeners.signal});
     window.addEventListener('keydown', key => {
-      if (key.key !== 'Escape' || key.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (!isDismissKey(key) || document.querySelector('[role="dialog"]')) return;
       key.preventDefault();
       finishDrag(false);
     }, {signal: listeners.signal, capture: true});

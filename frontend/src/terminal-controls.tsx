@@ -1,3 +1,4 @@
+import { isDismissKey } from './keyboard';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 export function useDisclosure() {
@@ -10,7 +11,7 @@ export function useDisclosure() {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     }
     function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (!isDismissKey(event)) return;
       event.preventDefault();
       setOpen(false);
       trigger.current?.focus();

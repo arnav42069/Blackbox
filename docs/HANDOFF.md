@@ -2,14 +2,14 @@
 
 State: active
 Phase: 190 — Focus when Activity replaces Sessions
-Issue: composition-escape
+Issue: settings-initial-focus
 Consecutive failures: 1
 Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
 Lease expires UTC: 2026-12-16T16:50:41Z
 
 ## Next prompt
 
-Finish the combined 69-case panel verification and Phase 191 Escape regression batch. Verify composing and already-handled Escape preserve Settings edits and drawer state.
+Finish the 69-case panel run and Phase 192 Settings keyboard checks. Record exact results and investigate regressions.
 
 ## Phase 190 backlog
 
@@ -20,12 +20,12 @@ Goal: preserve keyboard navigation when an asynchronous approval hides a focused
 
 4. All four drawer-switch checks passed for both manual directions and automatic replacement with focus inside and outside Sessions. Build and unit checks completed. Combined 69-test run still underway.
 
-## Phase 191 backlog — Preserve edits during text composition
+## Phase 191 results — Preserve edits during text composition
 
 Goal: cancelling input method composition must not also close Settings or a workspace drawer. Composer Enter and divider keyboard handlers check isComposing, but global Escape and the modal Escape handler do not.
 1. Exact prompt — Dispatch composing and already-cancelled Escape in Settings with an unsaved retention edit and in the composer with a drawer open. Verify focus, values and visibility persist, then verify ordinary Escape still dismisses.
 2. Check other Escape listeners for the same gap, protect drag previews and disclosures, and run regression coverage. Synthetic events do not substitute for hardware IME verification.
-3. At 92dfd1c three baseline failures in one run. Settings dismissed for composing and already-handled keys, Activity dismissed during composition. Already-handled drawer check passed. Local keyboard.ts adds isDismissKey for all four handlers. Focused checks running.
+3. At 92dfd1c three baseline failures in one run. Settings dismissed for composing and already-handled keys, Activity dismissed during composition. Already-handled drawer check passed. Shared keyboard.ts adds isDismissKey for all four handlers. Build, 14 units and 15 focused browser checks passed. Composition failures reset to zero. Physical IME behavior remains unverified.
 
 ## Phase 192 backlog — Settings keyboard readiness
 

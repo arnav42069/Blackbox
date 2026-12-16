@@ -1,3 +1,4 @@
+import { isDismissKey } from '../keyboard';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { api } from '../api';
 
@@ -8,7 +9,7 @@ function useModalFocus(close:()=>void) {
     const controls=()=>Array.from(modal.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]'));
     controls()[0]?.focus();
     function key(e:KeyboardEvent){
-      if(e.key==='Escape'){e.preventDefault();close();}
+      if(isDismissKey(e)){e.preventDefault();close();}
       if(e.key==='Tab'){
         const list=controls(), first=list[0], last=list.at(-1);
         if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}

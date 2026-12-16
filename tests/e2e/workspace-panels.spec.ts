@@ -1027,8 +1027,11 @@ for (const [side, interruption] of [
     try {
       await page.mouse.move(x + (side === 'sessions' ? 45 : -45), box.y + 100);
       await expect.poll(async () => (await bounds(panel)).width).toBe(original + 45);
-      if (interruption === 'Escape') await page.keyboard.press('Escape');
-      else if (interruption === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      if (interruption === 'Escape') {
+        await grip.dispatchEvent('keydown', {key: 'Escape', isComposing: true});
+        await expect(page.locator('.panes')).toHaveAttribute('data-resizing', 'true');
+        await page.keyboard.press('Escape');
+      } else if (interruption === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       else await page.evaluate(() => {
         Object.defineProperty(document, 'hidden', {configurable: true, value: true});
         document.dispatchEvent(new Event('visibilitychange'));
