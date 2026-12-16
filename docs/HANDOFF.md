@@ -1,21 +1,21 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 157 — Recover keyboard focus on responsive panel changes
 Issue: recover-keyboard-focus-on-responsive-panel-changes
-Consecutive failures: 0
-Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
-Lease expires UTC: 2026-12-16T11:11:14Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Focus a docked session row then resize to 390px. Reproduce lost focus before implementing restoration to a visible Sessions opener. Ensure composer focus is undisturbed.
+Resume the local narrowing a docked test in tests/e2e/workspace-panels.spec.ts or recreate it from step 1. Fix focus loss in frontend/src/workspace-panels.tsx when narrowing a focused docked panel. Verify composer focus, drawer Escape and draft retention.
 
 ## Phase 157 backlog
 
 Goal: keep keyboard users oriented during resize. The viewport effect handles open drawers becoming docked but CSS hides docked panels on narrowing without restoring focus.
-1. Reproduce with a browser test and preserve the draft.
-2. If confirmed, restore only lost panel focus and test both sides and unrelated focus.
+1. Reproduced at c71cd59 once. Fill a draft, focus the active session row, resize to 390x844 and wait for the row to hide. Open Sessions resolved but stayed inactive after 1500ms. The failing regression remains local pending a fix.
+2. Restore only lost panel focus and test both sides and unrelated focus.
 
 ## Phase 156 results
 
