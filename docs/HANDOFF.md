@@ -9,14 +9,14 @@ Lease expires UTC: 2026-12-16T16:30:06Z
 
 ## Next prompt
 
-Run the complete workspace-panels Playwright spec in an isolated fixture with the local QA Python and a fresh report directory. Diagnose regressions without weakening assertions. Record actual coverage and remaining gaps.
+Verify the expiry helper waits for startup before the mocked 401, run the pairing and expiry cases and finish the combined workspace-panels and drawer-escape suite. Record any remaining gaps.
 
 ## Phase 186 backlog
 
 Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
 1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
 2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
-3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Local listener fix passed build, 14 units and both focus regressions. Full rerun pending.
+3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. Combined rerun in progress.
 4. Held retry expiry timed out waiting for the active row while pairing was already showing. Startup can consume the mocked 401. Wait for active session before installing the route and rerun expiry tests.
 
 ## Phase 185 results

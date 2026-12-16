@@ -111,6 +111,18 @@ export function useWorkspacePanels(authenticated: boolean) {
     target?.focus({ preventScroll: true });
   }
 
+  // Escape must be available before the next effect moves focus into the drawer.
+  useLayoutEffect(() => {
+    if (!drawer) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+        setDrawer(null);
+      }
+    }
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [drawer]);
+
   useLayoutEffect(() => {
     // Automatic approval reveals must leave the user's current focus alone.
     const source = opener.current;
@@ -182,16 +194,6 @@ export function useWorkspacePanels(authenticated: boolean) {
   useEffect(() => {
     if (drawer && docked(drawer, viewport)) setDrawer(null);
   }, [drawer, viewport]);
-  useEffect(() => {
-    if (!drawer) return;
-    function dismiss(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
-        setDrawer(null);
-      }
-    }
-    window.addEventListener('keydown', dismiss);
-    return () => window.removeEventListener('keydown', dismiss);
-  }, [drawer]);
 
   useLayoutEffect(() => {
     if (!authenticated) return;
