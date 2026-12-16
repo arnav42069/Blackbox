@@ -181,6 +181,63 @@ export function App() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState('');
 
+  const disableRequest = useRef<symbol | null>(null);
+  const preferenceRead = useRef<symbol | null>(null);
+  const overlappingWrites = useRef(false);
+  const [disabling, setDisabling] = useState(false);
+  const [checkingPreferences, setCheckingPreferences] = useState(false);
+  const [preferenceError, setPreferenceError] = useState('');
+
+  async function reconcilePreferences() {
+    if (!overlappingWrites.current || disableRequest.current || settingsRequest.current) return;
+    const request = Symbol();
+    preferenceRead.current = request;
+    setCheckingPreferences(true);
+    try {
+      const latest = await api('/config');
+      if (preferenceRead.current !== request) return;
+      if (!validPreferences(latest)) throw new Error('Invalid preferences.');
+      setPrefs(latest);
+      overlappingWrites.current = false;
+      setPreferenceError('');
+    } catch {
+      if (preferenceRead.current === request) {
+        setPreferenceError('Could not verify current settings. Reload before editing settings.');
+      }
+    } finally {
+      if (preferenceRead.current === request) {
+        preferenceRead.current = null;
+        setCheckingPreferences(false);
+      }
+    }
+  }
+
+  async function disableEZ() {
+    if (disableRequest.current) return;
+    const request = Symbol();
+    disableRequest.current = request;
+    setDisabling(true);
+    if (settingsRequest.current) overlappingWrites.current = true;
+    preferenceRead.current = null;
+    setCheckingPreferences(false);
+    try {
+      const result = await api('/config/ez', {method:'PATCH', body:JSON.stringify({enabled:false})});
+      if (disableRequest.current !== request) return;
+      if (!validPreferences(result) || result.ez !== false) {
+        throw new Error('Could not confirm EZ was disabled. Check settings before continuing.');
+      }
+      if (!overlappingWrites.current) setPrefs(result);
+    } catch (error) {
+      if (disableRequest.current === request) setError(String(error));
+    } finally {
+      if (disableRequest.current === request) {
+        disableRequest.current = null;
+        setDisabling(false);
+        void reconcilePreferences();
+      }
+    }
+  }
+
   async function saveSettings(value: Record<string, unknown>) {
     if (settingsRequest.current) return;
     const request = Symbol();
@@ -197,7 +254,7 @@ export function App() {
           fields.some(key => !Object.prototype.hasOwnProperty.call(confirmed, key) || confirmed[key] !== value[key])) {
         throw new Error('Could not confirm saved settings. Delivery is uncertain. Reload to check before retrying.');
       }
-      setPrefs(confirmed);
+      if (!overlappingWrites.current) setPrefs(confirmed);
       setDialog(current => current === 'settings' ? '' : current);
     } catch (error) {
       if (settingsRequest.current === request) setSettingsError(String(error));
@@ -205,6 +262,7 @@ export function App() {
       if (settingsRequest.current === request) {
         settingsRequest.current = null;
         setSavingSettings(false);
+        void reconcilePreferences();
       }
     }
   }
@@ -278,6 +336,11 @@ export function App() {
       setReconnecting(false);
       setStartupError('');
       setPrefs(null);
+      disableRequest.current = preferenceRead.current = null;
+      overlappingWrites.current = false;
+      setDisabling(false);
+      setCheckingPreferences(false);
+      setPreferenceError('');
       settingsRequest.current = null;
       setSavingSettings(false);
       setSettingsError('');
@@ -946,10 +1009,9 @@ export function App() {
         onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
       {prefs?.ez && <button type="button" class="ez-indicator" aria-label="Disable EZ mode"
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
-        onClick={()=>void api('/config/ez',{method:'PATCH',body:JSON.stringify({enabled:false})})
-          .then(setPrefs).catch(e=>setError(String(e)))}>EZ</button>}
-      <button ref={settingsOpener} disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings} onClick={()=>{
-        if (!settingsRequest.current) setDialog('settings');
+        aria-disabled={busy || disabling} aria-busy={disabling} onClick={disableEZ}>EZ</button>}
+      <button ref={settingsOpener} disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings || disabling || checkingPreferences || !!preferenceError} onClick={()=>{
+        if (!settingsRequest.current && !disableRequest.current && !overlappingWrites.current) setDialog('settings');
       }}>Settings</button>
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
@@ -1058,6 +1120,7 @@ export function App() {
                 if(e.detail===0)modelSelect.current?.focus();
               }} aria-label="Dismiss model error">×</button>
             </div>}
+            {preferenceError && <div class="banner error" role="alert">{preferenceError}</div>}
             {settingsError && dialog !== 'settings' && <div class="banner error" role="alert">{settingsError}
               <button class="dismiss" aria-label="Dismiss settings error" onClick={event=>{
                 setSettingsError('');
