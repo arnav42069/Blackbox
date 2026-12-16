@@ -19,12 +19,19 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. See combined results below.
 4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
 5. Combined run with previous expiry fixture passed 59 of 60. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Restore visible previous panel focus only on docking with body active. Build, 14 units, diff check and one focused post-fix docking test passed. Repetition and full post-fix suite pending.
+6. At 994f187 build and 14 units passed. Combined browser run and five isolated docking repetitions in progress.
 
 ## Phase 187 backlog — Immediate disclosure dismissal
 
 Goal: keyboard users can dismiss Terminal / Chat and Session tools from the moment they expand. Both use passive listeners. MutationObserver probes at 390px reproduced missed Escape for each at a9550ff (one failure each).
 1. Registered dismissal during layout. Both immediate Escape regressions passed at 390px along with build and 14 units. Mobile suite complete.
 2. All nine mobile-terminal and disclosure checks passed including deletion cancellation. Physical testing and release sign-off remain separate.
+
+## Phase 188 backlog — Drawer state after pairing expiry
+
+Goal: start a new pairing with no drawer carried over from a previous workspace. The expiry handler clears layout requests but retains drawer and opener references.
+1. Exact prompt — Open Activity and Sessions separately at 390px, dispatch pairing expiry, use rePairFixture and assert each drawer starts closed. Reopen and verify Escape restores the opener.
+2. If reproduced, clear stale drawer and focus references on expiry. Preserve saved widths, automatic approval handling and normal keyboard behavior. Run the drawer and expiry checks.
 
 ## Phase 185 results
 
