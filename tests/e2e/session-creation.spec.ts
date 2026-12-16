@@ -445,3 +445,45 @@ test('manual creation waits for startup configuration and session list', async (
   await add.click();
   await expect.poll(() => writes).toBe(1);
 });
+
+test('dismissed saved session check cannot clear a confirmed creation warning', async ({ page }) => {
+  let posts = 0;
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      if (++posts === 1) return route.abort('connectionreset');
+      return route.continue();
+    }
+    if (++reads > 1) {
+      await held;
+      return route.continue();
+    }
+    await route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
+  });
+  const add = page.getByRole('button', { name: '+ New session' });
+  await add.click();
+  const uncertain = page.getByRole('alert').filter({ hasText: 'Delivery is uncertain' });
+  await expect(uncertain).toBeVisible();
+  await add.click();
+  const warning = page.getByRole('alert').filter({ hasText: 'Session created' });
+  await expect(warning).toBeVisible();
+  const input = page.getByLabel('Message', { exact: true });
+  await expect(add).toBeEnabled();
+  await input.fill('keep draft');
+  const response = page.waitForResponse(r => r.url().endsWith('/api/sessions') && r.request().method() === 'GET');
+  try {
+    await uncertain.getByRole('button', { name: 'Check saved sessions' }).click();
+    await expect.poll(() => reads).toBe(2);
+    await uncertain.getByRole('button', { name: 'Dismiss creation error' }).press('Enter');
+  } finally {
+    release();
+  }
+  await (await response).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(uncertain).toHaveCount(0);
+  await expect(warning).toBeVisible();
+  await expect(input).toHaveValue('keep draft');
+  expect(posts).toBe(2);
+});

@@ -137,7 +137,7 @@ export function App() {
       if (currentID.current && !list.some(row => row.id === currentID.current)) {
         throw new Error('The active session is missing from the list.');
       }
-      setSessions(list);
+      applySessionList(list);
       setCheckResult('Session list refreshed. Review Sessions before creating another session.');
     } catch (error) {
       if (creationCheck.current === request) setCheckResult('Could not check saved sessions. ' + String(error));
@@ -434,8 +434,6 @@ export function App() {
           // A stale response is not proof that the workspace is empty.
           throw new Error('The session list is out of date. Refresh it again.');
         }
-        setListReadError('');
-        setCreatedListIssue(issue => issue && remaining.some(row => row.id === issue.id) ? null : issue);
         return remaining;
       }
     }catch(e){
@@ -444,9 +442,14 @@ export function App() {
     // Superseded responses must not be mistaken for an empty workspace.
     return undefined;
   }
+  function applySessionList(list: any[]) {
+    setSessions(list);
+    setListReadError('');
+    setCreatedListIssue(issue => issue && list.some(row => row.id === issue.id) ? null : issue);
+  }
   async function refreshSessions(options?: Parameters<typeof loadSessions>[0]){
     const list = await loadSessions(options);
-    if (list) setSessions(list);
+    if (list) applySessionList(list);
   }
   function clearDetailRead(){
     detailRevision.current++;
@@ -566,7 +569,7 @@ export function App() {
         setCheckingCatalog(false);
         const list=await loadSessions();
         if(disposed || !list)return;
-        setSessions(list);
+        applySessionList(list);
         if(list.length) await select(list[0].id,{propagate:true});
         else await create(true);
       }catch(e){if(!disposed){setCheckingCatalog(false);setStartupError(String(e));}}
@@ -791,7 +794,7 @@ export function App() {
       const list = await loadSessions();
       // Manual navigation takes precedence over automatic fallback.
       if (!list || currentID.current || selectionRequest.current) return;
-      setSessions(list);
+      applySessionList(list);
       if (list.length) await select(list[0].id);
       else if (createIfEmpty) await create();
     } catch (e) {
