@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 116 — Check saved sessions after uncertain creation
 Issue: uncertain-creation-list
 Consecutive failures: 0
-Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
-Lease expires UTC: 2026-12-16T01:00:22Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
