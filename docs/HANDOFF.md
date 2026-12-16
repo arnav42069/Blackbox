@@ -3,7 +3,7 @@
 State: active
 Phase: 200 — Keep focus after check completion
 Issue: keep-focus-after-check-completion
-Consecutive failures: 0
+Consecutive failures: 1
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
@@ -16,6 +16,7 @@ Hold the mocked model response while Stop waiting has focus. Release it and asse
 Stop waiting unmounts automatically on completion. Losing focus to body prevents the modal Escape listener from receiving key presses.
 1. Reproduce and restore keyboard access.
 2. Verify normal cancellation, moved focus and late completion. Finish Phase 199 broad verification.
+3. Baseline ffd2486 failed both completion focus assertions in one run. Local fix groups changing controls and messages in a stable container, then restores the check button only for a focused disappearing Stop waiting button. Tests underway.
 
 ## Phase 199 results
 
