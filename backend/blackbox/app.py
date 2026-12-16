@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 import json
 import math
 import shutil
+import stat
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -39,6 +40,9 @@ class WorkspaceLayout(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     sessions: PanelLayout
     activity: PanelLayout
+
+    def valid_widths(self) -> bool:
+        return 150 <= self.sessions.width <= 500 and 200 <= self.activity.width <= 550
 
 
 class NewSession(BaseModel):
@@ -194,13 +198,22 @@ def create_app(settings: Settings | None = None, transport=None):
 
     @app.get("/api/workspace-layout")
     async def get_workspace_layout():
-        if not layout_file.is_file():
+        try:
+            if not stat.S_ISREG(layout_file.stat().st_mode):
+                raise ValueError("Invalid layout file")
+            saved = WorkspaceLayout.model_validate_json(layout_file.read_bytes())
+        except FileNotFoundError:
             return None
-        return WorkspaceLayout.model_validate_json(layout_file.read_bytes())
+        except (OSError, ValueError):
+            # Never echo stored data or signal an empty layout eligible for migration.
+            raise HTTPException(500, 'Could not read saved workspace layout') from None
+        if not saved.valid_widths():
+            raise HTTPException(500, 'Could not read saved workspace layout')
+        return saved
 
     @app.put("/api/workspace-layout")
     async def set_workspace_layout(body: WorkspaceLayout):
-        if not (150 <= body.sessions.width <= 500 and 200 <= body.activity.width <= 550):
+        if not body.valid_widths():
             raise HTTPException(422, 'Sidebar width is out of range')
         layout_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         atomic_write(layout_file, body.model_dump_json().encode())

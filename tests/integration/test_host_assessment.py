@@ -97,3 +97,25 @@ async def test_missing_gpu_check_stops_with_partial_receipt(client, app, mock_ol
     assert [task['status'] for task in tasks] == ['failed', 'pending', 'pending']
     assert tasks[0]['receipt'] == receipt and not tasks[0]['observation']['complete']
     assert len(mock_ollama.requests) == 1
+
+
+async def test_workspace_layout_invalid_storage_is_private_and_recoverable(app, client):
+    path = '/api/workspace-layout'
+    layout = app.state.settings.config_dir / 'workspace-layout.json'
+    layout.parent.mkdir(parents=True, exist_ok=True)
+    valid = {'sessions': {'width': 150, 'collapsed': False},
+             'activity': {'width': 550, 'collapsed': True}}
+    layout.mkdir()
+    assert (await client.get(path)).status_code == 500
+    layout.rmdir()
+    for invalid in (b'{"private-fixture":', b'{"sessions":"private-fixture"}',
+                    json.dumps({**valid, 'sessions': {'width': 149, 'collapsed': False}}).encode()):
+        layout.write_bytes(invalid)
+        response = await client.get(path)
+        assert response.status_code == 500
+        assert 'private-fixture' not in response.text
+        assert str(layout) not in response.text
+        assert layout.read_bytes() == invalid
+
+    assert (await client.put(path, json=valid)).status_code == 200
+    assert (await client.get(path)).json() == valid

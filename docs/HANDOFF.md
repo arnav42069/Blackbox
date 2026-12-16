@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 167 — Protect invalid saved layout data
-Issue: protect-invalid-saved-layout-data
+Phase: 168 — Report layout save failures safely
+Issue: report-layout-save-failures-safely
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Handle malformed or out-of-range stored layouts with a sanitized read error. Preserve the file, distinguish missing data and verify explicit valid saves recover.
+Simulate an atomic write error containing a fixture path. Return a stable sanitized error and ensure the prior layout remains readable and a later save succeeds.
 
-## Phase 167 backlog
+## Phase 168 backlog
 
-Goal: prevent exposing stored input in validation errors. GET returns Pydantic errors through the raw ValueError handler and lacks PUT width checks.
-1. Share width validation and isolate invalid storage errors from missing files.
-2. Test redaction, preservation and valid replacement.
+Goal: preserve a usable layout when storage fails. The PUT handler lets directory and atomic write errors escape.
+1. Handle filesystem errors without disclosing paths.
+2. Test failed replacement, unchanged prior data and subsequent recovery.
+
+## Phase 167 results
+
+Keep invalid layout contents private and distinguish read failure from missing data. Both layout integration tests and diff check passed, including stored width limits and non-file paths.
 
 ## Phase 166 results
 
