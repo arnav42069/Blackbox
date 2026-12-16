@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 195 — Integrated Settings keyboard recovery
 Issue: settings-integration
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: e808589a-3292-4bed-bfb8-c83dd0b287a8
+Lease expires UTC: 2026-12-16T17:00:08Z
 
 ## Next prompt
 
