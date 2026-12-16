@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
@@ -190,7 +190,22 @@ export function App() {
     }
   }
   const [creating, setCreating] = useState(false);
-  const [sessions,setSessions]=useState<any[]>([]);
+  const [sessions, updateSessions] = useState<any[]>([]);
+  const focusedSession = useRef<HTMLElement | null>(null);
+  function setSessions(next: Parameters<typeof updateSessions>[0]) {
+    const focused = document.activeElement;
+    focusedSession.current = focused instanceof HTMLElement && focused.matches('#workspace-sessions .session-row')
+      ? focused : null;
+    updateSessions(next);
+  }
+  useLayoutEffect(() => {
+    // Moving a keyed row can blur it even when the same button survives.
+    const row = focusedSession.current;
+    focusedSession.current = null;
+    if (row?.isConnected && row.getClientRects().length && document.activeElement === document.body) {
+      row.focus({preventScroll: true});
+    }
+  }, [sessions]);
   const [current,setCurrent]=useState<any>(null);
   const [events,setEvents]=useState<any[]>([]);
   const [text,setText]=useState('');
@@ -1144,7 +1159,7 @@ export function App() {
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
     <div class="panes" ref={panels.panes}>
-      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={startingWorkspace || sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
+      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={startingWorkspace || sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button key={s.id} aria-current={current?.id===s.id ? 'true' : undefined} class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
       <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat">
         <div class="terminal-heading" ref={metadata.root}>

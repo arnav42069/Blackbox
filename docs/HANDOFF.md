@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 152 — Preserve keyboard focus across session reorder
-Issue: preserve-keyboard-focus-across-session-reorder
+Phase: 153 — Keep moved session focus visible
+Issue: keep-moved-session-focus-visible
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Use a delayed read-only session check to reverse two rows while one has focus. Keep Enter targeting that session and expose aria-current only for the open row.
+Expand the reorder fixture with enough rows to move the focused session off screen in either direction. Ensure it remains in view without scrolling for composer focus.
 
-## Phase 152 backlog
+## Phase 153 backlog
 
-Goal: prevent keyboard navigation opening a different session when a read reorders unkeyed buttons.
-1. Key rows by ID and expose current selection.
-2. Verify both movement directions and preserve deliberate focus changes.
+Goal: keep the keyboard target visible. The session panel scrolls independently and restored focus currently prevents scrolling.
+1. Exercise a long list and measure visibility in both directions.
+2. Reveal the retained target only when it still owns focus and verify Enter.
+
+## Phase 152 results
+
+Keep session focus and current selection tied to row identity. Independent review identified blur on DOM moves. Build, 14 units, 5 browser tests and diff check passed.
 
 ## Phase 151 results
 
