@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 114 — Protect dismissed creation refresh notices
-Issue: creation-retry-lifetime
+Phase: 115 — Prevent overlapping startup and manual session creation
+Issue: startup-create-guard
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Hold a confirmed creation list retry. Repeat activation, dismiss its warning and release a delayed failure. Verify no duplicate read, no recreated notice, no additional POST and intact draft.
+Hold configuration and initial session list reads in turn. Check that New session cannot start a write before bootstrap completes, and becomes available after selection or recoverable startup failure.
 
-## Phase 114 backlog
+## Phase 115 backlog
 
-Goal — a dismissed recovery warning stays dismissed while unrelated delivery warnings remain available.
-1. The confirmed creation retry has an identity check, but current tests settle it before dismissal.
-2. Verify overlapping activation and delayed failure against local fixtures, including an unrelated uncertain creation.
-3. Preserve drafts, keyboard focus, request counts and isolation. Fix only reproduced gaps.
+Goal — avoid racing a manual creation against startup selection.
+1. The New session button currently checks only sending and creating while startup independently selects or creates a session.
+2. Track startup pending through list and selection. Preserve automatic creation for an empty list and manual recovery after failure.
+3. Test deferred reads and no early POST, successful selection, startup failure and explicit creation.
+
+## Phase 114 results
+
+Done in 19f2776. Regression verifies a held GET ignores repeated activation, dismissal survives late rejection, and the unrelated uncertain write and current draft remain visible.
 
 ## Phase 113 results
 
@@ -465,6 +469,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 19f2776. Playwright creation retry and list recovery (3) passed against the previously verified build. No production changes. git diff --cached --check passed.
 
 Last verified code 7206434. npm run build, npm test (14) and Playwright creation, navigation, uncertainty and expiry (8) passed. git diff --cached --check passed.
 
