@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 112 — Protect session navigation after message confirmation
-Issue: stale-message-list
+Phase: 113 — Offer read-only recovery for confirmed creation
+Issue: creation-list-retry
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Mock a successful session detail GET followed by an empty list after a confirmed message. Preserve visible rows and offer read-only retry with the next draft intact.
+After confirmed creation and a failed or stale list GET, offer Refresh session list. Retry only the list, keep selection and drafts, and retire the notice after a verified list includes the new ID.
 
-## Phase 112 backlog
+## Phase 113 backlog
 
-Goal — a contradictory empty list must not erase active navigation.
-1. refreshAfterMessage verifies a session then accepts an empty list for that same session.
-2. Handle empty lists only in the confirmed refresh context. Preserve genuine empty startup and deletion handling.
-3. Check empty and malformed responses, one message write, retained rows, retry and navigation.
+Goal — restore the list without creating another session.
+1. The confirmed creation warning currently offers only dismissal and shares state with uncertain writes.
+2. Track the confirmed ID separately. Guard repeated retries and ignore old results after expiry or dismissal.
+3. Test one POST, failed retry, successful retry, keyboard focus and uncertain creation warnings.
+
+## Phase 112 results
+
+Done in e5fed7c. Empty post-message lists now use the existing read-only recovery. Genuine empty lists still work for deletion and startup.
 
 ## Phase 111 results
 
@@ -457,6 +461,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code e5fed7c. Baseline empty response lacked recovery. npm run build, npm test (14) and Playwright confirmed message lists, navigation, creation and deletion recovery (8) passed. git diff --cached --check passed.
 
 Last verified code 10713ef. Baseline stale response lacked recovery. npm run build, npm test (14) and Playwright creation refresh, navigation, expiry and unavailable details (5) passed. git diff --cached --check passed.
 
