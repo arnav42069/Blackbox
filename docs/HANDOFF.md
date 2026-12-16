@@ -1,24 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 116 — Check saved sessions after uncertain creation
-Issue: uncertain-creation-list
+Phase: 117 — Isolate saved session checks from other recovery notices
+Issue: creation-check-isolation
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-Extend the lost creation response fixture to expose a user-triggered Check saved sessions action. Fetch only the session list, keep the active draft and selection, and preserve uncertainty without inferring success from a new row.
+Hold a saved session check while a confirmed creation refresh warning exists. Dismiss the uncertain creation warning, release the read, and verify that it cannot clear another notice or change navigation.
 
-## Phase 116 backlog
+## Phase 117 backlog
 
-Goal — users can inspect saved sessions after a lost response without repeating the write or reloading their draft.
-1. The loss of a creation response test saves a row then aborts the response. The warning currently offers only dismissal.
-2. Offer guarded read-only recovery. Show fetch failures separately and keep the original warning. Respect expiry, navigation and newer reads.
-3. Verify one POST, no automatic retry, newly visible row, unchanged draft and selection, duplicate activation and dismissal.
+Goal — only accepted list results should clear recovery errors.
+1. loadSessions clears notices before checkSavedSessions checks ownership and active row membership.
+2. Separate validation from applying a verified list. Ignore dismissed, expired or superseded responses.
+3. Test unrelated notices, rejection of missing active rows, and successful checks.
 
-Carry forward the independent b89a2d8 review of concurrent preference responses with mocks only. Preserve all safeguards and availability of disable controls. Physical testing and release sign-off remain deferred.
+## Phase 116 results
+
+Done in 3567084. Manual creation errors offer a guarded Check saved sessions GET. The result never treats new rows as proof of a write.
 
 ## Phase 115 results
 
@@ -475,6 +477,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 3567084. Missing action reproduced. npm run build, npm test (14) and creation response loss, uncertainty and invalid receipts (8) passed. git diff --cached --check passed.
 
 Last verified code 51a0e98. npm run build, npm test (14) and Playwright deferred startup, pending creation and reconnect checks (4) passed. git diff --cached --check passed.
 
