@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 177 — Recover saved layouts without reloading
 Issue: recover-saved-layouts-without-reloading
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: b51d43d1-72a4-4ef0-b758-aa4f14451ea7
+Lease expires UTC: 2026-12-16T12:00:05Z
 
 ## Next prompt
 
