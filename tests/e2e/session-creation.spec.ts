@@ -540,9 +540,36 @@ for (const reconnect of [false, true]) {
     const check = page.getByRole('button', { name: 'Check saved sessions' });
     await expect(check).toBeEnabled();
     await expect(retry).toHaveCount(0);
+    if (reconnect) await expect(check).toBeFocused();
     await check.press('Enter');
     await expect(page.getByText(/Session list refreshed/)).toBeVisible();
     await expect(page.getByText(/Delivery is uncertain/)).toBeVisible();
     expect(posts).toBe(1);
   });
 }
+
+test('lost automatic creation leaves newer keyboard navigation alone', async ({ page }) => {
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      await held;
+      return route.abort('connectionreset');
+    }
+    if (++reads === 1) return route.fulfill({ status: 503, json: { detail: 'Offline' } });
+    return route.fulfill({ json: [] });
+  });
+  await page.reload();
+  const activity = page.getByRole('button', { name: 'Activity', exact: true });
+  try {
+    await page.getByRole('button', { name: 'Reconnect workspace' }).press('Enter');
+    await expect.poll(() => reads).toBe(2);
+    await activity.focus();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button', { name: 'Check saved sessions' })).toBeEnabled();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(activity).toBeFocused();
+});

@@ -103,6 +103,7 @@ export function App() {
   const [checkingCatalog, setCheckingCatalog] = useState(true);
   const [startingWorkspace, setStartingWorkspace] = useState(true);
   const [startupGeneration,retryStartup]=useState(0);
+  const creationNotice = useRef<HTMLDivElement>(null);
   const reconnectButton = useRef<HTMLButtonElement>(null);
   const retryPending = useRef(false);
   const [reconnecting, setReconnecting] = useState(false);
@@ -547,6 +548,13 @@ export function App() {
       if (propagate && confirmed) throw e;
       if (propagate) {
         // Reconnecting an empty workspace would submit another creation request.
+        if (focusAfterRetry.current && document.activeElement === reconnectButton.current) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body && paired()) {
+              creationNotice.current?.querySelector('button')?.focus();
+            }
+          });
+        }
         setStartupError('');
         focusAfterRetry.current = false;
       }
@@ -1020,7 +1028,7 @@ export function App() {
                 resumeEditing(event);
               }}>×</button>
             </div>}
-            {creationError&&<div class="banner error" role="alert">{creationError}
+            {creationError&&<div ref={creationNotice} class="banner error" role="alert">{creationError}
               <RecoveryButton label="Check saved sessions" disabled={creating} recover={checkSavedSessions}/>
               {checkResult && <span role="status">{checkResult}</span>}
               <button class="dismiss" onClick={e=>{showCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
