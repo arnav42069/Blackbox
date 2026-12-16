@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
 Lease expires UTC: 2026-12-16T06:10:29Z
 
+Phase 140 in progress. Both manual replay fixtures passed. One existing lost startup case could not find the recovery button in a slow six-case batch. One failure at 37ac99d plus local guard, rerunning unchanged.
+
 ## Next prompt
 
 Fail configuration, lose a manual creation response, then reconnect to an empty list before and after dismissing the warning. Verify exactly one POST and explicit creation remains possible.
