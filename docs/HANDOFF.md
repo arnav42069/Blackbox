@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 162 — Keep pending review reachable on widening
 Issue: keep-pending-review-reachable-on-widening
-Consecutive failures: 0
-Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
-Lease expires UTC: 2026-12-16T11:30:10Z
+Consecutive failures: 2
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
@@ -14,7 +14,7 @@ With a fixture approval pending, focus Awaiting approval after closing Activity 
 ## Phase 162 backlog
 
 Goal: preserve keyboard position without approving. The review button disappears on docking and the resize capture currently considers only edge buttons.
-1. Reproduce the lost review focus and include the review trigger in resize capture.
+1. Include the review trigger in resize capture. At 188871a the first check matched another button by accessible name. After narrowing to #review-approval the second check confirmed removal at 1440px with approval pending and the Activity toolbar inactive. Extended pending review test remains local. No fix attempted yet.
 2. Verify pending state, composer isolation and existing Escape tests.
 
 ## Phase 161 results
