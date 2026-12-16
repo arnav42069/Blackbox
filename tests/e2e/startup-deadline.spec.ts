@@ -278,10 +278,13 @@ test('partial reconnect list cannot hide a confirmed fallback session', async ({
   let lists = 0;
   let posts = 0;
   let prior: unknown[] = [];
+  let createdID = '';
   await page.route('**/api/sessions', async route => {
     if (route.request().method() === 'POST') {
       posts++;
-      return route.continue();
+      const response = await route.fetch();
+      createdID = (await response.json()).id;
+      return route.fulfill({response});
     }
     switch (++lists) {
       case 1:
@@ -292,7 +295,9 @@ test('partial reconnect list cannot hide a confirmed fallback session', async ({
       case 3:
         return route.fulfill({json: prior});
       default:
-        return route.continue();
+        const list = await (await route.fetch()).json();
+        const created = list.find((row: {id: string}) => row.id === createdID);
+        return route.fulfill({json: [...prior, created]});
     }
   });
   await page.route('**/api/sessions/*', route =>
@@ -308,7 +313,7 @@ test('partial reconnect list cannot hide a confirmed fallback session', async ({
   await expect(rows).toHaveCount(1);
   await retry.click();
   await expect(rows).toHaveCount(prior.length + 1);
-  await expect(rows.first()).toHaveClass(/active/);
+  await expect(rows.last()).toHaveClass(/active/);
   await expect(retry).toHaveCount(0);
   expect(posts).toBe(1);
 });

@@ -713,7 +713,7 @@ export function App() {
         });
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
-        if(list.length) await select(list[0].id,{propagate:true, controller:startup});
+        if(list.length) await select(createdListIssue?.id ?? list[0].id,{propagate:true, controller:startup});
         else await create(true);
       } catch (error) {
         if (disposed) return;
