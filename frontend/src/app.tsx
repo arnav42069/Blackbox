@@ -127,7 +127,7 @@ export function App() {
   const [reconnecting, setReconnecting] = useState(false);
   const focusAfterRetry = useRef(false);
   function reconnectWorkspace(event: MouseEvent) {
-    if (retryPending.current) return;
+    if (retryPending.current || creatingRef.current) return;
     retryPending.current = true;
     focusAfterRetry.current = event.detail === 0;
     setReconnecting(true);
@@ -1148,7 +1148,7 @@ export function App() {
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}
           {protocolWarning&&<div class="banner error" role="alert">{protocolWarning}</div>}
-          {startupError&&<div class="banner error" role="alert">{startupError} <button ref={reconnectButton} aria-disabled={reconnecting}
+          {startupError&&<div class="banner error" role="alert">{startupError} <button ref={reconnectButton} aria-disabled={reconnecting || creating}
             aria-busy={reconnecting} onClick={reconnectWorkspace}>Reconnect workspace</button></div>}
           {streamError&&<div class="banner error" role="status">{streamError} <button onClick={()=>reconnect(n=>n+1)}>Reconnect live updates</button></div>}
           {deleting && <div class="banner" role="status">Deleting session…</div>}

@@ -374,3 +374,40 @@ for (const dismiss of [false, true]) {
     expect(posts).toBe(dismiss ? 1 : 2);
   });
 }
+
+test('reconnect waits for a pending manual creation after configuration failure', async ({page}) => {
+  let configs = 0;
+  let posts = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/config', route => ++configs === 1
+    ? route.fulfill({status: 503, json: {detail: 'Configuration unavailable'}})
+    : route.continue());
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      await held;
+    }
+    await route.continue();
+  });
+  await page.reload();
+  const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+  await expect(retry).toBeVisible();
+  try {
+    await page.getByRole('button', {name: '+ New session'}).click();
+    await expect.poll(() => posts).toBe(1);
+    await expect(retry).toBeDisabled();
+    await retry.press('Enter');
+  } finally {
+    release();
+  }
+  await expect(page.locator('.session-row.active')).toHaveCount(1);
+  await expect(retry).toBeEnabled();
+  expect(configs).toBe(1);
+  const input = page.getByLabel('Message', {exact: true});
+  await input.fill('draft after creation');
+  await retry.press('Enter');
+  await expect(retry).toHaveCount(0);
+  await expect(input).toHaveValue('draft after creation');
+  expect([configs, posts]).toEqual([2, 1]);
+});
