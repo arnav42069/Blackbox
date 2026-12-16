@@ -190,7 +190,9 @@ export function useWorkspacePanels(authenticated: boolean) {
     return () => window.removeEventListener('keydown', dismiss);
   }, [drawer]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!authenticated) return;
+    pairing.current = new AbortController();
     function expire() {
       pairing.current?.abort();
       pairing.current = null;
@@ -199,16 +201,19 @@ export function useWorkspacePanels(authenticated: boolean) {
       revisions.current++;
     }
     window.addEventListener(pairingExpiredEvent, expire);
-    return () => window.removeEventListener(pairingExpiredEvent, expire);
-  }, []);
+    return () => {
+      window.removeEventListener(pairingExpiredEvent, expire);
+      if (pairing.current) expire();
+    };
+  }, [authenticated]);
 
   async function saveRemote(value: Layout) {
-    if (!authenticated) return;
+    if (!pairing.current) return;
     // Every update includes both panels, so only the latest waiting snapshot matters.
     pendingLayout.current = value;
     if (saving.current) return;
     saving.current = true;
-    const {signal} = pairing.current ??= new AbortController();
+    const {signal} = pairing.current;
     while (pendingLayout.current) {
       const next = pendingLayout.current;
       pendingLayout.current = null;
@@ -225,8 +230,8 @@ export function useWorkspacePanels(authenticated: boolean) {
     saving.current = false;
   }
   useEffect(() => {
-    if (!authenticated) return;
-    const {signal} = pairing.current ??= new AbortController();
+    if (!authenticated || !pairing.current) return;
+    const {signal} = pairing.current;
     const revision = revisions.current;
     let cancelled = false;
     api('/workspace-layout', {signal}).then(value => {
@@ -245,6 +250,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   }, [authenticated]);
 
   function update(side: Side, panel: Panel) {
+    if (!pairing.current) return;
     const current = layoutRef.current[side];
     if (current.width === panel.width && current.collapsed === panel.collapsed) return;
     const next = { ...layoutRef.current, [side]: panel };

@@ -502,3 +502,26 @@ for (const status of [200, 503]) {
     await expect.poll(() => writes).toEqual([[240, 340], [272, 356], [272, 340]]);
   });
 }
+
+test('layout input during pairing teardown cannot persist a stale resize', async ({page}) => {
+  const writes: number[] = [];
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() === 'PUT') writes.push(route.request().postDataJSON().sessions.width);
+    await route.continue();
+  });
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  await grip.evaluate(handle => {
+    window.addEventListener('blackbox-pairing-expired', () => {
+      const key = 'blackbox.workspace-layout.v1';
+      const before = localStorage.getItem(key);
+      handle.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+      document.body.dataset.layoutUnchanged = String(localStorage.getItem(key) === before);
+    }, {once: true});
+  });
+  await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+  await page.locator('.session-row.active').click();
+  await expect(page.locator('body')).toHaveAttribute('data-layout-unchanged', 'true');
+  await rePairFixture(page);
+  await grip.press('ArrowLeft');
+  await expect.poll(() => writes).toEqual([208]);
+});

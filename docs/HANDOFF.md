@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 165 — Reject layout changes during pairing teardown
-Issue: reject-layout-changes-during-pairing-teardown
+Phase: 166 — Limit persisted layout fields
+Issue: limit-persisted-layout-fields
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Create the layout controller only for an authenticated workspace. Dispatch a resize synchronously after expiry before teardown renders and verify it neither saves nor changes local preferences.
+Seed browser storage with valid widths and extra nested fields. On missing server layout verify only width and collapsed migrate. Check that extra server fields never enter local storage.
 
-## Phase 165 backlog
+## Phase 166 backlog
 
-Goal: prevent stale callbacks recreating an expired controller. Independent review found saveRemote can initialize a controller when an older callback still has authenticated true.
-1. Require a live pairing before any layout update or request.
-2. Test same-turn expiration, re-pair and normal saves.
+Goal: prevent unrelated nested data crossing storage boundaries. readLayout validates fields but returns entire nested panel objects.
+1. Project validated panels to the two supported fields.
+2. Verify both migration directions, normal persistence and malformed input fallback.
+
+## Phase 165 results
+
+Require a live layout controller during pairing teardown. Build, 14 units, five browser checks including a same-turn expired resize and re-pair plus diff check passed.
 
 ## Phase 164 results
 
