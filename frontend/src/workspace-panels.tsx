@@ -133,7 +133,9 @@ export function useWorkspacePanels(authenticated: boolean) {
       return;
     }
     opener.current = null;
-    if (drawer || (document.activeElement !== document.body && !panel?.contains(document.activeElement))) return;
+    if (document.activeElement !== document.body && !panel?.contains(document.activeElement)) return;
+    // Automatic Activity can replace Sessions while its Close button has focus.
+    if (drawer && !panel?.contains(lastPanelFocus.current)) return;
 
     // Docking closes drawer mode without necessarily hiding its content.
     const active = document.activeElement;

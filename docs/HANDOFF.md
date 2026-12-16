@@ -3,20 +3,20 @@
 State: active
 Phase: 190 — Focus when Activity replaces Sessions
 Issue: drawer-switch
-Consecutive failures: 1
+Consecutive failures: 0
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
 ## Next prompt
 
-At 390px hold the session messages POST during a local diagnostic request, open Sessions and focus Close. Release the request and check keyboard access when automatic Activity replaces Sessions. Restore the Sessions opener if its drawer loses focus to body. Keep approval pending.
+At 390px test manual keyboard switches from Sessions to Activity and back using the edge openers. Check that Close receives focus in the new drawer, Escape restores its own opener and outside focus is preserved during automatic replacement. Run all drawer specs together with workspace-panels on the latest build.
 
 ## Phase 190 backlog
 
 Goal: preserve keyboard navigation when an asynchronous approval hides a focused Sessions drawer. The drawer effect clears its source and returns early on a switch.
 1. Reproduce with drawer-switch.spec.ts using a held route and assert the opener receives focus.
 2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
-3. At 97701be the approval appeared but the Sessions opener was inactive. Local fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, units and browser checks underway.
+3. At 97701be the approval appeared but the Sessions opener was inactive. The fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, 14 units and five drawer-switch, approval-docking and drawer-escape cases passed. Manual switch and integrated verification remain open.
 
 ## Phase 189 results
 
