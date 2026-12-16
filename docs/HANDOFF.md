@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 134 — Keep newer navigation during workspace reconnect
-Issue: reconnect-selection-order
+Phase: 135 — Keep configuration recovery available
+Issue: keep-configuration-recovery-available
 Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
-Phase 134 in progress. Both held list tests reproduced stale navigation or an obsolete reconnect error. Initial guard passed ten cases. Retesting after narrowing to session reads so configuration failures remain visible.
-
 ## Next prompt
 
-Hold the reconnect list after failed startup selection. Select the second known row, edit a draft, release the list and verify the newer choice survives.
+Hold configuration on reconnect and choose a different session. Verify configuration errors remain recoverable across navigation and retry keeps the current draft.
 
-## Phase 134 backlog
+## Phase 135 backlog
 
-Goal: preserve explicit navigation. Startup selects the first row unconditionally after reading the list even if a user selected another session during reconnect.
-1. Reproduce stale selection and guard delayed startup selection.
-2. Verify ordinary reconnect still opens a session and newer drafts survive.
+Goal: preserve independent recovery. Selection currently clears every startup error.
+1. Separate prerequisite failures from session selection failures.
+2. Test either completion order, successful retry and keyboard focus.
+
+## Phase 134 results
+
+Done in 730b873. Held list success and failure now preserve the chosen row and draft. Both cases failed before the fix. Build, 14 units and three reconnect cases passed after refinement. Earlier ten-case startup batch passed. Diff check passed.
 
 ## Phase 133 results
 
@@ -546,6 +548,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 730b873. Build, 14 units and three reconnect cases passed after refinement. Earlier ten-case startup batch passed.
 
 Last verified code 4bdd562. Build, 14 unit and 11 startup and message recovery browser tests passed. git diff --cached --check passed.
 
