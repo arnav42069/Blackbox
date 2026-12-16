@@ -97,7 +97,6 @@ export function useWorkspacePanels(authenticated: boolean) {
   const widths = fit(layout, viewport);
   const lastPanelFocus = useRef<HTMLElement | null>(null);
   const resizingTrigger = useRef<HTMLButtonElement | null>(null);
-  const previousViewport = useRef(viewport);
   const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
 
   function focusTrigger(side: Side, preferred?: HTMLElement) {
@@ -148,8 +147,10 @@ export function useWorkspacePanels(authenticated: boolean) {
     };
   }, []);
   useLayoutEffect(() => {
-    const before = previousViewport.current;
-    previousViewport.current = viewport;
+    if (panes.current?.dataset.resizing !== 'true' && panes.current) paint(panes.current, widths);
+  }, [layout, viewport, authenticated]);
+  // Check visibility after applying the saved widths and collapsed state.
+  useLayoutEffect(() => {
     const trigger = resizingTrigger.current;
     resizingTrigger.current = null;
     if (drawer || document.querySelector('[role="dialog"]')) return;
@@ -157,10 +158,10 @@ export function useWorkspacePanels(authenticated: boolean) {
     if (!focused || focused.getClientRects().length) return;
     if (document.activeElement !== document.body && document.activeElement !== focused) return;
     const side = sides.find(side => focused.getAttribute('aria-controls') === `workspace-${side}`
-      || (focused.isConnected && docked(side, before) && !docked(side, viewport)
+      || (focused.isConnected && !widths[side]
         && focused.closest(`#workspace-${side}`)));
     if (side) focusTrigger(side);
-  }, [viewport]);
+  }, [viewport, layout]);
 
   useEffect(() => {
     const resize = () => {
@@ -178,9 +179,6 @@ export function useWorkspacePanels(authenticated: boolean) {
       media.forEach(query => query.removeEventListener('change', resize));
     };
   }, []);
-  useLayoutEffect(() => {
-    if (panes.current?.dataset.resizing !== 'true' && panes.current) paint(panes.current, widths);
-  }, [layout, viewport, authenticated]);
   useEffect(() => {
     if (drawer && docked(drawer, viewport)) setDrawer(null);
   }, [drawer, viewport]);

@@ -887,3 +887,38 @@ for (const scenario of ['empty', 'resize', 'expiry']) {
     expect(reads).toBe(scenario === 'expiry' ? 3 : 2);
   });
 }
+
+for (const destination of ['row', 'composer']) {
+  test('restored collapse respects focus moved to ' + destination, async ({page}) => {
+    let reads = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/workspace-layout', async route => {
+      if (++reads === 1) return route.fulfill({status: 500, json: {}});
+      await held;
+      await route.fulfill({json: {
+        sessions: {width: 270, collapsed: true}, activity: {width: 340, collapsed: false},
+      }});
+    });
+    await page.reload();
+    const row = page.locator('.session-row.active');
+    const input = page.getByLabel('Message', {exact: true});
+    try {
+      await page.getByRole('button', {name: 'Retry layout read'}).press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      await row.focus();
+      if (destination === 'composer') await input.fill('still editing');
+    } finally {
+      release();
+    }
+    await expect(row).toBeHidden();
+    if (destination === 'composer') {
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('still editing');
+    } else {
+      await expect(page.locator('.panel-toggle[aria-controls="workspace-sessions"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(row).toBeVisible();
+    }
+  });
+}

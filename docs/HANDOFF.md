@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 178 — Keep focus when restored settings collapse a panel
-Issue: keep-focus-when-restored-settings-collapse-a-panel
+Phase: 179 — Cancel stale divider drags on resize
+Issue: cancel-stale-divider-drags-on-resize
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Hold a manual layout read, focus a session row and return a layout with Sessions collapsed. Restore focus to a visible opener only when the focused element disappears. Verify composer and unrelated focus remain undisturbed.
+Drag a divider then narrow to phone before pointer release. Cancel the obsolete gesture, repaint fitted widths and verify no layout write or stuck resize state.
 
-## Phase 178 backlog
+## Phase 179 backlog
 
-Goal: keep keyboard navigation intact after asynchronous layout recovery. Current focus restoration runs on viewport changes only and a saved collapse can hide the focused row.
-1. Observe restored layout changes as well as viewport transitions.
-2. Test collapsed content, focus moved to composer and both resize regressions.
+Goal: preserve desktop widths on rotation. Drag state holds old geometry and skips viewport repaint during capture.
+1. Cancel obsolete frames and release capture on width change.
+2. Verify both sides and a subsequent normal drag.
+
+## Phase 178 results
+
+Restore focus after asynchronous panel collapse. Recovered build, 14 unit and ten browser passes. Diff check passed. Optional independent review was interrupted by usage limits.
 
 ## Phase 177 results
 
