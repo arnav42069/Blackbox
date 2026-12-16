@@ -91,6 +91,7 @@ test('loss of a creation response never resends the POST', async ({ page }) => {
   await expect(rows).toHaveCount(count + 1);
   await expect(rows.nth(1)).toHaveClass(/active/);
   await expect(input).toHaveValue('still editing');
+  await expect(page.getByRole('alert')).toContainText('Session list refreshed');
   await expect(page.getByRole('alert')).not.toContainText('List offline');
   await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
   expect(reads).toBe(2);
@@ -542,7 +543,7 @@ for (const reconnect of [false, true]) {
     await expect(retry).toHaveCount(0);
     if (reconnect) await expect(check).toBeFocused();
     await check.press('Enter');
-    await expect(page.getByText(/Session list refreshed/)).toBeVisible();
+    await expect(page.getByText(/No saved sessions appeared in this check/)).toBeVisible();
     await expect(page.getByText(/Delivery is uncertain/)).toBeVisible();
     expect(posts).toBe(1);
   });

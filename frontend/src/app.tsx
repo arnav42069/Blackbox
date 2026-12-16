@@ -139,7 +139,9 @@ export function App() {
         throw new Error('The active session is missing from the list.');
       }
       applySessionList(list);
-      setCheckResult('Session list refreshed. Review Sessions before creating another session.');
+      setCheckResult(list.length
+        ? 'Session list refreshed. Review Sessions before creating another session.'
+        : 'No saved sessions appeared in this check. Check again before creating another session.');
     } catch (error) {
       if (creationCheck.current === request) setCheckResult('Could not check saved sessions. ' + String(error));
     } finally {
