@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
-State: active
-Phase: 146 — Keep unlisted confirmed sessions reachable
-Issue: keep-unlisted-confirmed-sessions-reachable
+State: ready
+Phase: 147 — Retain confirmed sessions when refresh is superseded
+Issue: retain-confirmed-sessions-when-refresh-is-superseded
 Consecutive failures: 0
-Lease owner: 0a1776a9-a665-4e1e-bd44-c1446ec242d6
-Lease expires UTC: 2026-12-16T06:20:58Z
-
-Phase 146 in progress. Local fallback tracking and omitted-row fixture under verification. No pass claimed. Independent review also found that superseded creation reads may bypass fallback registration.
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Fail the list and detail reads after creating B with A active. Lose a subsequent creation response and check a list omitting B. Preserve B and its warning through incomplete reads, then verify recovery without duplicates.
+Hold a confirmed creation list GET, supersede it with a background list missing the new ID and fail the detail GET. Verify the saved row stays reachable and later complete results deduplicate it without another creation.
 
-## Phase 146 backlog
+## Phase 147 backlog
 
-Goal: keep saved rows reachable. Independent review found accepted lists can drop an unresolved fallback row.
-1. Retain unlisted confirmed rows across list replacements, clearing on authoritative listing, deletion or pairing reset.
-2. Test partial and complete results. Follow up on superseded creation refreshes.
+Goal: keep confirmed writes reachable during concurrent refreshes. Independent review found that loadSessions returns undefined for superseded responses and bypasses the fallback catch.
+1. Track confirmed rows from POST success before launching refresh. Respect newer navigation and pairing reset.
+2. Exercise supersession, explicit deletion of an unlisted row and subsequent list replacement. Check the existing 200-row display limit with retained rows. Physical testing and release approval remain separate and deferred.
+
+## Phase 146 results
+
+Done in 8621f55. An incomplete check now preserves the confirmed row and reports a missing session. Applied lists retain unlisted rows until confirmed, deleted or unpaired. Build and 14 unit tests passed. Seven creation and recovery checks passed. Final build with four targeted browser checks covered partial lists and ordinary deletion. Diff check passed.
 
 ## Phase 145 results
 
@@ -594,6 +596,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 8621f55. Build and 14 unit tests passed. Seven creation and recovery checks passed. Final build with four targeted browser checks covered partial lists and ordinary deletion.
 
 Last verified code 5823341. Build, 14 unit and eight recovery browser cases passed.
 
