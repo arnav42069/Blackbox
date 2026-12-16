@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 174 — Verify layout save confirmations
-Issue: verify-layout-save-confirmations
+Phase: 175 — Retry a failed layout save without resizing
+Issue: retry-a-failed-layout-save-without-resizing
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Validate the layout returned by PUT against both submitted panels before clearing warnings. Simulate a malformed and a differing success response, then a valid response. Keep widths and never replay automatically.
+Add a keyboard accessible Retry layout save control only after a failed latest write. Resubmit the current snapshot once on explicit request. Keep it disabled during a retry and hide it on success, new edits or pairing expiry.
 
-## Phase 174 backlog
+## Phase 175 backlog
 
-Goal: avoid silent preference loss on a mismatched response. The backend returns the stored layout but the writer currently ignores the body on success.
-1. Compare validated widths and collapsed flags without relying on field order.
-2. Check accurate uncertainty messaging, recovery and coalesced saves.
+Goal: let users preserve the desired widths without changing them just to trigger a save. The current warning offers no recovery action.
+1. Keep retries separate from read failures and still-pending writes. Preserve focus and guard against duplicate requests.
+2. Verify held retries, current layout, no automatic retry and expiry.
+
+## Phase 174 results
+
+Require matching widths and collapsed flags before accepting a layout confirmation. Build, 14 units, ten browser checks and diff check passed including missing and mismatched receipts.
 
 ## Phase 173 results
 

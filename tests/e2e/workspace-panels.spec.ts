@@ -449,7 +449,7 @@ test('pairing expiry discards queued layout saves and frees the new pairing', as
     if (route.request().method() !== 'PUT') return route.continue();
     widths.push(route.request().postDataJSON().sessions.width);
     if (widths.length === 1) await held;
-    await route.fulfill({json: {}});
+    await route.fulfill({json: route.request().postDataJSON()});
   });
   const grip = page.getByRole('separator', {name: 'Resize Sessions'});
   try {
@@ -481,9 +481,9 @@ for (const status of [200, 503]) {
       writes.push([sessions.width, activity.width]);
       if (writes.length === 1) {
         await held;
-        return route.fulfill({status, json: {}});
+        return route.fulfill({status, json: {sessions, activity}});
       }
-      await route.fulfill({json: {}});
+      await route.fulfill({json: {sessions, activity}});
     });
     const left = page.getByRole('separator', {name: 'Resize Sessions'});
     const right = page.getByRole('separator', {name: 'Resize Live Activity'});
@@ -598,7 +598,7 @@ test('layout save warning distinguishes blocked storage and clears after pairing
   await page.getByRole('separator', {name: 'Resize Sessions'}).press('ArrowRight');
   const warning = page.getByRole('status').filter({hasText: /layout/i});
   await expect(warning).toContainText('Changes may be lost');
-  await expect(warning).not.toContainText('browser only');
+  await expect(warning).not.toContainText('saved in this browser');
   await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
   await page.locator('.session-row.active').click();
   await rePairFixture(page);
@@ -725,5 +725,31 @@ for (const expire of [false, true]) {
     }
     await expect(status).toHaveCount(0);
     expect(writes).toEqual(expire ? [240] : [240, 256]);
+  });
+}
+
+for (const fault of ['missing', 'width', 'collapsed']) {
+  test('unconfirmed layout response preserves local choices for ' + fault, async ({page}) => {
+    let writes = 0;
+    await page.route('**/api/workspace-layout', route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const {sessions, activity} = route.request().postDataJSON();
+      if (++writes === 1) {
+        if (fault === 'missing') return route.fulfill({json: {}});
+        if (fault === 'width') sessions.width = 224;
+        if (fault === 'collapsed') activity.collapsed = true;
+      }
+      return route.fulfill({json: {activity, sessions}});
+    });
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    await grip.press('ArrowRight');
+    const warning = page.getByRole('status').filter({hasText: 'Server save unconfirmed'});
+    await expect(warning).toBeVisible();
+    await expect(grip).toHaveAttribute('aria-valuenow', '240');
+    await expect(page.locator('#workspace-activity')).toBeVisible();
+    expect(writes).toBe(1);
+    await grip.press('ArrowRight');
+    await expect(warning).toHaveCount(0);
+    expect(writes).toBe(2);
   });
 }

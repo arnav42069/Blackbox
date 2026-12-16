@@ -226,12 +226,16 @@ export function useWorkspacePanels(authenticated: boolean) {
         if (!signal.aborted) setLayoutWarning('Layout save is taking longer than expected. Changes may be lost on reload.');
       }, 15000);
       try {
-        await api('/workspace-layout', {
+        const saved = readLayout(await api('/workspace-layout', {
           method: 'PUT', body: JSON.stringify(next.value), keepalive: true, signal,
-        });
+        }));
+        if (!saved || sides.some(side => saved[side].width !== next.value[side].width
+          || saved[side].collapsed !== next.value[side].collapsed)) {
+          throw new Error('Layout confirmation did not match');
+        }
       } catch {
         warning = next.local
-          ? 'Layout saved in this browser only. Reloading may restore an older layout.'
+          ? 'Layout saved in this browser. Server save unconfirmed. Reloading may restore an older layout.'
           : 'Could not confirm the layout was saved. Changes may be lost on reload.';
       } finally {
         window.clearTimeout(delayed);
