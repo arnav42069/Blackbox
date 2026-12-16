@@ -202,7 +202,16 @@ export function App() {
     // Moving a keyed row can blur it even when the same button survives.
     const row = focusedSession.current;
     focusedSession.current = null;
-    if (!row?.isConnected || !row.getClientRects().length) return;
+    if (!row) return;
+    if (!row.isConnected) {
+      // Never transfer Enter to a different session or a creation action.
+      const panel = document.getElementById('workspace-sessions');
+      if (document.activeElement === document.body && panel?.getClientRects().length) {
+        panel.focus({preventScroll: true});
+      }
+      return;
+    }
+    if (!row.getClientRects().length) return;
     if (document.activeElement === document.body) row.focus({preventScroll: true});
     if (document.activeElement === row) {
       row.scrollIntoView({block: 'nearest', inline: 'nearest'});
@@ -1161,7 +1170,7 @@ export function App() {
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
     <div class="panes" ref={panels.panes}>
-      <aside id="workspace-sessions" class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={startingWorkspace || sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button key={s.id} aria-current={current?.id===s.id ? 'true' : undefined} class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
+      <aside id="workspace-sessions" tabIndex={-1} class={`sessions ${panels.drawerOpen('sessions')?'open':''}`} aria-label="Sessions"><div class="pane-title">[ SESSIONS ]<button class="drawer-close" onClick={()=>panels.closeDrawer('sessions')}>Close</button></div><button class="new-session" disabled={startingWorkspace || sending || creating} onClick={()=>create()}>+ New session</button><div class="session-list">{sessions.map(s=><button key={s.id} aria-current={current?.id===s.id ? 'true' : undefined} class={`session-row ${current?.id===s.id?'active':''}`} onClick={()=>select(s.id)}><span>{s.title}</span><small>{s.status} · {s.model}</small></button>)}<footer>ROOTLESS // LOCAL FIRST<br/>Tools execute on this host.</footer></div></aside>
       <PanelDivider side="sessions" workspace={panels} />
       <section class="chat" aria-label="Chat">
         <div class="terminal-heading" ref={metadata.root}>

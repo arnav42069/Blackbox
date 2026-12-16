@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 154 — Recover focus when a session disappears
-Issue: recover-focus-when-a-session-disappears
+Phase: 155 — Protect session keyboard outlines from clipping
+Issue: protect-session-keyboard-outlines-from-clipping
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Simulate a check removing a focused inactive row while retaining the active session. Focus the visible Sessions landmark if the browser lost focus. Verify Enter cannot activate a replacement and Tab resumes navigation.
+Inset focus-visible outlines on session rows and the Sessions landmark. Check computed focus outlines after keyboard navigation at the scroll boundary and panel recovery.
 
-## Phase 154 backlog
+## Phase 155 backlog
 
-Goal: avoid losing keyboard position when a keyed button is detached. Current effect exits on disconnection.
-1. Use a non-action fallback within the visible panel only on lost focus.
-2. Test removal, no accidental action and deletion regressions.
+Goal: show the full keyboard indicator. The global 2px positive offset lies outside full-width rows in an overflow container.
+1. Scope inset outlines to Sessions.
+2. Test keyboard focus geometry and existing drawer navigation.
+
+## Phase 154 results
+
+Recover lost focus on the Sessions landmark when a row disappears. Enter causes no new creation and Tab resumes navigation. Build, 14 units, 4 browser tests including deletion recovery and diff check passed.
 
 ## Phase 153 results
 

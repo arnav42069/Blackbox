@@ -747,3 +747,39 @@ test('session reorder keeps keyboard focus and current selection by identity', a
   await page.keyboard.press('Enter');
   await expect(current).toContainText('Second fixture');
 });
+
+test('a disappearing focused row returns keyboard navigation to the Sessions panel', async ({page}) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let posts = 0, reads = 0;
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      return route.abort('connectionreset');
+    }
+    const list = (await (await route.fetch()).json()).slice(0, 2);
+    list[0].title = 'Open fixture';
+    if (++reads === 1) return route.fulfill({json: list});
+    await held;
+    await route.fulfill({json: list.slice(0, 1)});
+  });
+  await page.reload();
+  const rows = page.locator('.session-row');
+  await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+  const add = page.getByRole('button', {name: '+ New session'});
+  await add.click();
+  try {
+    await page.getByRole('button', {name: 'Check saved sessions'}).click();
+    await expect.poll(() => reads).toBe(2);
+    await rows.last().focus();
+  } finally {
+    release();
+  }
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('#workspace-sessions')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(add).toBeFocused();
+  await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+  expect(posts).toBe(1);
+});
