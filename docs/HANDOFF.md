@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 212 — Allow manual verification of unknown saved models
-Issue: allow-manual-verification-of-unknown-saved-models
+Phase: 213 — Clear stale catalog errors on recovery
+Issue: clear-stale-catalog-errors-on-recovery
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-When a connected catalog and an unknown saved model status coexist, offer Refresh models immediately even without a message. Verify keyboard recovery without altering drafts or saving.
+Reproduce a failed manual catalog read followed by a successful retry. Keep the failure dismissible, clear it on recovery and preserve independent errors and drafts.
 
-## Phase 212 backlog
+## Phase 213 backlog
 
-Unknown status currently leaves users waiting for a timer despite an available catalog.
-1. Provide a fallback and reuse existing refresh safeguards.
-2. Verify a manual read restores verified status and offline recovery remains available.
+retryCatalog sends errors to the shared error banner with no clear on recovery.
+1. Separate catalog notices from unrelated failures and reset on pairing expiry.
+2. Verify failed read then success without writes and exercise existing recovery checks.
+
+## Phase 212 results
+
+Offer immediate manual recovery for unknown saved model status. Build, 14 units and four browser tests passed including focus restoration, draft preservation and offline recovery.
 
 ## Phase 211 results
 

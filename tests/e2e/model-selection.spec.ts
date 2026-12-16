@@ -628,3 +628,27 @@ for (const [kind, message] of [['absent', undefined], ['blank', '  '], ['object'
     expect(writes).toBe(0);
   });
 }
+
+test('connected catalog allows immediate keyboard recovery of unknown saved status', async ({page}) => {
+  let writes = 0;
+  page.on('request', request => { if (request.method() === 'PATCH') writes++; });
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const value = await response.json();
+    if (value.model) value.model_availability = {status: 'unknown'};
+    await route.fulfill({json: value});
+  });
+  await page.reload();
+  const composer = page.getByLabel('Message', {exact: true});
+  await composer.fill('Keep draft');
+  const banner = page.getByRole('alert').filter({hasText: 'Could not verify the saved model.'});
+  await banner.getByRole('button', {name: 'Refresh models'}).press('Enter');
+  await expect(banner).toBeHidden();
+  const selector = page.getByLabel('Model', {exact: true});
+  await expect(selector).toBeFocused();
+  await expect(selector).toHaveValue('fixture:4b');
+  await expect(composer).toHaveValue('Keep draft');
+  await page.getByRole('button', {name: 'Terminal / Chat', exact: true}).click();
+  await expect(page.locator('.scope-strip')).toContainText('Vision verified');
+  expect(writes).toBe(0);
+});

@@ -424,7 +424,10 @@ export function App() {
   const availability = current?.model_availability;
   const availabilityMessage = typeof availability?.message === 'string' && availability.message.trim()
     ? availability.message
-    : availability?.status === 'missing' ? 'Saved model is unavailable. Select an installed alternative.' : '';
+    : availability?.status === 'missing' ? 'Saved model is unavailable. Select an installed alternative.'
+    : availability?.status === 'unknown' ? 'Could not verify the saved model.' : '';
+  const canRefreshModel = connected && models.length > 0 &&
+    (availability?.status === 'missing' || availability?.status === 'unknown');
   const alternatives = availability?.alternatives;
   const alternativeNames = Array.isArray(alternatives) &&
     alternatives.every(name => validModelName(name) && name.trim()) ? alternatives.join(', ') : '';
@@ -1235,7 +1238,7 @@ export function App() {
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
           {checkingCatalog && <div role="status">Checking model availability…</div>}
           {!checkingCatalog && !startupError && prefs && (!connected||!models.length)&&<div class="banner">{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p><RecoveryButton label="Retry connection" recover={retryCatalog}/></div>}
-          {availability?.status!=='available'&&availabilityMessage&&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{connected&&models.length>0&&current.model_availability.status==='missing'&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}
+          {availability?.status!=='available'&&availabilityMessage&&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{canRefreshModel&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}
