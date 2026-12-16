@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 195 — Integrated Settings keyboard recovery
-Issue: settings-integration
+Phase: 196 — Cancel dismissed Settings checks
+Issue: settings-check-lifetime
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Build the latest frontend. Run settings-transport, settings-focus, settings-pending-focus, composition-escape and workspace-focus together in one fresh isolated fixture. Check focus and unsaved edits across error recovery.
+Hold mocked Settings check requests in settings-pending-focus.spec.ts. Verify closing cancels browser requests and a late result cannot start a catalog refresh. Keep preference saves independent.
 
-## Phase 195 backlog
+## Phase 196 backlog
 
-Goal: verify keyboard recovery with the final combined changes. Earlier batches ran on different builds.
-Recovered completed isolated build at e7a00db. All 14 units and 20 integrated browser tests passed.
-1. Verify all Settings transport outcomes together including expiry and pending writes.
-2. Verify stacked Escape, focus return and draft preservation together. Record failures without weakening assertions. Physical IME testing remains separate.
+Goal: prevent stale Settings results affecting a later dialog or pairing. Pending checks have no abort signal and successful model checks trigger refresh.
+1. Test cancellation on dismissal and preserve keyboard focus.
+2. Test expiry during a check and subsequent fresh pairing. Verify existing save and catalog behavior.
+
+## Phase 195 results
+
+Recovered e7a00db build, 14 units and 20 integrated Settings and focus browser cases passing. Physical IME checks separate.
 
 ## Phase 194 results
 
