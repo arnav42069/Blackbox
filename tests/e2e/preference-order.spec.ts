@@ -2,6 +2,8 @@ import {test, expect} from './helpers';
 
 for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'conflict', 'retry conflict']) {
   test('overlapping preferences with final response ' + last, async ({page}) => {
+    let finishRetry!: () => void;
+    const retryGate = new Promise<void>(resolve => { finishRetry = resolve; });
     let prefs: any;
     let reads = 0;
     let saves = 0;
@@ -11,6 +13,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
     await page.route('**/api/config', async route => {
       if (route.request().method() === 'GET') {
         reads++;
+        if (reads === 3 && last === 'malformed') await retryGate;
         if (reads === 2) {
           if (last === 'expired') return route.fulfill({status: 401, json: {detail: 'Pair again'}});
           if (last === 'offline' || last === 'retry conflict') return route.abort('connectionreset');
@@ -84,10 +87,23 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
     expect(reads).toBe(2);
     if (last === 'offline' || last === 'malformed') {
       const retry = page.getByRole('button', {name: 'Check current settings'});
+      await retry.focus();
       await retry.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+      const activity = page.getByRole('button', {name: 'Activity', exact: true});
+      try {
+        if (last === 'malformed') await activity.focus();
+      } finally {
+        finishRetry();
+      }
       await expect(retry).toHaveCount(0);
       await expect(page.getByRole('button', {name: 'Settings', exact: true})).toBeEnabled();
       await expect(page.locator('main')).toHaveClass(/effects/);
+      if (last === 'malformed') {
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(activity).toBeFocused();
+      } else {
+        await expect(page.getByRole('button', {name: 'Settings', exact: true})).toBeFocused();
+      }
       expect(reads).toBe(3);
     }
     expect([saves, disables]).toEqual([1, 1]);

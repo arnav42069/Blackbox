@@ -190,9 +190,10 @@ export function App() {
   const [checkingPreferences, setCheckingPreferences] = useState(false);
   const [preferenceError, setPreferenceError] = useState('');
 
-  async function reconcilePreferences() {
+  async function reconcilePreferences(event?: MouseEvent) {
     if (!needsPreferenceRead.current || preferenceRead.current || disableRequest.current || settingsRequest.current) return;
     const request = Symbol();
+    const retryButton = event?.detail === 0 ? event.currentTarget : null;
     preferenceRead.current = request;
     setCheckingPreferences(true);
     try {
@@ -204,6 +205,11 @@ export function App() {
         ? 'EZ mode is still enabled. Use Disable EZ mode again to turn it off.'
         : '');
       needsPreferenceRead.current = false;
+      if (retryButton && document.activeElement === retryButton) {
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body && paired()) settingsOpener.current?.focus();
+        });
+      }
       setPreferenceError('');
     } catch {
       if (preferenceRead.current === request) {
