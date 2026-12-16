@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 166 — Limit persisted layout fields
-Issue: limit-persisted-layout-fields
+Phase: 167 — Protect invalid saved layout data
+Issue: protect-invalid-saved-layout-data
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Seed browser storage with valid widths and extra nested fields. On missing server layout verify only width and collapsed migrate. Check that extra server fields never enter local storage.
+Handle malformed or out-of-range stored layouts with a sanitized read error. Preserve the file, distinguish missing data and verify explicit valid saves recover.
 
-## Phase 166 backlog
+## Phase 167 backlog
 
-Goal: prevent unrelated nested data crossing storage boundaries. readLayout validates fields but returns entire nested panel objects.
-1. Project validated panels to the two supported fields.
-2. Verify both migration directions, normal persistence and malformed input fallback.
+Goal: prevent exposing stored input in validation errors. GET returns Pydantic errors through the raw ValueError handler and lacks PUT width checks.
+1. Share width validation and isolate invalid storage errors from missing files.
+2. Test redaction, preservation and valid replacement.
+
+## Phase 166 results
+
+Project both panels onto supported fields before migration or browser persistence. Build, 14 units, three browser checks covering both directions and malformed widths plus diff check passed.
 
 ## Phase 165 results
 

@@ -525,3 +525,40 @@ test('layout input during pairing teardown cannot persist a stale resize', async
   await grip.press('ArrowLeft');
   await expect.poll(() => writes).toEqual([208]);
 });
+
+test('layout migration limits nested fields in both directions', async ({page}) => {
+  const key = 'blackbox.workspace-layout.v1';
+  const layout = {
+    sessions: {width: 270, collapsed: false},
+    activity: {width: 400, collapsed: true},
+  };
+  const extended = {
+    sessions: {...layout.sessions, unrelated: 'fixture'},
+    activity: {...layout.activity, extra: {ignored: true}},
+  };
+  const writes: unknown[] = [];
+  let remote: typeof extended | null = null;
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() === 'PUT') {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({json: layout});
+    }
+    return route.fulfill({body: JSON.stringify(remote), contentType: 'application/json'});
+  });
+  await page.evaluate(({key, extended}) => localStorage.setItem(key, JSON.stringify(extended)), {key, extended});
+  await page.reload();
+  await expect.poll(() => writes).toEqual([layout]);
+
+  remote = extended;
+  await page.evaluate(key => localStorage.removeItem(key), key);
+  await page.reload();
+  const stored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), key);
+  await expect.poll(stored).toEqual(layout);
+
+  remote = {...extended, sessions: {...extended.sessions, width: 0}};
+  await page.reload();
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  await expect(grip).toHaveAttribute('aria-valuenow', '270');
+  await grip.press('ArrowRight');
+  await expect.poll(() => writes).toEqual([layout, {...layout, sessions: {...layout.sessions, width: 286}}]);
+});

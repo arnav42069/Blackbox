@@ -32,7 +32,8 @@ function readLayout(value: unknown): Layout | null {
     if (!Number.isInteger(panel.width) || typeof panel.collapsed !== 'boolean'
         || panel.width < limits[side].min || panel.width > limits[side].max) return null;
   }
-  return { sessions, activity };
+  const panel = ({width, collapsed}: Panel) => ({width, collapsed});
+  return { sessions: panel(sessions), activity: panel(activity) };
 }
 
 function readLocal() {
