@@ -241,8 +241,12 @@ export function useWorkspacePanels(authenticated: boolean) {
     const {signal} = pairing.current;
     const revision = revisions.current;
     let cancelled = false;
+    const stale = () => cancelled || signal.aborted || revision !== revisions.current;
+    function unavailable() {
+      if (!stale()) setLayoutWarning('Could not load the saved layout. Using the current panel settings.');
+    }
     api('/workspace-layout', {signal}).then(value => {
-      if (cancelled || revision !== revisions.current) return;
+      if (stale()) return;
       const saved = readLayout(value);
       if (saved) {
         layoutRef.current = saved;
@@ -251,8 +255,10 @@ export function useWorkspacePanels(authenticated: boolean) {
       } else if (value === null) {
         const local = readLocal();
         if (local) saveRemote(local, true);
+      } else {
+        unavailable();
       }
-    }).catch(() => {});
+    }).catch(unavailable);
     return () => { cancelled = true; };
   }, [authenticated]);
 

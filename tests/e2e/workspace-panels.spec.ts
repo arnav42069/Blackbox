@@ -604,3 +604,54 @@ test('layout save warning distinguishes blocked storage and clears after pairing
   await rePairFixture(page);
   await expect(warning).toHaveCount(0);
 });
+
+for (const status of [200, 500]) {
+  test('unavailable layout read keeps browser preferences after HTTP ' + status, async ({page}) => {
+    await page.evaluate(() => localStorage.setItem('blackbox.workspace-layout.v1', JSON.stringify({
+      sessions: {width: 264, collapsed: false}, activity: {width: 340, collapsed: false},
+    })));
+    let writes = 0;
+    await page.route('**/api/workspace-layout', route => {
+      if (route.request().method() === 'GET') return route.fulfill({status, json: {detail: 'private-fixture'}});
+      writes++;
+      return route.fulfill({json: route.request().postDataJSON()});
+    });
+    await page.reload();
+    const warning = page.getByRole('status').filter({hasText: 'Could not load the saved layout'});
+    await expect(warning).toBeVisible();
+    await expect(page.getByText('private-fixture')).toHaveCount(0);
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    await expect(grip).toHaveAttribute('aria-valuenow', '264');
+    expect(writes).toBe(0);
+    await grip.press('ArrowRight');
+    await expect(warning).toHaveCount(0);
+    expect(writes).toBe(1);
+  });
+}
+
+test('late failed layout read cannot replace a newer saved resize', async ({page}) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let reads = 0;
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() === 'PUT') return route.fulfill({json: route.request().postDataJSON()});
+    reads++;
+    await held;
+    await route.fulfill({status: 500, json: {}});
+  });
+  const failed = page.waitForResponse(r => r.url().endsWith('/workspace-layout') && r.status() === 500);
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  try {
+    await page.reload();
+    await expect.poll(() => reads).toBe(1);
+    const saved = page.waitForResponse(r => r.url().endsWith('/workspace-layout') && r.request().method() === 'PUT');
+    await grip.press('ArrowRight');
+    await (await saved).finished();
+  } finally {
+    release();
+  }
+  await (await failed).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(grip).toHaveAttribute('aria-valuenow', '240');
+  await expect(page.getByRole('status').filter({hasText: /layout/i})).toHaveCount(0);
+});

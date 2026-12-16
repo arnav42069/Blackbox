@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 171 — Explain unavailable layout reads
-Issue: explain-unavailable-layout-reads
+Phase: 172 — Bound layout startup reads
+Issue: bound-layout-startup-reads
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Fail a workspace layout GET and return a malformed layout in separate tests. Keep current widths and show a sanitized status until a valid save. Verify stale reads cannot override newer edits or pairing.
+Hold a layout GET beyond 15 seconds using the browser clock. Cancel that request only and show the fallback warning. Verify no automatic write, successful later resize and expiry isolation.
 
-## Phase 171 backlog
+## Phase 172 backlog
 
-Goal: make startup preference failures visible. The layout GET silently ignores invalid values and server errors including corrupt storage.
-1. Explain failed or malformed reads without overwriting server data. Preserve null migration.
-2. Verify fallback widths, stale response suppression, privacy and successful save recovery.
+Goal: avoid indefinite silent startup reads. Layout GET currently has no deadline unlike other workspace reads.
+1. Link a read-specific timer and controller to the pairing lifecycle.
+2. Test timeout, late response and independent writes.
+
+## Phase 171 results
+
+Explain unavailable or malformed saved layout reads without exposing details or migrating over them. Build, 14 units, six browser checks including stale read suppression and diff check passed.
 
 ## Phase 170 results
 
