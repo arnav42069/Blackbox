@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
+Phase 126 in progress. Local conflict warning and direct and retry scenarios under test with the preference and Settings suites. No pass claimed until verification.
+
 ## Next prompt
 
 Return enabled preferences from the mock verification after a confirmed disable and overlapping Settings save. Warn explicitly, retain disable access and clear the warning after a confirmed correction.
