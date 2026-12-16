@@ -1,23 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 135 — Keep configuration recovery available
-Issue: keep-configuration-recovery-available
+Phase: 136 — Protect newer preferences during reconnect
+Issue: protect-newer-preferences-during-reconnect
 Consecutive failures: 0
 Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
 Lease expires UTC: 2026-12-16T06:00:40Z
 
-Phase 135 in progress. Both configuration failure orders passed. One keyboard focus regression in the first batch at 730b873 plus local changes. Retesting deferred notice clearing. If interrupted retain the reconnect button until session selection settles.
-
 ## Next prompt
 
-Hold configuration on reconnect and choose a different session. Verify configuration errors remain recoverable across navigation and retry keeps the current draft.
+Hold the reconnect configuration GET, save a mocked visual preference and return the earlier snapshot. Verify the newer saved choice survives.
 
-## Phase 135 backlog
+## Phase 136 backlog
 
-Goal: preserve independent recovery. Selection currently clears every startup error.
-1. Separate prerequisite failures from session selection failures.
-2. Test either completion order, successful retry and keyboard focus.
+Goal: keep confirmed preferences visible. Reconnect unconditionally applies a delayed configuration read.
+1. Guard application by preference identity.
+2. Test a mocked visual edit and existing preference recovery checks.
+
+## Phase 135 results
+
+Done in d23fe1b. Configuration failures survive manual selection in both response orders. Retrying retains active drafts. Fixed a keyboard regression by retaining the reconnect action until selection settles. Build, 14 unit and seven browser tests passed. Diff check passed.
 
 ## Phase 134 results
 
@@ -550,6 +552,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d23fe1b. Build, 14 unit and seven browser tests passed.
 
 Last verified code 730b873. Build, 14 units and three reconnect cases passed after refinement. Earlier ten-case startup batch passed.
 
