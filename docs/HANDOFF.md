@@ -27,6 +27,12 @@ Goal: cancelling input method composition must not also close Settings or a work
 2. Check other Escape listeners for the same gap, protect drag previews and disclosures, and run regression coverage. Synthetic events do not substitute for hardware IME verification.
 3. At 92dfd1c three baseline failures in one run. Settings dismissed for composing and already-handled keys, Activity dismissed during composition. Already-handled drawer check passed. Local keyboard.ts adds isDismissKey for all four handlers. Focused checks running.
 
+## Phase 192 backlog — Settings keyboard readiness
+
+Goal: keyboard users can dismiss Settings immediately upon entering the dialog. A focusin-triggered Escape left the dialog open once on the composition build. The shared modal hook registers after focusing.
+1. Exact prompt — Install the modal key listener in a layout effect before focusing the first control. Verify immediate Escape and focus return in settings-focus.spec.ts.
+2. Check pending saves, dismissed saves, unsaved edits and stacked drawer Escape handling. Local build and tests underway.
+
 ## Phase 189 results
 
 Record automatic Activity focus on entry. Return to review after dismissal or the toolbar on docking. Build, 14 units and 14 targeted browser checks across two batches passed, including external focus, keyboard dismissal, docking, pairing and immediate Escape.
