@@ -3,7 +3,7 @@
 State: active
 Phase: 190 — Focus when Activity replaces Sessions
 Issue: drawer-switch
-Consecutive failures: 0
+Consecutive failures: 1
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
@@ -16,6 +16,7 @@ At 390px hold the session messages POST during a local diagnostic request, open 
 Goal: preserve keyboard navigation when an asynchronous approval hides a focused Sessions drawer. The drawer effect clears its source and returns early on a switch.
 1. Reproduce with drawer-switch.spec.ts using a held route and assert the opener receives focus.
 2. If reproduced, restore only displaced focus. Check manual switches, outside focus, pending approval and both drawer Escape tests.
+3. At 97701be the approval appeared but the Sessions opener was inactive. Local fix replaces the unconditional switch return with a check that the previous panel contained lastPanelFocus. Build, units and browser checks underway.
 
 ## Phase 189 results
 
