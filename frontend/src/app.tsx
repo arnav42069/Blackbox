@@ -388,7 +388,7 @@ export function App() {
     };
   }, [authenticated, needsCatalogRefresh]);
 
-  async function loadSessions(){
+  async function loadSessions({createdID, afterMessage = false}: {createdID?: string; afterMessage?: boolean} = {}){
     const revision=++listRevision.current;
     try {
       const list=await api('/sessions');
@@ -399,7 +399,8 @@ export function App() {
           throw new Error('Could not verify the session list. Refresh or reconnect the workspace.');
         }
         const remaining = list.filter(row => !removedSessions.current.has(row.id));
-        if (list.length && !remaining.length) {
+        if (((list.length || afterMessage) && !remaining.length) ||
+            (createdID && !remaining.some(row => row.id === createdID))) {
           // A stale response is not proof that the workspace is empty.
           throw new Error('The session list is out of date. Refresh it again.');
         }
@@ -412,13 +413,9 @@ export function App() {
     // Superseded responses must not be mistaken for an empty workspace.
     return undefined;
   }
-  async function refreshSessions(createdID?: string){
-    const list=await loadSessions();
-    if (!list) return;
-    if (createdID && !list.some(row => row.id === createdID)) {
-      throw new Error("The session list is out of date.");
-    }
-    setSessions(list);
+  async function refreshSessions(options?: Parameters<typeof loadSessions>[0]){
+    const list = await loadSessions(options);
+    if (list) setSessions(list);
   }
   function clearDetailRead(){
     detailRevision.current++;
@@ -500,7 +497,7 @@ export function App() {
       const session = await createSession();
       if (creatingRef.current !== request) return;
       try {
-        await refreshSessions(session.id);
+        await refreshSessions({createdID: session.id});
       }catch(e){
         // The POST succeeded. Keep its saved row reachable without retrying the write.
         if (creatingRef.current !== request) return;
@@ -671,7 +668,7 @@ export function App() {
         applySnapshot(snapshot);
       }
       target='session list';
-      if(paired())await refreshSessions();
+      if(paired())await refreshSessions({afterMessage: true});
     }catch(e){
       if(active())setMessageRefreshError(`Message saved. Could not refresh the ${target}. ${String(e)}`);
     }

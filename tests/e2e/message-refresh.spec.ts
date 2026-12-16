@@ -220,27 +220,32 @@ test('wrong session identity after a confirmed message allows read-only recovery
   expect(writes).toBe(1);
 });
 
-test('invalid session list after a confirmed message retains rows and retries reads only', async ({ page }) => {
-  const input = page.getByLabel('Message', { exact: true });
-  const rows = page.locator('.session-row');
-  const before = await rows.allTextContents();
-  let writes = 0;
-  await page.route('**/api/sessions/*/messages', route => {
-    writes++;
-    return route.fulfill({ json: { run_id: 'confirmed' } });
+for (const [kind, payload, warningText] of [
+  ['invalid', {}, 'Could not verify the session list'],
+  ['empty', [], 'out of date'],
+] as const) {
+  test(kind + ' session list after a confirmed message retains rows and retries reads only', async ({ page }) => {
+    const input = page.getByLabel('Message', { exact: true });
+    const rows = page.locator('.session-row');
+    const before = await rows.allTextContents();
+    let writes = 0;
+    await page.route('**/api/sessions/*/messages', route => {
+      writes++;
+      return route.fulfill({ json: { run_id: 'confirmed' } });
+    });
+    await page.route('**/api/sessions', route => route.fulfill({ json: payload }), { times: 1 });
+    await input.fill('saved draft');
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    const warning = page.getByRole('alert').filter({ hasText: warningText });
+    await expect(warning).toContainText('Message saved', { timeout: 2500 });
+    expect(await rows.allTextContents()).toEqual(before);
+    await input.fill('next draft');
+    await warning.getByRole('button', { name: 'Refresh session', exact: true }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(input).toHaveValue('next draft');
+    expect(writes).toBe(1);
   });
-  await page.route('**/api/sessions', route => route.fulfill({ json: {} }), { times: 1 });
-  await input.fill('saved draft');
-  await page.getByRole('button', { name: 'RUN', exact: true }).click();
-  const warning = page.getByRole('alert').filter({ hasText: 'Could not verify the session list' });
-  await expect(warning).toContainText('Message saved', { timeout: 2500 });
-  expect(await rows.allTextContents()).toEqual(before);
-  await input.fill('next draft');
-  await warning.getByRole('button', { name: 'Refresh session', exact: true }).click();
-  await expect(warning).toHaveCount(0);
-  await expect(input).toHaveValue('next draft');
-  expect(writes).toBe(1);
-});
+}
 
 for (const [kind, payload] of [
   ['object', {}], ['blank id', [{ id: ' ' }]], ['null row', [null]],
