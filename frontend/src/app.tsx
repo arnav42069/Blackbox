@@ -237,6 +237,7 @@ export function App() {
     pendingImages.current = next;
     setImages(next);
   }
+  const [catalogError, setCatalogError] = useState('');
   const catalogRequest = useRef<symbol | null>(null);
   const pairingRevision = useRef(0);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
@@ -476,6 +477,7 @@ export function App() {
       transition.current = null;
       setModels([]);
       setConnected(false);
+      setCatalogError('');
       setConnection('Checking Ollama…');
       setDependencyMessages([]);
       setProtocolWarning('');
@@ -518,7 +520,7 @@ export function App() {
     try {
       await refreshModels();
     } catch (error) {
-      if (revision === pairingRevision.current) setError(String(error));
+      if (revision === pairingRevision.current) setCatalogError(String(error));
       return;
     }
     if (!keyboard) return;
@@ -565,6 +567,7 @@ export function App() {
       }
       if (catalogRequest.current !== request) return;
       setConnected(installed!==undefined);
+      setCatalogError('');
       setConnection(message);
       setModels(installed ?? []);
       const alternatives=installed?.map(model=>model.name) ?? [];
@@ -1312,6 +1315,10 @@ export function App() {
                 setSettingsError('');
                 if (event.detail === 0) settingsOpener.current?.focus();
               }}>×</button>
+            </div>}
+            {catalogError && <div class="banner error" role="alert">{catalogError}
+              <button class="dismiss" aria-label="Dismiss catalog error"
+                onClick={e=>{setCatalogError('');resumeEditing(e);}}>×</button>
             </div>}
             {error&&<div class="banner error" role="alert">{error}<button class="dismiss" onClick={e=>{setError('');resumeEditing(e);}} aria-label="Dismiss error">×</button></div>}
             {current&&detailReadError&&<div class="banner error" role="alert">Could not refresh the session. {detailReadError}

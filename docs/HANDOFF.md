@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 213 — Clear stale catalog errors on recovery
-Issue: clear-stale-catalog-errors-on-recovery
+Phase: 214 — Explain empty model catalogs
+Issue: explain-empty-model-catalogs
 Consecutive failures: 0
 Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
 Lease expires UTC: 2026-12-16T21:50:52Z
 
 ## Next prompt
 
-Reproduce a failed manual catalog read followed by a successful retry. Keep the failure dismissible, clear it on recovery and preserve independent errors and drafts.
+Distinguish a connected empty catalog from service failure. Offer installation guidance and retry without telling users to start an already connected service. Confirm recovery keeps draft and selection.
 
-## Phase 213 backlog
+## Phase 214 backlog
 
-retryCatalog sends errors to the shared error banner with no clear on recovery.
-1. Separate catalog notices from unrelated failures and reset on pairing expiry.
-2. Verify failed read then success without writes and exercise existing recovery checks.
+The same banner shows ollama serve and pull for every listing failure, even a successful empty list.
+1. Give an accurate empty state and preserve offline guidance.
+2. Test no submission, retry, and verified recovery.
+
+## Phase 213 results
+
+Clear stale manual catalog errors on recovery. Reproduced a visible stale preflight error on 2f27f74. Dedicated dismissible state leaves other errors untouched and resets at pairing expiry. Build, 14 units and five browser checks passed.
 
 ## Phase 212 results
 

@@ -652,3 +652,28 @@ test('connected catalog allows immediate keyboard recovery of unknown saved stat
   await expect(page.locator('.scope-strip')).toContainText('Vision verified');
   expect(writes).toBe(0);
 });
+
+test('manual catalog failure clears on successful recovery without a write', async ({page}) => {
+  let reads = 0;
+  let writes = 0;
+  page.on('request', request => { if (request.method() === 'PATCH') writes++; });
+  await page.route('**/api/preflight', route => {
+    reads++;
+    if (reads === 1) return route.fulfill({json: {conversation_protocol: 1,
+      ollama: {connected: false, message: 'Offline'}}});
+    if (reads === 2) return route.abort('connectionreset');
+    return route.continue();
+  });
+  await page.reload();
+  const composer = page.getByLabel('Message', {exact:true});
+  await composer.fill('Draft after a failed retry');
+  const retry = page.getByRole('button', {name:'Retry connection'});
+  await retry.press('Enter');
+  const failure = page.getByRole('alert').filter({hasText: 'GET /api/preflight'});
+  await expect(failure).toBeVisible();
+  await retry.press('Enter');
+  await expect(retry).toBeHidden();
+  await expect(failure).toBeHidden();
+  await expect(composer).toHaveValue('Draft after a failed retry');
+  expect({reads, writes}).toEqual({reads:3, writes:0});
+});
