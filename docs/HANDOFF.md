@@ -1,26 +1,24 @@
 # BlackBox continuous development
 
-State: active
-Phase: 202 — Integrated Settings recovery
-Issue: integrated-settings-recovery
+State: ready
+Phase: 203 — Independent concurrent checks
+Issue: concurrent-read-timeout
 Consecutive failures: 0
-Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
-Lease expires UTC: 2026-12-16T21:30:21Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Run all settings- browser specs plus composition-escape against the Phase 200 frontend in a fresh fixture. Check that cancellation, focus, retry and save recovery work together.
+Extend settings-concurrent-checks.spec.ts with the reverse ordering. Hold both mocked requests, advance browser time 16 seconds, confirm only the list times out, then stop the model wait. Assert the retention edit survives, no preference write occurs and keyboard focus is usable.
 
-## Phase 202 backlog
+## Phase 202 results
 
-Earlier tests covered separate versions of the dialog.
-1. Run combined Settings and composition checks.
-2. Review results against startup and save behavior, leaving physical testing separate.
+All 26 Settings and composition tests passed on the 31b7dae build. Separate concurrent cancellation case also passed. Physical IME verification remains separate.
 
 ## Phase 203 backlog — Independent concurrent checks
 
 Goal: stopping a model check must not cancel an independent Settings read. Both can run together and now use separate controllers.
-1. Exact prompt — Hold both mocked responses, stop waiting for the model, release the list and verify both status messages. Passed on 31b7dae with mocked requests.
+1. Done. Hold both mocked responses, stop waiting for the model, release the list and verify both status messages. Passed on 31b7dae with mocked requests.
 2. Verify the opposite ordering with a simulated read timeout while a model check remains pending. Confirm Stop waiting remains usable, retention edits persist and no write occurs.
 
 ## Phase 201 results
