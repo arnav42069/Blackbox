@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 133 — Prevent duplicate sessions after an empty reconnect
-Issue: startup-empty-replay
+Phase: 134 — Keep newer navigation during workspace reconnect
+Issue: reconnect-selection-order
 Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
 ## Next prompt
 
-Mock an empty initial workspace, confirmed automatic creation, failed detail read and empty reconnect list. Retain the confirmed row and refuse a second automatic creation. Verify subsequent valid recovery.
+Hold the reconnect list after failed startup selection. Select the second known row, edit a draft, release the list and verify the newer choice survives.
 
-## Phase 133 backlog
+## Phase 134 backlog
 
-Goal: preserve a confirmed session. Startup currently calls create on every empty reconnect even after a confirmed creation.
-1. Reproduce the stale empty result with a guarded second POST mock.
-2. Reject empty lists when rows are already known, while keeping first startup and pairing reset behavior.
+Goal: preserve explicit navigation. Startup selects the first row unconditionally after reading the list even if a user selected another session during reconnect.
+1. Reproduce stale selection and guard delayed startup selection.
+2. Verify ordinary reconnect still opens a session and newer drafts survive.
+
+## Phase 133 results
+
+Done in 4bdd562. Reproduced missing stale-list warning before fix. Reconnect now retains known rows and a later valid read opens the saved session with one total creation.
 
 ## Phase 132 results
 
@@ -540,6 +544,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 4bdd562. Build, 14 unit and 11 startup and message recovery browser tests passed. git diff --cached --check passed.
 
 Last verified code 8d58f4f. Build, 14 unit and 13 startup, message and draft browser tests passed. git diff --cached --check passed.
 
