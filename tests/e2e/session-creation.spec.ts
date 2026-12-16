@@ -46,8 +46,17 @@ test('loss of a creation response never resends the POST', async ({ page }) => {
   const input = page.getByLabel('Message', { exact: true });
   await input.fill('still editing');
   let creates = 0;
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/sessions', async route => {
-    if (route.request().method() !== 'POST') return route.continue();
+    if (route.request().method() !== 'POST') {
+      if (++reads === 1) {
+        await held;
+        return route.fulfill({ status: 503, json: { detail: 'List offline' } });
+      }
+      return route.continue();
+    }
     creates++;
     const saved = await route.fetch();
     expect(saved.ok()).toBeTruthy();
@@ -67,9 +76,24 @@ test('loss of a creation response never resends the POST', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
   await rows.first().click();
   await expect(input).toHaveValue('still editing');
-  await page.reload();
+  const check = page.getByRole('button', { name: 'Check saved sessions' });
+  expect(reads).toBe(0);
+  try {
+    await check.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); }, undefined, { timeout: 2000 });
+    await expect.poll(() => reads).toBe(1);
+    await expect(check).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toContainText('List offline');
+  await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
+  await check.press('Enter');
   await expect(rows).toHaveCount(count + 1);
-  await expect(rows.first()).toHaveClass(/active/);
+  await expect(rows.nth(1)).toHaveClass(/active/);
+  await expect(input).toHaveValue('still editing');
+  await expect(page.getByRole('alert')).not.toContainText('List offline');
+  await expect(page.getByRole('alert')).toContainText('Delivery is uncertain');
+  expect(reads).toBe(2);
   expect(creates).toBe(1);
 });
 

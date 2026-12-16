@@ -119,6 +119,32 @@ export function App() {
   const creatingRef = useRef<{sid:null} | null>(null);
   const [createdListIssue, setCreatedListIssue] = useState<{id: string; message: string} | null>(null);
   const [creationError, setCreationError] = useState('');
+  const creationCheck = useRef<symbol | null>(null);
+  const [checkResult, setCheckResult] = useState('');
+  function showCreationError(message: string) {
+    creationCheck.current = null;
+    setCheckResult('');
+    setCreationError(message);
+  }
+  async function checkSavedSessions() {
+    if (creationCheck.current) return;
+    const request = Symbol();
+    creationCheck.current = request;
+    setCheckResult('');
+    try {
+      const list = await loadSessions();
+      if (!list || creationCheck.current !== request) return;
+      if (currentID.current && !list.some(row => row.id === currentID.current)) {
+        throw new Error('The active session is missing from the list.');
+      }
+      setSessions(list);
+      setCheckResult('Session list refreshed. Review Sessions before creating another session.');
+    } catch (error) {
+      if (creationCheck.current === request) setCheckResult('Could not check saved sessions. ' + String(error));
+    } finally {
+      if (creationCheck.current === request) creationCheck.current = null;
+    }
+  }
   const [creating, setCreating] = useState(false);
   const [sessions,setSessions]=useState<any[]>([]);
   const [current,setCurrent]=useState<any>(null);
@@ -277,7 +303,7 @@ export function App() {
       currentID.current='';
       creatingRef.current = null;
       setCreating(false);
-      setCreationError('');
+      showCreationError('');
       setCreatedListIssue(null);
       removedSessions.current.clear();
       selectionRequest.current=null;
@@ -515,7 +541,7 @@ export function App() {
       if (creatingRef.current !== request) return;
       if(propagate)throw e;
       if (selectionRequest.current === request) panels.closeDrawer('sessions');
-      setCreationError(String(e));
+      showCreationError(String(e));
     }finally{
       if (creatingRef.current === request) {
         creatingRef.current = null;
@@ -985,7 +1011,9 @@ export function App() {
               }}>×</button>
             </div>}
             {creationError&&<div class="banner error" role="alert">{creationError}
-              <button class="dismiss" onClick={e=>{setCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
+              <RecoveryButton label="Check saved sessions" recover={checkSavedSessions}/>
+              {checkResult && <span role="status">{checkResult}</span>}
+              <button class="dismiss" onClick={e=>{showCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
             </div>}
             {selectionError&&<div class="banner error" role="alert">{selectionError}
               <button class="dismiss" onClick={e=>{setSelectionError('');resumeEditing(e);}} aria-label="Dismiss session error">×</button>
