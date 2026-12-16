@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 177 — Recover saved layouts without reloading
 Issue: recover-saved-layouts-without-reloading
-Consecutive failures: 0
-Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
-Lease expires UTC: 2026-12-16T11:50:33Z
+Consecutive failures: 1
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
@@ -16,6 +16,7 @@ Add an explicit Retry layout read action after failed GET only. Preserve drafts 
 Goal: restore saved panel preferences after a temporary read outage without reloading and risking a draft. The startup read notice currently offers no recovery.
 1. Separate read recovery from save retry, guard overlap and expiry.
 2. Verify keyboard use, no PUT on null retry, late reads and retained drafts.
+3. Reproduced at aadd914. The local retry layout read test in tests/e2e/workspace-panels.spec.ts sees no action after a 500. Resume there and verify a second GET restores width 288 without a PUT or lost draft. No fix attempted yet.
 
 ## Phase 176 results
 
