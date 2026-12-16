@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 170 — Explain layout persistence failures
-Issue: explain-layout-persistence-failures
-Consecutive failures: 1
+Phase: 171 — Explain unavailable layout reads
+Issue: explain-unavailable-layout-reads
+Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Resume the local layout save warning test in tests/e2e/workspace-panels.spec.ts. Have saveLocal report success and carry it with the queued snapshot in useWorkspacePanels. Add a nonblocking accessible notice for a failed latest layout PUT, distinguish local fallback from unavailable storage, and clear on success or expiry. Test held failures and normal recovery.
+Fail a workspace layout GET and return a malformed layout in separate tests. Keep current widths and show a sanitized status until a valid save. Verify stale reads cannot override newer edits or pairing.
 
-## Phase 170 backlog
+## Phase 171 backlog
 
-Goal: tell users when resized panels may revert on reload. saveRemote and saveLocal both swallow failures and server reads supersede local preferences.
-1. Surface only current failures without exposing server details or interrupting keyboard focus.
-2. Verify local availability, newer saves, re-pair and no automatic retries.
-3. Reproduced at 75345c2. First keyboard resize PUT returned 500 and no layout status appeared within two seconds. Local failing test expects browser fallback text, no server details, retained separator focus and recovery on a successful second resize. No fix attempted yet.
+Goal: make startup preference failures visible. The layout GET silently ignores invalid values and server errors including corrupt storage.
+1. Explain failed or malformed reads without overwriting server data. Preserve null migration.
+2. Verify fallback widths, stale response suppression, privacy and successful save recovery.
+
+## Phase 170 results
+
+Explain unconfirmed layout saves with browser fallback status, retained focus and expiry cleanup. Build, 14 units and two batches of four browser checks passed including blocked storage and coalesced writes. Diff check passed.
 
 ## Phase 169 results
 

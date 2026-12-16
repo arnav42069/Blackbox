@@ -500,6 +500,7 @@ for (const status of [200, 503]) {
     await expect.poll(() => writes).toEqual([[240, 340], [272, 356]]);
     await right.press('ArrowRight');
     await expect.poll(() => writes).toEqual([[240, 340], [272, 356], [272, 340]]);
+    await expect(page.getByRole("status").filter({hasText: /layout/i})).toHaveCount(0);
   });
 }
 
@@ -561,4 +562,45 @@ test('layout migration limits nested fields in both directions', async ({page}) 
   await expect(grip).toHaveAttribute('aria-valuenow', '270');
   await grip.press('ArrowRight');
   await expect.poll(() => writes).toEqual([layout, {...layout, sessions: {...layout.sessions, width: 286}}]);
+});
+
+test('layout save warning preserves focus and clears on successful resize', async ({page}) => {
+  let writes = 0;
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    return route.fulfill(++writes === 1
+      ? {status: 500, json: {detail: 'private-fixture'}}
+      : {json: route.request().postDataJSON()});
+  });
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  await grip.press('ArrowRight');
+  await expect.poll(() => writes).toBe(1);
+  const warning = page.getByRole('status').filter({hasText: /layout/i});
+  await expect(warning).toContainText(/browser/i, {timeout: 2000});
+  await expect(page.getByText('private-fixture')).toHaveCount(0);
+  await expect(grip).toBeFocused();
+  await grip.press('ArrowRight');
+  await expect.poll(() => writes).toBe(2);
+  await expect(warning).toHaveCount(0);
+});
+
+test('layout save warning distinguishes blocked storage and clears after pairing expiry', async ({page}) => {
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'blackbox.workspace-layout.v1') throw new Error('Storage unavailable');
+      save.call(this, key, value);
+    };
+  });
+  await page.route('**/api/workspace-layout', route => route.request().method() === 'PUT'
+    ? route.fulfill({status: 500, json: {}})
+    : route.continue());
+  await page.getByRole('separator', {name: 'Resize Sessions'}).press('ArrowRight');
+  const warning = page.getByRole('status').filter({hasText: /layout/i});
+  await expect(warning).toContainText('Changes may be lost');
+  await expect(warning).not.toContainText('browser only');
+  await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+  await page.locator('.session-row.active').click();
+  await rePairFixture(page);
+  await expect(warning).toHaveCount(0);
 });

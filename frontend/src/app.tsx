@@ -1231,6 +1231,7 @@ export function App() {
         </div>
         <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
           <div class="draft-extras">
+            {panels.layoutWarning && <div class="banner" role="status">{panels.layoutWarning}</div>}
             {createdListIssue && <div class="banner error" role="alert">
               Session created. Could not refresh the session list. {createdListIssue.message}
               <RecoveryButton key={createdListIssue.id} label="Refresh session list" recover={async event=>{

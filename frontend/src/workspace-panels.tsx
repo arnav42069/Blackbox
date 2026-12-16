@@ -42,8 +42,8 @@ function readLocal() {
 }
 
 function saveLocal(layout: Layout) {
-  try { localStorage.setItem(storageKey, JSON.stringify(layout)); }
-  catch { /* The authenticated preference endpoint can still save the layout. */ }
+  try { localStorage.setItem(storageKey, JSON.stringify(layout)); return true; }
+  catch { return false; }
 }
 
 function docked(side: Side, viewport: number) {
@@ -87,7 +87,8 @@ export function useWorkspacePanels(authenticated: boolean) {
   const layoutRef = useRef(layout);
   const pairing = useRef<AbortController | null>(null);
   const saving = useRef(false);
-  const pendingLayout = useRef<Layout | null>(null);
+  const pendingLayout = useRef<{value: Layout; local: boolean} | null>(null);
+  const [layoutWarning, setLayoutWarning] = useState('');
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
@@ -195,6 +196,7 @@ export function useWorkspacePanels(authenticated: boolean) {
     if (!authenticated) return;
     pairing.current = new AbortController();
     function expire() {
+      setLayoutWarning('');
       pairing.current?.abort();
       pairing.current = null;
       saving.current = false;
@@ -208,25 +210,29 @@ export function useWorkspacePanels(authenticated: boolean) {
     };
   }, [authenticated]);
 
-  async function saveRemote(value: Layout) {
+  async function saveRemote(value: Layout, local: boolean) {
     if (!pairing.current) return;
     // Every update includes both panels, so only the latest waiting snapshot matters.
-    pendingLayout.current = value;
+    pendingLayout.current = {value, local};
     if (saving.current) return;
     saving.current = true;
     const {signal} = pairing.current;
     while (pendingLayout.current) {
       const next = pendingLayout.current;
+      let warning = '';
       pendingLayout.current = null;
       try {
         await api('/workspace-layout', {
-          method: 'PUT', body: JSON.stringify(next), keepalive: true, signal,
+          method: 'PUT', body: JSON.stringify(next.value), keepalive: true, signal,
         });
       } catch {
-        // Local storage remains usable. Still send any newer layout.
+        warning = next.local
+          ? 'Layout saved in this browser only. Reloading may restore an older layout.'
+          : 'Could not confirm the layout was saved. Changes may be lost on reload.';
       }
       // Expiry detached this writer. A new pairing may already own the queue.
       if (signal.aborted) return;
+      if (!pendingLayout.current) setLayoutWarning(warning);
     }
     saving.current = false;
   }
@@ -244,7 +250,7 @@ export function useWorkspacePanels(authenticated: boolean) {
         saveLocal(saved);
       } else if (value === null) {
         const local = readLocal();
-        if (local) saveRemote(local);
+        if (local) saveRemote(local, true);
       }
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -258,8 +264,7 @@ export function useWorkspacePanels(authenticated: boolean) {
     revisions.current++;
     layoutRef.current = next;
     setLayout(next);
-    saveLocal(next);
-    saveRemote(next);
+    saveRemote(next, saveLocal(next));
   }
 
   function resize(side: Side, width: number, collapsed = width <= collapseThreshold(panes.current)) {
@@ -281,7 +286,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   }
 
   return {
-    panes, viewport, widths, resize, toggle,
+    layoutWarning, panes, viewport, widths, resize, toggle,
     fittedWidths: () => fit(layoutRef.current, viewport),
     expanded: (side: Side) => docked(side, viewport) ? !layout[side].collapsed : drawer === side,
     drawerOpen: (side: Side) => drawer === side && !docked(side, viewport),
