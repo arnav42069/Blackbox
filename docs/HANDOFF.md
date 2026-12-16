@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 125 — Check current preferences after an unconfirmed header change
-Issue: unconfirmed-disable
+Phase: 126 — Expose conflicting disable and settings outcomes
+Issue: disable-conflict-feedback
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
 ## Next prompt
 
-Mock a standalone lost or malformed disable receipt. Re-read preferences before allowing Settings to submit stale values, without replaying a write.
+Return enabled preferences from the mock verification after a confirmed disable and overlapping Settings save. Warn explicitly, retain disable access and clear the warning after a confirmed correction.
 
-## Phase 125 backlog
+## Phase 126 backlog
 
-Goal: avoid stale edits. On a standalone failed disable, the header currently unlocks Settings using pre-write data.
-1. Reuse guarded read recovery on disable failure. Preserve any unrelated alert.
-2. Test lost and malformed receipts, unavailable reads, and confirmed disabled state.
+Goal: avoid silent conflicts. A newer save may supersede the disable despite a successful response.
+1. Show the verified state even after a failed read and retry.
+2. Verify one write per explicit action and clearing on confirmed correction. Keep all capability changes mocked.
+
+## Phase 125 results
+
+Done in 7a31a52. Lost or partial disable receipts trigger a read before editing. Failed verification supports retry and preserves independent alerts.
 
 ## Phase 124 results
 
@@ -508,6 +512,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 7a31a52. Build, 14 unit and eight browser preference tests passed. git diff --cached --check passed.
 
 Last verified code fb1ea6c. Build, 14 unit and five preference browser tests passed. git diff --cached --check passed.
 
