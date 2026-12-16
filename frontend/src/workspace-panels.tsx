@@ -206,6 +206,10 @@ export function useWorkspacePanels(authenticated: boolean) {
     if (!authenticated) return;
     pairing.current = new AbortController();
     function expire() {
+      opener.current = null;
+      lastPanelFocus.current = null;
+      resizingTrigger.current = null;
+      setDrawer(null);
       setLayoutWarning('');
       setCanRetryRead(false);
       setCanRetryLayout(false);

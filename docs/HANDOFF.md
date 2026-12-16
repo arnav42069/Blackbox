@@ -2,14 +2,14 @@
 
 State: active
 Phase: 186 — Verify integrated panel recovery
-Issue: pairing-drawer
+Issue: automatic-review-focus
 Consecutive failures: 1
 Lease owner: b4f6769e-e213-42dd-b028-e814d4134415
 Lease expires UTC: 2026-12-16T16:40:13Z
 
 ## Next prompt
 
-Finish combined panel verification and validate the Phase 188 expiry fix with drawer-pairing, drawer-escape and panel expiry tests.
+Finish the combined panel run and verify Phase 189 automatic review focus for Enter and Escape. Preserve manual openers and outside focus.
 
 ## Phase 186 backlog
 
@@ -21,18 +21,24 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 5. Combined run with previous expiry fixture passed 59 of 60. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Restore visible previous panel focus only on docking with body active. Build, 14 units, diff check and one focused post-fix docking test passed. Repetition and full post-fix suite pending.
 6. At 994f187 build and 14 units passed. Five isolated docking repetitions passed. Combined browser run in progress.
 
-## Phase 187 backlog — Immediate disclosure dismissal
+## Phase 187 results — Immediate disclosure dismissal
 
 Goal: keyboard users can dismiss Terminal / Chat and Session tools from the moment they expand. Both use passive listeners. MutationObserver probes at 390px reproduced missed Escape for each at a9550ff (one failure each).
 1. Registered dismissal during layout. Both immediate Escape regressions passed at 390px along with build and 14 units. Mobile suite complete.
 2. All nine mobile-terminal and disclosure checks passed including deletion cancellation. Physical testing and release sign-off remain separate.
 
-## Phase 188 backlog — Drawer state after pairing expiry
+## Phase 188 results — Drawer state after pairing expiry
 
 Goal: start a new pairing with no drawer carried over from a previous workspace. The expiry handler clears layout requests but retains drawer and opener references.
 1. Exact prompt — Open Activity and Sessions separately at 390px, dispatch pairing expiry, use rePairFixture and assert each drawer starts closed. Reopen and verify Escape restores the opener.
 2. If reproduced, clear stale drawer and focus references on expiry. Preserve saved widths, automatic approval handling and normal keyboard behavior. Run the drawer and expiry checks.
-3. At 994f187 Activity stayed open after pairing again. Sessions passed. Local expire handler clears opener, lastPanelFocus, resizingTrigger and drawer. Focused verification running.
+3. At 994f187 Activity stayed open after pairing again. Sessions passed. Expiry handler clears opener, lastPanelFocus, resizingTrigger and drawer. Build, 14 units and nine focused drawer and expiry tests passed. Expiry failure count reset to zero.
+
+## Phase 189 backlog — Keyboard return from automatic review
+
+Goal: keep a pending approval reachable when keyboard users close an automatically revealed Activity drawer. At 994f187 the new focus assertion after Close failed once. Existing coverage pressed the review button without checking its focus.
+1. Exact prompt — Restore focus to Awaiting approval on keyboard dismissal from inside automatic Activity. Preserve outside focus and manual opener behavior. Never activate approval.
+2. Verify Close and Escape at 390px, no focus theft on automatic reveal and approval still pending. Recheck manual drawer handling.
 
 ## Phase 185 results
 
