@@ -1000,3 +1000,31 @@ for (const source of ['keyboard', 'read']) {
     await expect.poll(() => writes).toEqual(source === 'keyboard' ? [240] : []);
   });
 }
+
+for (const side of ['sessions', 'activity']) {
+  test('Escape cancels a live divider preview for ' + side, async ({page}) => {
+    let writes = 0;
+    await page.route('**/api/workspace-layout', route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      writes++;
+      return route.fulfill({json: route.request().postDataJSON()});
+    });
+    const grip = page.locator('.panel-divider-' + side + ' .panel-grip');
+    const panel = page.locator('#workspace-' + side);
+    const original = (await bounds(panel)).width;
+    const box = await bounds(grip);
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + 100);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x + (side === 'sessions' ? 45 : -45), box.y + 100);
+      await expect.poll(async () => (await bounds(panel)).width).toBe(original + 45);
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => (await bounds(panel)).width).toBe(original);
+      await expect(page.locator('.panes')).not.toHaveAttribute('data-resizing', 'true');
+    } finally {
+      await page.mouse.up();
+    }
+    expect(writes).toBe(0);
+  });
+}

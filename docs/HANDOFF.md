@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 181 — Cancel divider previews with Escape
-Issue: cancel-divider-previews-with-escape
+Phase: 182 — Discard interrupted panel drags
+Issue: discard-interrupted-panel-drags
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-During an active pointer drag press Escape and release. Restore original widths, clear resize state, preserve drawer and dialog Escape handling outside drags, and verify no save.
+Simulate window blur during a held drag and ensure the original widths return without saving. Cancel on document hiding too. Verify a later normal drag works.
 
-## Phase 181 backlog
+## Phase 182 backlog
 
-Goal: let users abandon a drag before releasing. Divider handlers currently handle pointer cancellation but ignore Escape.
-1. Share cancellation cleanup and bind Escape only during a drag.
-2. Test both directions, no writes and existing drawer shortcuts.
+Goal: avoid stale previews if the browser loses focus before pointer release. Current cancellation requires key, geometry or pointer events.
+1. Bind lifecycle cancellation to active gestures only.
+2. Verify preview reset, no stale save and a subsequent intentional resize.
+
+## Phase 181 results
+
+Support Escape to cancel divider previews with shared cleanup. Build, 14 units and nine browser checks passed including drawer shortcuts, touch and both sides. Diff check passed.
 
 ## Phase 180 results
 
