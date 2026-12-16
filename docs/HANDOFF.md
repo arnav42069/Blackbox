@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 162 — Keep pending review reachable on widening
-Issue: keep-pending-review-reachable-on-widening
-Consecutive failures: 2
+Phase: 163 — Isolate layout saves by pairing
+Issue: isolate-layout-saves-by-pairing
+Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-With a fixture approval pending, focus Awaiting approval after closing Activity on phone and widen to desktop. Restore focus to the Activity toolbar when the review button unmounts. Never focus a consent action automatically.
+Hold a layout PUT, queue a second resize and expire pairing. Re-pair and save a fresh width. Ensure the old queued layout is never sent and cannot block the new pairing.
 
-## Phase 162 backlog
+## Phase 163 backlog
 
-Goal: preserve keyboard position without approving. The review button disappears on docking and the resize capture currently considers only edge buttons.
-1. Include the review trigger in resize capture. At 188871a the first check matched another button by accessible name. After narrowing to #review-approval the second check confirmed removal at 1440px with approval pending and the Activity toolbar inactive. Extended pending review test remains local. No fix attempted yet.
-2. Verify pending state, composer isolation and existing Escape tests.
+Goal: prevent stale preferences crossing pairings. saveRemote chains api calls that resolve credentials only when the previous PUT finishes.
+1. Invalidate queued saves synchronously on pairing expiry and detach the old queue.
+2. Verify with held PUT, re-pair and keyboard resize tests.
+
+## Phase 162 results
+
+Restore Activity toolbar focus when widening removes the pending review action. Approval stays pending. Build, 14 units, seven responsive browser tests and diff check passed.
 
 ## Phase 161 results
 

@@ -326,6 +326,11 @@ test('pending review restores keyboard focus without granting approval', async (
   await page.keyboard.press('Escape');
   await expect(review).toBeVisible();
   await expect(review).toBeFocused();
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(page.locator('#review-approval')).toHaveCount(0);
+  await expect(approve).toBeVisible();
+  await expect(page.locator('.panel-toggle[aria-controls="workspace-activity"]')).toBeFocused({timeout: 1500});
+  await expect(approve).not.toBeFocused();
 });
 
 test('narrowing a docked Sessions panel recovers the focused row at its opener', async ({page}) => {

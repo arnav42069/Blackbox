@@ -89,7 +89,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
   const lastPanelFocus = useRef<HTMLElement | null>(null);
-  const resizingEdge = useRef<HTMLButtonElement | null>(null);
+  const resizingTrigger = useRef<HTMLButtonElement | null>(null);
   const previousViewport = useRef(viewport);
   const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
 
@@ -143,10 +143,10 @@ export function useWorkspacePanels(authenticated: boolean) {
   useLayoutEffect(() => {
     const before = previousViewport.current;
     previousViewport.current = viewport;
-    const edge = resizingEdge.current;
-    resizingEdge.current = null;
+    const trigger = resizingTrigger.current;
+    resizingTrigger.current = null;
     if (drawer || document.querySelector('[role="dialog"]')) return;
-    const focused = edge ?? lastPanelFocus.current;
+    const focused = trigger ?? lastPanelFocus.current;
     if (!focused || focused.getClientRects().length) return;
     if (document.activeElement !== document.body && document.activeElement !== focused) return;
     const side = sides.find(side => focused.getAttribute('aria-controls') === `workspace-${side}`
@@ -157,9 +157,9 @@ export function useWorkspacePanels(authenticated: boolean) {
 
   useEffect(() => {
     const resize = () => {
-      // PanelEdge can unmount during the next render.
+      // Panel edges and the pending review button can unmount during the next render.
       const active = document.activeElement;
-      resizingEdge.current = active instanceof HTMLButtonElement && active.matches('.panel-edge-open') ? active : null;
+      resizingTrigger.current = active instanceof HTMLButtonElement && active.matches('.panel-edge-open, #review-approval') ? active : null;
       setViewport(document.documentElement.clientWidth);
     };
     const media = sides.map(side => matchMedia('(min-width:' + limits[side].dockAt + 'px)'));
