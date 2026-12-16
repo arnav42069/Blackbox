@@ -138,6 +138,13 @@ export function useWorkspacePanels(authenticated: boolean) {
     // Docking closes drawer mode without necessarily hiding its content.
     const active = document.activeElement;
     if (active && panel?.contains(active) && active.getClientRects().length) return;
+    // The new media query can hide the drawer before paint restores docked widths.
+    const previous = lastPanelFocus.current;
+    if (active === document.body && docked(source.side, viewport) && previous &&
+        panel?.contains(previous) && previous.getClientRects().length) {
+      previous.focus({ preventScroll: true });
+      if (document.activeElement === previous) return;
+    }
     focusTrigger(source.side, source.trigger);
   }, [drawer]);
 

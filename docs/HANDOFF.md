@@ -3,28 +3,28 @@
 State: active
 Phase: 186 — Verify integrated panel recovery
 Issue: docking-focus
-Consecutive failures: 2
+Consecutive failures: 0
 Lease owner: e2985d54-ba22-4684-99e2-ca0604dfe44e
 Lease expires UTC: 2026-12-16T16:30:06Z
 
 ## Next prompt
 
-Verify restoration of the previously focused panel element only when docking leaves focus on body and that element is visible again. Repeat docking coverage, then verify combined panel and mobile suites.
+Build the latest frontend and run workspace-panels with drawer-escape in a fresh isolated QA fixture. Repeat the docking keeps case five times to assess the intermittent focus loss. Record results and investigate failures without weakening assertions.
 
 ## Phase 186 backlog
 
 Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
 1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
-2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
-3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. Combined rerun in progress.
+2. Playwright listed 58 cases. Combined run finished before final fixes. Repeat on latest branch. Keep device testing separate.
+3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. See combined results below.
 4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
-5. Combined run with previous expiry fixture still running. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Local restoration fix under test.
+5. Combined run with previous expiry fixture passed 59 of 60. Docking failed once there and once in three focused repeats. The toolbar took focus from the active row while media queries and docked widths changed. Restore visible previous panel focus only on docking with body active. Build, 14 units, diff check and one focused post-fix docking test passed. Repetition and full post-fix suite pending.
 
 ## Phase 187 backlog — Immediate disclosure dismissal
 
 Goal: keyboard users can dismiss Terminal / Chat and Session tools from the moment they expand. Both use passive listeners. MutationObserver probes at 390px reproduced missed Escape for each at a9550ff (one failure each).
-1. Registered dismissal during layout. Both immediate Escape regressions passed at 390px along with build and 14 units. Mobile suite underway.
-2. Verify all mobile-terminal tests, including outside dismissal and deletion cancellation. Use a separate Vite output directory when panel verification is running.
+1. Registered dismissal during layout. Both immediate Escape regressions passed at 390px along with build and 14 units. Mobile suite complete.
+2. All nine mobile-terminal and disclosure checks passed including deletion cancellation. Physical testing and release sign-off remain separate.
 
 ## Phase 185 results
 
