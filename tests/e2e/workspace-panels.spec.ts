@@ -1039,3 +1039,30 @@ for (const [side, interruption] of [
     await expect.poll(async () => (await bounds(panel)).width).toBe(original + 30);
   });
 }
+
+for (const key of ['Enter', 'Space']) {
+  test('held divider toggle changes state once for ' + key, async ({page}) => {
+    const changes: boolean[] = [];
+    await page.route('**/api/workspace-layout', route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const snapshot = route.request().postDataJSON();
+      changes.push(snapshot.sessions.collapsed);
+      return route.fulfill({json: snapshot});
+    });
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    await grip.focus();
+    await grip.dispatchEvent('keydown', {key: 'Enter', isComposing: true});
+    await expect(grip).toHaveAttribute('aria-valuenow', '224');
+    await page.keyboard.down(key);
+    await expect.poll(() => changes).toEqual([true]);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await expect(grip).toHaveAttribute('aria-valuenow', '0');
+    await page.keyboard.press(key);
+    await expect.poll(() => changes).toEqual([true, false]);
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.up('ArrowRight');
+    await expect(grip).toHaveAttribute('aria-valuenow', '256');
+  });
+}

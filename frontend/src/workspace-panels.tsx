@@ -434,11 +434,13 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
   }
 
   function keyboard(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
+    if (event.isComposing || event.defaultPrevented) return;
     const key = event.key;
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(key)) return;
     event.preventDefault();
-    if (key === 'Enter' || key === ' ') workspace.toggle(side, event.currentTarget);
-    else if (key === 'Home') workspace.resize(side, 0);
+    if (key === 'Enter' || key === ' ') {
+      if (!event.repeat) workspace.toggle(side, event.currentTarget);
+    } else if (key === 'Home') workspace.resize(side, 0);
     else if (key === 'End') workspace.resize(side, maximum);
     else {
       const step = event.shiftKey ? 40 : 16;

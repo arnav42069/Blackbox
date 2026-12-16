@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 183 — Prevent repeated keyboard panel toggles
-Issue: prevent-repeated-keyboard-panel-toggles
+Phase: 184 — Preserve modified keyboard shortcuts on dividers
+Issue: preserve-modified-keyboard-shortcuts-on-dividers
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Hold Enter or Space on a panel separator. Apply a single collapse until key release, preserve arrow repeats and ignore composition events. Verify width and write counts.
+Do not intercept Alt, Control or Meta combinations on separators. Verify browser shortcut events remain uncancelled, widths stay unchanged and Shift plus arrows still works.
 
-## Phase 183 backlog
+## Phase 184 backlog
 
-Goal: avoid toggling a panel and saving on each repeated keydown. The divider keyboard handler currently accepts every repeated activation.
-1. Filter repeats for toggle keys only and skip composition.
-2. Test repeated activation, fresh presses, arrow repeats and composition.
+Goal: prevent interfering with navigation shortcuts. The divider calls preventDefault for every matching key regardless of modifiers.
+1. Preserve system shortcuts while retaining deliberate Shift resizing.
+2. Test defaultPrevented, unchanged geometry and normal activation.
+
+## Phase 183 results
+
+Ignore composing keys and repeated divider toggles while preserving repeated arrow resizing. Build, 14 units, five browser checks and diff check passed.
 
 ## Phase 182 results
 
