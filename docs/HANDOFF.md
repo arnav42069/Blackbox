@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 162 — Keep pending review reachable on widening
 Issue: keep-pending-review-reachable-on-widening
 Consecutive failures: 2
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
+Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
