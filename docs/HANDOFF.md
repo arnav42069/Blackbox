@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
-State: active
-Phase: 138 — Recover the intended session after reordering
-Issue: recover-the-intended-session-after-reordering
+State: ready
+Phase: 139 — Retain recovery identity through detail failures
+Issue: retain-recovery-identity-through-detail-failures
 Consecutive failures: 0
-Lease owner: 5c9238a0-ba97-49cb-8d61-817b7d608eb9
-Lease expires UTC: 2026-12-16T06:00:40Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Reorder the complete list in the partial reconnect test so the confirmed session appears last. Select that verified ID on recovery and leave ordinary startup order unchanged.
+Extend the reordered reconnect fixture with another failed detail GET after the full list arrives. Verify a subsequent retry opens the same confirmed ID with no repeat POST.
 
-## Phase 138 backlog
+## Phase 139 backlog
 
-Goal: reopen the intended saved session. Reconnect verifies the pending ID but still opens the first row.
-1. Use the validated ID when available.
-2. Assert the reordered session becomes active and no duplicate write occurs.
+Goal: preserve the intended session across repeated detail failures. Applying a valid list clears the pending list issue before selection succeeds.
+1. Track automatic creation recovery identity separately until successful selection or pairing reset.
+2. Test repeated detail failure, manual choice, and pairing expiry. Physical testing and release sign-off remain separate and deferred.
+
+## Phase 138 results
+
+Done in 173cfa2. Reconnect opens the verified fallback ID even when last in the list. Tests also preserve newer navigation and reject empty lists. Build, 14 unit and four browser cases passed. Diff check passed.
 
 ## Phase 137 results
 
@@ -560,6 +564,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 173cfa2. Build, 14 unit and four browser cases passed.
 
 Last verified code 3db2892. Build, 14 unit and six browser cases passed.
 
