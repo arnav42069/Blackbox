@@ -525,7 +525,7 @@ export function App() {
     };
   }, [authenticated, needsCatalogRefresh]);
 
-  async function loadSessions({createdID, afterMessage = false, controller}: {createdID?: string; afterMessage?: boolean; controller?: AbortController} = {}){
+  async function loadSessions({createdID, requireRows = false, controller}: {createdID?: string; requireRows?: boolean; controller?: AbortController} = {}){
     const revision=++listRevision.current;
     try {
       const list=await readWorkspace('/sessions', controller);
@@ -536,7 +536,7 @@ export function App() {
           throw new Error('Could not verify the session list. Refresh or reconnect the workspace.');
         }
         const remaining = list.filter(row => !removedSessions.current.has(row.id));
-        if (((list.length || afterMessage) && !remaining.length) ||
+        if (((list.length || requireRows) && !remaining.length) ||
             (createdID && !remaining.some(row => row.id === createdID))) {
           // A stale response is not proof that the workspace is empty.
           throw new Error('The session list is out of date. Refresh it again.');
@@ -689,7 +689,7 @@ export function App() {
         await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
-        const list=await loadSessions({controller: startup});
+        const list=await loadSessions({controller: startup, requireRows: sessions.length > 0});
         if(disposed || !list)return;
         applySessionList(list);
         if(list.length) await select(list[0].id,{propagate:true, controller:startup});
@@ -826,7 +826,7 @@ export function App() {
         applySnapshot(snapshot);
       }
       target='session list';
-      if(paired())await refreshSessions({afterMessage: true});
+      if(paired())await refreshSessions({requireRows: true});
     }catch(e){
       if(active())setMessageRefreshError(`Message saved. Could not refresh the ${target}. ${String(e)}`);
     }

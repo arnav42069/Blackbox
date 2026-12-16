@@ -140,3 +140,32 @@ test('stalled snapshot after a saved message retries reads and keeps the next dr
   await expect(input).toHaveValue('next draft');
   expect([reads, posts]).toEqual([2, 1]);
 });
+
+test('empty reconnect after confirmed startup creation cannot post again', async ({page}) => {
+  let lists = 0;
+  let posts = 0;
+  await page.route('**/api/sessions', route => {
+    if (route.request().method() === 'POST') {
+      if (++posts > 1) return route.abort();
+      return route.continue();
+    }
+    lists++;
+    if (lists === 1 || lists === 3) return route.fulfill({json: []});
+    return route.continue();
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+  await page.reload();
+  const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+  await expect(page.getByText(/Session created, but it could not be opened/)).toBeVisible();
+  const rows = page.locator('.session-row');
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(0);
+  await retry.press('Enter');
+  await expect(page.getByText(/session list is out of date/i)).toBeVisible({timeout: 3000});
+  await expect(rows).toHaveCount(count);
+  await retry.press('Enter');
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(retry).toHaveCount(0);
+  expect([lists, posts]).toEqual([4, 1]);
+});
