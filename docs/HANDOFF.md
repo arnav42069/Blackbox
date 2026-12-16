@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 207 — Validate numeric preference responses
-Issue: validate-numeric-preference-responses
+Phase: 208 — Check model names and keep-alive choices
+Issue: check-model-names-and-keep-alive-choices
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Match numeric GET config checks to backend Preferences bounds. Exercise malformed startup and reconnect then recover with boundary values.
+Align preference model names and keep_alive with backend validators and exclude unsavable catalog names. Verify recovery and Unicode boundaries.
 
-## Phase 207 backlog
+## Phase 208 backlog
 
-Type checks alone accept impossible preferences and leave Settings unable to save.
-1. Reject out-of-range numbers before applying a response.
-2. Confirm Settings stays disabled until recovery and valid limits still load.
+The UI accepts control characters, oversized model names and unsupported keep-alive strings that the backend refuses on save.
+1. Reject invalid response values before editing.
+2. Test reconnect and catalog retry without PATCH.
+
+## Phase 207 results
+
+Validate numeric preference bounds before applying responses. Reproduced Settings enabled on invalid retention before fix. Build, 14 units and 9 browser tests passed including reconnect at bounds and all seven overlapping preference orders.
 
 ## Phase 206 results
 

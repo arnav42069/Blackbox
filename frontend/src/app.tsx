@@ -20,18 +20,27 @@ type InputError={kind:'file'|'count'|'paste',message:string};
 // The server remains responsible for value limits and policy.
 const emptyReconnectMessage = 'No sessions appeared in this check. Reconnect to check again before creating another session.';
 
+// Keep these limits aligned with Preferences in backend/blackbox/settings.py.
+const preferenceBounds: Record<string, [number, number]> = {
+  num_ctx: [2048, 16384], num_predict: [1, 16384], max_tool_calls: [1, 20],
+  max_turns: [1, 12], max_wall_seconds: [5, 300], retention_days: [1, 365],
+  scan_freshness_seconds: [0, 86400], http_rate: [1, 5], http_concurrency: [1, 2],
+  discovery_timeout_seconds: [1, 40],
+};
+
 function validPreferences(value: any): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return typeof value.model === 'string' && value.model.length > 0 &&
     (value.mode === 'manual' || value.mode === 'auto_safe') &&
     typeof value.keep_alive === 'string' &&
     (value.vision_model === null || typeof value.vision_model === 'string') &&
-    (value.num_predict === null || Number.isInteger(value.num_predict)) &&
-    Number.isFinite(value.temperature) &&
+    Number.isFinite(value.temperature) && value.temperature >= 0 && value.temperature <= 1 &&
     ['ez', 'think', 'visual_effects'].every(key => typeof value[key] === 'boolean') &&
-    ['num_ctx', 'max_tool_calls', 'max_turns', 'max_wall_seconds', 'retention_days',
-      'scan_freshness_seconds', 'http_rate', 'http_concurrency', 'discovery_timeout_seconds']
-      .every(key => Number.isInteger(value[key]));
+    Object.entries(preferenceBounds).every(([key, [min, max]]) => {
+      const n = value[key];
+      if (key === 'num_predict' && n === null) return true;
+      return Number.isInteger(n) && n >= min && n <= max;
+    });
 }
 
 function attachmentError(file: File, count: number): InputError | null {

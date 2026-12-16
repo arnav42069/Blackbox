@@ -202,14 +202,21 @@ test.describe('mobile warning recovery', () => {
 });
 
 test('malformed startup preferences offer reconnect without opening Settings', async ({ page }) => {
-  const replies = [null, { model: 'fixture', visual_effects: 'false' }];
-  await page.route('**/api/config', route => route.fulfill({
-    contentType: 'application/json', body: JSON.stringify(replies.shift()),
-  }), { times: 2 });
+  const invalid = [
+    null, {visual_effects: 'false'}, {retention_days: 366}, {num_ctx: 2047},
+    {num_predict: 0}, {temperature: 1.1}, {max_tool_calls: 21},
+  ];
+  const replies = [...invalid, {num_ctx: 2048, num_predict: 16384, retention_days: 365, temperature: 0}];
+  await page.route('**/api/config', async route => {
+    const response = await route.fetch();
+    const patch = replies.shift();
+    const config = patch === null ? null : {...await response.json(), ...patch};
+    await route.fulfill({contentType: 'application/json', body: JSON.stringify(config)});
+  }, {times: replies.length});
   await page.reload();
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
   const reconnect = page.getByRole('button', { name: 'Reconnect workspace' });
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < invalid.length; attempt++) {
     await expect(page.getByRole('alert')).toContainText('Invalid preferences');
     await expect(settings).toBeDisabled();
     await expect(page.locator('.workbench')).not.toHaveClass(/effects/);
@@ -219,6 +226,7 @@ test('malformed startup preferences offer reconnect without opening Settings', a
   }
   await expect(reconnect).toBeHidden();
   await settings.click();
+  await expect(page.getByLabel('Retention days')).toHaveValue('365');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
 
