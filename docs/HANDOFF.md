@@ -1,22 +1,28 @@
 # BlackBox continuous development
 
 State: active
-Phase: 115 — Prevent overlapping startup and manual session creation
-Issue: startup-create-guard
+Phase: 116 — Check saved sessions after uncertain creation
+Issue: uncertain-creation-list
 Consecutive failures: 0
 Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
 Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
-Hold configuration and initial session list reads in turn. Check that New session cannot start a write before bootstrap completes, and becomes available after selection or recoverable startup failure.
+Extend the lost creation response fixture to expose a user-triggered Check saved sessions action. Fetch only the session list, keep the active draft and selection, and preserve uncertainty without inferring success from a new row.
 
-## Phase 115 backlog
+## Phase 116 backlog
 
-Goal — avoid racing a manual creation against startup selection.
-1. The New session button currently checks only sending and creating while startup independently selects or creates a session.
-2. Track startup pending through list and selection. Preserve automatic creation for an empty list and manual recovery after failure.
-3. Test deferred reads and no early POST, successful selection, startup failure and explicit creation.
+Goal — users can inspect saved sessions after a lost response without repeating the write or reloading their draft.
+1. The loss of a creation response test saves a row then aborts the response. The warning currently offers only dismissal.
+2. Offer guarded read-only recovery. Show fetch failures separately and keep the original warning. Respect expiry, navigation and newer reads.
+3. Verify one POST, no automatic retry, newly visible row, unchanged draft and selection, duplicate activation and dismissal.
+
+Carry forward the independent b89a2d8 review of concurrent preference responses with mocks only. Preserve all safeguards and availability of disable controls. Physical testing and release sign-off remain deferred.
+
+## Phase 115 results
+
+Done in 51a0e98. Manual creation now waits through startup reads and selection. Automatic creation and post-startup actions remain available.
 
 ## Phase 114 results
 
@@ -469,6 +475,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 51a0e98. npm run build, npm test (14) and Playwright deferred startup, pending creation and reconnect checks (4) passed. git diff --cached --check passed.
 
 Last verified code 19f2776. Playwright creation retry and list recovery (3) passed against the previously verified build. No production changes. git diff --cached --check passed.
 
