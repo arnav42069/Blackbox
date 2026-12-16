@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 148 — Keep the active session at the list limit
-Issue: keep-the-active-session-at-the-list-limit
+Phase: 149 — Keep active rows omitted by server pagination
+Issue: keep-active-rows-omitted-by-server-pagination
 Consecutive failures: 0
 Lease owner: 4495d2c4-7d92-4b90-a1fc-1c0123ef716d
 Lease expires UTC: 2026-12-16T06:30:17Z
 
 ## Next prompt
 
-With an unlisted confirmed row, return 200 rows placing the active session last. Ensure the active row and its draft remain reachable alongside the confirmed row within the display cap.
+Simulate a capped server response omitting the active oldest row after creation. Fail opening the new detail and keep the active row, draft and new row available within 200 entries.
 
-## Phase 148 backlog
+## Phase 149 backlog
 
-Goal: keep active navigation visible. Prepending fallback rows before slicing can evict the active row.
-1. Preserve the active ID during both fallback insertion and replacement.
-2. Test capped list, active draft, selection and deletion.
+Goal: preserve navigation across server truncation. Independent review found the server already limits responses to 200 rows, so client trimming alone misses the omitted row.
+1. Retain an existing active summary when absent from a full response, respecting confirmed removal and pairing reset.
+2. Verify failed and successful navigation, row limits and no duplicates.
+
+## Phase 148 results
+
+Done in a84d816. Both local fallback insertion and list application preserve an active tail row within 200 entries. Build, 14 unit and three capped-list and supersession tests passed. Diff check passed.
 
 ## Phase 147 results
 
@@ -600,6 +604,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code a84d816. Build, 14 unit and three capped-list and supersession tests passed.
 
 Last verified code 2ca248e. Build, 14 units, six creation and recovery tests and one full-list deletion test passed.
 
