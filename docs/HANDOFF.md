@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 120 — Preserve keyboard focus when reconnect becomes read recovery
-Issue: reconnect-creation-focus
+Phase: 121 — Explain empty saved session checks
+Issue: empty-check-status
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-After a keyboard reconnect loses its creation response, transfer focus to Check saved sessions only if the user stayed on Reconnect.
+Distinguish an empty check from a populated list without implying delivery failed. Verify both results preserve uncertainty.
 
-## Phase 120 backlog
+## Phase 121 backlog
 
-Goal: keep recovery keyboard accessible. The reconnect button unmounts on creation failure.
-1. Restore focus when the original retry still has it.
-2. Test focus transfer and navigation away during a delayed response.
+Goal: avoid directing users to review an empty Sessions drawer. Both outcomes currently show the same status.
+1. Explain empty results without asserting the write failed.
+2. Test both results and verify one POST.
+
+## Phase 120 results
+
+Done in 67792b3. Keyboard reconnect transfers focus to saved session recovery only when the user stayed on the retry button.
 
 ## Phase 119 results
 
@@ -488,6 +492,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 67792b3. Build, 14 unit and five keyboard and startup browser tests passed. git diff --cached --check passed.
 
 Last verified code ee007ee. Build, 14 unit tests and 14 browser tests covering startup and recovery passed. git diff --cached --check passed.
 
