@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 211 — Retain saved model recovery controls
 Issue: retain-saved-model-recovery-controls
 Consecutive failures: 0
-Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
-Lease expires UTC: 2026-12-16T21:40:46Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
