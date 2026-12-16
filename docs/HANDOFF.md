@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 184 — Preserve modified keyboard shortcuts on dividers
-Issue: preserve-modified-keyboard-shortcuts-on-dividers
+Phase: 185 — Describe keyboard resizing controls
+Issue: describe-keyboard-resizing-controls
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Do not intercept Alt, Control or Meta combinations on separators. Verify browser shortcut events remain uncancelled, widths stay unchanged and Shift plus arrows still works.
+Expose accessible instructions for both dividers covering arrows, Shift increments, collapse and reopening. Include Escape cancellation in pointer hints. Verify names, descriptions and values remain accurate.
 
-## Phase 184 backlog
+## Phase 185 backlog
 
-Goal: prevent interfering with navigation shortcuts. The divider calls preventDefault for every matching key regardless of modifiers.
-1. Preserve system shortcuts while retaining deliberate Shift resizing.
-2. Test defaultPrevented, unchanged geometry and normal activation.
+Goal: help keyboard users discover controls. Existing title describes only double-click despite several supported keyboard commands.
+1. Add associated descriptions without changing accessible names.
+2. Verify collapsed and expanded separators and Escape cancellation.
+
+## Phase 184 results
+
+Preserve modified browser keyboard shortcuts on separators. Build, 14 units, four browser checks and diff check passed.
 
 ## Phase 183 results
 

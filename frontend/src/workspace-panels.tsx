@@ -434,7 +434,7 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
   }
 
   function keyboard(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
-    if (event.isComposing || event.defaultPrevented) return;
+    if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key;
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(key)) return;
     event.preventDefault();

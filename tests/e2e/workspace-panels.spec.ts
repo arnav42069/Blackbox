@@ -1066,3 +1066,23 @@ for (const key of ['Enter', 'Space']) {
     await expect(grip).toHaveAttribute('aria-valuenow', '256');
   });
 }
+
+test('divider leaves browser shortcuts uncancelled and keeps Shift resizing', async ({page}) => {
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  await grip.focus();
+  const accepted = await grip.evaluate(element => {
+    const keys = [
+      {key: 'ArrowLeft', altKey: true},
+      {key: 'Home', ctrlKey: true},
+      {key: 'ArrowRight', metaKey: true},
+      {key: 'Enter', ctrlKey: true},
+    ];
+    return keys.map(init => element.dispatchEvent(new KeyboardEvent('keydown', {
+      ...init, cancelable: true, bubbles: true,
+    })));
+  });
+  expect(accepted).toEqual([true, true, true, true]);
+  await expect(grip).toHaveAttribute('aria-valuenow', '224');
+  await grip.press('Shift+ArrowRight');
+  await expect(grip).toHaveAttribute('aria-valuenow', '264');
+});
