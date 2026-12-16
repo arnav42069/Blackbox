@@ -137,6 +137,7 @@ export function App() {
   const [prefs,setPrefs]=useState<any>(null);
   const creatingRef = useRef<{sid:null} | null>(null);
   const startupSessionID = useRef<string | undefined>(undefined);
+  const creationAttempted = useRef(false);
   const [createdListIssue, setCreatedListIssue] = useState<{id: string; message: string} | null>(null);
   const [creationError, setCreationError] = useState('');
   const creationCheck = useRef<symbol | null>(null);
@@ -402,6 +403,7 @@ export function App() {
       setText('');
       setCurrent(null);
       setSessions([]);
+      creationAttempted.current = false;
       setEvents([]);
       transition.current = null;
       setModels([]);
@@ -643,6 +645,7 @@ export function App() {
     if (creatingRef.current) return;
     const request={sid:null};
     creatingRef.current = request;
+    creationAttempted.current = true;
     setCreating(true);
     selectionRequest.current=request;
     let confirmed = false;
@@ -719,7 +722,8 @@ export function App() {
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
         if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
-        else await create(true);
+        else if (!creationAttempted.current) await create(true);
+        else setStartupError('');
       } catch (error) {
         if (disposed) return;
         setCheckingCatalog(false);

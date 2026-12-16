@@ -331,3 +331,39 @@ for (const recovery of ['retry', 'manual choice', 'pairing reset']) {
     expect(posts).toBe(1);
   });
 }
+
+for (const dismiss of [false, true]) {
+  test('manual creation uncertainty blocks automatic replay with dismissal ' + dismiss, async ({page}) => {
+    let posts = 0;
+    let lists = 0;
+    await page.route('**/api/config', route =>
+      route.fulfill({status: 503, json: {detail: 'Configuration unavailable'}}), {times: 1});
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        if (++posts === 1) {
+          expect((await route.fetch()).ok()).toBeTruthy();
+          return route.abort('connectionreset');
+        }
+        return route.continue();
+      }
+      if (++lists === 1) return route.fulfill({json: []});
+      await route.continue();
+    });
+    await page.reload();
+    const add = page.getByRole('button', {name: '+ New session'});
+    const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+    await expect(retry).toBeVisible();
+    await add.click();
+    const warning = page.getByText(/Delivery is uncertain/);
+    await expect(warning).toBeVisible();
+    if (dismiss) await page.getByRole('button', {name: 'Dismiss creation error'}).click();
+    await retry.press('Enter');
+    await expect(retry).toHaveCount(0);
+    await expect(add).toBeEnabled();
+    expect([lists, posts]).toEqual([1, 1]);
+    await expect(warning).toHaveCount(dismiss ? 0 : 1);
+    await add.click();
+    await expect(page.locator('.session-row.active')).toHaveCount(1);
+    expect(posts).toBe(2);
+  });
+}
