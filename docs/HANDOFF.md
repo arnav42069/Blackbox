@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 196 — Cancel dismissed Settings checks
-Issue: settings-check-lifetime
+Phase: 197 — Keep edits during slow model checks
+Issue: keep-edits-during-slow-model-checks
 Consecutive failures: 0
 Lease owner: 91862bc9-7512-413b-890a-1b1231a81a99
 Lease expires UTC: 2026-12-16T21:30:21Z
 
 ## Next prompt
 
-Hold mocked Settings check requests in settings-pending-focus.spec.ts. Verify closing cancels browser requests and a late result cannot start a catalog refresh. Keep preference saves independent.
+Hold a mocked model check after editing retention. Add Stop waiting inside Settings. Confirm draft and focus survive, Save becomes available, and a new check works.
 
-## Phase 196 backlog
+## Phase 197 backlog
 
-Goal: prevent stale Settings results affecting a later dialog or pairing. Pending checks have no abort signal and successful model checks trigger refresh.
-1. Test cancellation on dismissal and preserve keyboard focus.
-2. Test expiry during a check and subsequent fresh pairing. Verify existing save and catalog behavior.
+A model check disables Save while multiple backend calls can take minutes. Closing Settings discards unsaved changes.
+1. Cancel only the browser wait and explain that server work may continue. Never retry automatically.
+2. Guard late results and preserve independent checks. Test cancellation during catalog refresh and focus recovery.
+
+## Phase 196 results
+
+Cancel browser checks when Settings closes. Both baseline cancellation assertions failed once at e7a00db. Build, 14 units and all 12 Settings transport and pending focus tests passed including expiry and fresh pairing.
 
 ## Phase 195 results
 

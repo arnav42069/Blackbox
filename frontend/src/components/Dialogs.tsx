@@ -83,13 +83,17 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [loadingProfiles,setLoadingProfiles]=useState(false);
   const [profileError,setProfileError]=useState('');
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
+  // Dialog checks belong to this mount. Preference writes are owned by the workspace.
+  const [checks] = useState(() => new AbortController());
+  useLayoutEffect(() => () => checks.abort(), [checks]);
+
   async function checkProfiles() {
     cancel.current?.focus();
     setLoadingProfiles(true);
     setProfiles(null);
     setProfileError('');
     try {
-      setProfiles(await api('/ssh-profiles'));
+      setProfiles(await api('/ssh-profiles', {signal: checks.signal}));
     } catch (err) {
       setProfileError(String(err));
     } finally {
@@ -112,7 +116,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     setProbing(true);
     setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
     try {
-      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST'});
+      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: checks.signal});
+      if (checks.signal.aborted) return;
       setProbeResult(result);
       const measured = {...result, probes: result};
       setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
