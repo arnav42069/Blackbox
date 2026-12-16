@@ -469,3 +469,36 @@ test('pairing expiry discards queued layout saves and frees the new pairing', as
   await grip.press('ArrowLeft');
   await expect.poll(() => widths).toEqual([240, 208, 192]);
 });
+
+for (const status of [200, 503]) {
+  test('rapid layout changes send only the latest snapshot after ' + status, async ({page}) => {
+    const writes: number[][] = [];
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/workspace-layout', async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const {sessions, activity} = route.request().postDataJSON();
+      writes.push([sessions.width, activity.width]);
+      if (writes.length === 1) {
+        await held;
+        return route.fulfill({status, json: {}});
+      }
+      await route.fulfill({json: {}});
+    });
+    const left = page.getByRole('separator', {name: 'Resize Sessions'});
+    const right = page.getByRole('separator', {name: 'Resize Live Activity'});
+    try {
+      await left.press('ArrowRight');
+      await expect.poll(() => writes).toEqual([[240, 340]]);
+      await left.press('ArrowRight');
+      await right.press('ArrowLeft');
+      await left.press('ArrowRight');
+      expect(writes).toHaveLength(1);
+    } finally {
+      release();
+    }
+    await expect.poll(() => writes).toEqual([[240, 340], [272, 356]]);
+    await right.press('ArrowRight');
+    await expect.poll(() => writes).toEqual([[240, 340], [272, 356], [272, 340]]);
+  });
+}

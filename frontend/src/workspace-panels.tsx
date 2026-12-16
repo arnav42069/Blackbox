@@ -85,7 +85,8 @@ export function useWorkspacePanels(authenticated: boolean) {
   const [drawer, setDrawer] = useState<Side | null>(null);
   const layoutRef = useRef(layout);
   const pairing = useRef<AbortController | null>(null);
-  const requests = useRef<Promise<unknown>>(Promise.resolve());
+  const saving = useRef(false);
+  const pendingLayout = useRef<Layout | null>(null);
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
@@ -193,22 +194,35 @@ export function useWorkspacePanels(authenticated: boolean) {
     function expire() {
       pairing.current?.abort();
       pairing.current = null;
-      requests.current = Promise.resolve();
+      saving.current = false;
+      pendingLayout.current = null;
       revisions.current++;
     }
     window.addEventListener(pairingExpiredEvent, expire);
     return () => window.removeEventListener(pairingExpiredEvent, expire);
   }, []);
 
-  function saveRemote(value: Layout) {
+  async function saveRemote(value: Layout) {
     if (!authenticated) return;
+    // Every update includes both panels, so only the latest waiting snapshot matters.
+    pendingLayout.current = value;
+    if (saving.current) return;
+    saving.current = true;
     const {signal} = pairing.current ??= new AbortController();
-    requests.current = requests.current.then(() => {
+    while (pendingLayout.current) {
+      const next = pendingLayout.current;
+      pendingLayout.current = null;
+      try {
+        await api('/workspace-layout', {
+          method: 'PUT', body: JSON.stringify(next), keepalive: true, signal,
+        });
+      } catch {
+        // Local storage remains usable. Still send any newer layout.
+      }
+      // Expiry detached this writer. A new pairing may already own the queue.
       if (signal.aborted) return;
-      return api('/workspace-layout', {
-        method: 'PUT', body: JSON.stringify(value), keepalive: true, signal,
-      });
-    }).catch(() => { /* Browser storage remains available on older servers. */ });
+    }
+    saving.current = false;
   }
   useEffect(() => {
     if (!authenticated) return;

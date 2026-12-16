@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 164 — Coalesce slow layout writes
-Issue: coalesce-slow-layout-writes
+Phase: 165 — Reject layout changes during pairing teardown
+Issue: reject-layout-changes-during-pairing-teardown
 Consecutive failures: 0
 Lease owner: 8261c6a2-1d9e-4b98-abc3-d9090dfe97c6
 Lease expires UTC: 2026-12-16T11:40:52Z
 
 ## Next prompt
 
-Hold the first PUT while multiple keyboard resizes change both sides. Send only the latest complete layout after settlement including when the first response fails.
+Create the layout controller only for an authenticated workspace. Dispatch a resize synchronously after expiry before teardown renders and verify it neither saves nor changes local preferences.
 
-## Phase 164 backlog
+## Phase 165 backlog
 
-Goal: keep layout persistence bounded. One chained promise and network call per keypress can accumulate stale intermediate widths on a slow connection.
-1. Keep one active request and one latest pending snapshot per pairing.
-2. Verify final widths, failure recovery and expiry isolation.
+Goal: prevent stale callbacks recreating an expired controller. Independent review found saveRemote can initialize a controller when an older callback still has authenticated true.
+1. Require a live pairing before any layout update or request.
+2. Test same-turn expiration, re-pair and normal saves.
+
+## Phase 164 results
+
+Coalesce pending resizes into the latest full layout. Build, 14 units and five browser tests passed including delayed success, server failure and expiry. Diff check passed.
 
 ## Phase 163 results
 
