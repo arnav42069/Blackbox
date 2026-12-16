@@ -1086,3 +1086,16 @@ test('divider leaves browser shortcuts uncancelled and keeps Shift resizing', as
   await grip.press('Shift+ArrowRight');
   await expect(grip).toHaveAttribute('aria-valuenow', '264');
 });
+
+test('divider keyboard instructions remain available when collapsed', async ({page}) => {
+  for (const name of ['Resize Sessions', 'Resize Live Activity']) {
+    const grip = page.getByRole('separator', {name, exact: true});
+    await expect(grip).toHaveAccessibleDescription(/Left and Right arrows.*Shift.*Enter or Space.*Home.*End/);
+    await expect(grip).toHaveAttribute('title', /Escape/);
+    await grip.press('Home');
+    await expect(grip).toHaveAttribute('aria-valuetext', 'Collapsed');
+    await expect(grip).toHaveAccessibleDescription(/Enter or Space/);
+    await grip.press('Enter');
+    await expect(grip).toHaveAttribute('aria-valuetext', /pixels/);
+  }
+});

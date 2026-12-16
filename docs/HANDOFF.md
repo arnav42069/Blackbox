@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 185 — Describe keyboard resizing controls
-Issue: describe-keyboard-resizing-controls
+Phase: 186 — Verify integrated panel recovery
+Issue: verify-integrated-panel-recovery
 Consecutive failures: 0
 Lease owner: c2e3c9d4-c41e-4159-b3a7-d61896404dad
 Lease expires UTC: 2026-12-16T16:21:13Z
 
 ## Next prompt
 
-Expose accessible instructions for both dividers covering arrows, Shift increments, collapse and reopening. Include Escape cancellation in pointer hints. Verify names, descriptions and values remain accurate.
+Run the complete workspace-panels Playwright spec in an isolated fixture and the workspace_layout backend integration filter. Diagnose regressions without weakening assertions. Record actual coverage and remaining gaps.
 
-## Phase 185 backlog
+## Phase 186 backlog
 
-Goal: help keyboard users discover controls. Existing title describes only double-click despite several supported keyboard commands.
-1. Add associated descriptions without changing accessible names.
-2. Verify collapsed and expanded separators and Escape cancellation.
+Goal: verify that the combined changes preserve panel persistence, accessibility and pending approval. Recent verification used filtered browser batches sharing a fixture.
+1. Check backend layout storage and error handling.
+2. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
+
+## Phase 185 results
+
+Expose keyboard instructions and Escape hints on both dividers. Build, 14 units, three browser checks and diff check passed including collapsed descriptions.
 
 ## Phase 184 results
 

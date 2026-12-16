@@ -454,11 +454,15 @@ export function PanelDivider({ side, workspace }: { side: Side; workspace: Works
   }
 
   return <div class={`panel-divider panel-divider-${side}`}>
-    <div class="panel-grip" role="separator" aria-orientation="vertical" tabIndex={0}
+    <span id={`resize-help-${side}`} hidden>
+      Use Left and Right arrows to resize. Hold Shift for larger steps.
+      Enter or Space toggles the panel. Home collapses it and End maximizes it.
+    </span>
+    <div aria-describedby={`resize-help-${side}`} class="panel-grip" role="separator" aria-orientation="vertical" tabIndex={0}
       aria-label={`Resize ${limits[side].label}`} aria-controls={`workspace-${side}`}
       aria-valuemin={0} aria-valuenow={width} aria-valuemax={Math.max(0, maximum)}
       aria-valuetext={width ? `${width} pixels` : 'Collapsed'}
-      title={`Resize ${limits[side].label}. Double-click to collapse or reopen.`}
+      title={`Resize ${limits[side].label}. Double-click to collapse or reopen. Press Escape to cancel a drag.`}
       onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event, true)}
       onPointerCancel={event => end(event, false)} onLostPointerCapture={event => end(event, false)}
       onDblClick={event => workspace.toggle(side, event.currentTarget)} onKeyDown={keyboard} />
