@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 190 — Focus when Activity replaces Sessions
 Issue: drawer-switch
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 94bb2444-1ee0-40f6-bc5c-206eafbb0953
+Lease expires UTC: 2026-12-16T16:50:41Z
 
 ## Next prompt
 
