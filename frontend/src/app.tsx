@@ -34,8 +34,15 @@ function validModelName(name: unknown): name is string {
     Array.from(name).length <= 160 && !/[\x00-\x1f]/.test(name);
 }
 
+// The editor sends the entire object back to a schema that forbids extras.
+const preferenceKeys = new Set([
+  ...Object.keys(preferenceBounds), 'temperature', 'model', 'mode', 'keep_alive',
+  'vision_model', 'ez', 'think', 'visual_effects',
+]);
+
 function validPreferences(value: any): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (Object.keys(value).some(key => !preferenceKeys.has(key))) return false;
   return validModelName(value.model) &&
     (value.mode === 'manual' || value.mode === 'auto_safe') &&
     ['0', '5m', '10m', '20m', '30m'].includes(value.keep_alive) &&

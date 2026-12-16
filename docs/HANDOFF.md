@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 209 — Reject unknown preference fields
-Issue: reject-unknown-preference-fields
+Phase: 210 — Preserve restored sessions with invalid model alternatives
+Issue: preserve-restored-sessions-with-invalid-model-alternatives
 Consecutive failures: 0
 Lease owner: e1b0dcec-9805-4271-9fbb-228920070404
 Lease expires UTC: 2026-12-16T21:40:46Z
 
 ## Next prompt
 
-Reject extra response fields before the editor can echo them into a PATCH. Test startup recovery and reconciliation after concurrent saves.
+Guard the restored model banner against a string or mixed array in alternatives. Retain the saved model and transcript, show valid alternatives and keep refresh available.
 
-## Phase 209 backlog
+## Phase 210 backlog
 
-Preferences forbids extras but the editor copies every returned key. Users should recover by reading a valid response without repeating a write.
-1. Check keys at the shared validator.
-2. Verify reconnect and manual reconciliation preserve write counts.
+The banner calls join on any truthy length, so malformed alternatives can break restoration.
+1. Render only valid lists without automatic model changes.
+2. Test malformed and normal missing model responses and transcript access.
+
+## Phase 209 results
+
+Reject unknown preference keys before editing or reconciling. Build, 14 units and four browser checks passed including recovery without duplicate writes.
 
 ## Phase 208 results
 

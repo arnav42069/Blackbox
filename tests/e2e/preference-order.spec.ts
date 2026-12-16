@@ -1,6 +1,6 @@
 import {test, expect} from './helpers';
 
-for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'conflict', 'retry conflict']) {
+for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'extra', 'conflict', 'retry conflict']) {
   test('overlapping preferences with final response ' + last, async ({page}) => {
     let finishRetry!: () => void;
     const retryGate = new Promise<void>(resolve => { finishRetry = resolve; });
@@ -17,6 +17,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
         if (reads === 2) {
           if (last === 'expired') return route.fulfill({status: 401, json: {detail: 'Pair again'}});
           if (last === 'offline' || last === 'retry conflict') return route.abort('connectionreset');
+          if (last === 'extra') return route.fulfill({json: {...prefs, unexpected: true}});
           if (last === 'malformed') return route.fulfill({json: {ez: false}});
         }
         if (!prefs) prefs = {...await (await route.fetch()).json(), ez: true, visual_effects: false};
@@ -76,7 +77,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
     if (last === 'expired') {
       await expect(page.locator('.pair-screen')).toBeVisible();
       await expect(disable).toHaveCount(0);
-    } else if (last === 'offline' || last === 'malformed') {
+    } else if (['offline', 'malformed', 'extra'].includes(last)) {
       await expect(page.getByText(/Could not verify current settings/)).toBeVisible();
       await expect(disable).toBeEnabled();
       await expect(page.getByRole('button', {name: 'Settings', exact: true})).toBeDisabled();
@@ -85,7 +86,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'c
       await expect(page.locator('main')).toHaveClass(/effects/);
     }
     expect(reads).toBe(2);
-    if (last === 'offline' || last === 'malformed') {
+    if (['offline', 'malformed', 'extra'].includes(last)) {
       const retry = page.getByRole('button', {name: 'Check current settings'});
       await retry.focus();
       await retry.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });

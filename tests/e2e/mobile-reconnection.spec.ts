@@ -203,7 +203,7 @@ test.describe('mobile warning recovery', () => {
 
 test('malformed startup preferences offer reconnect without opening Settings', async ({ page }) => {
   const invalid = [
-    null, {visual_effects: 'false'}, {retention_days: 366}, {num_ctx: 2047},
+    null, {unexpected: true}, {visual_effects: 'false'}, {retention_days: 366}, {num_ctx: 2047},
     {num_predict: 0}, {temperature: 1.1}, {max_tool_calls: 21},
     {keep_alive: 'forever'}, {model: 'x'.repeat(161)}, {model: 'bad\nname'},
   ];
