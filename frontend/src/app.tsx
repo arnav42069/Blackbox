@@ -116,6 +116,7 @@ export function App() {
   const [models,setModels]=useState<any[]>([]);
   const [prefs,setPrefs]=useState<any>(null);
   const creatingRef = useRef<{sid:null} | null>(null);
+  const [createdListIssue, setCreatedListIssue] = useState<{id: string; message: string} | null>(null);
   const [creationError, setCreationError] = useState('');
   const [creating, setCreating] = useState(false);
   const [sessions,setSessions]=useState<any[]>([]);
@@ -275,6 +276,7 @@ export function App() {
       creatingRef.current = null;
       setCreating(false);
       setCreationError('');
+      setCreatedListIssue(null);
       removedSessions.current.clear();
       selectionRequest.current=null;
       listRevision.current++;
@@ -405,6 +407,7 @@ export function App() {
           throw new Error('The session list is out of date. Refresh it again.');
         }
         setListReadError('');
+        setCreatedListIssue(issue => issue && remaining.some(row => row.id === issue.id) ? null : issue);
         return remaining;
       }
     }catch(e){
@@ -503,7 +506,7 @@ export function App() {
         if (creatingRef.current !== request) return;
         if(!paired())throw e;
         setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
-        setCreationError(`Session created. Could not refresh the session list. ${String(e)}`);
+        setCreatedListIssue({id: session.id, message: String(e)});
       }
       if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
     }catch(e){
@@ -790,6 +793,7 @@ export function App() {
       if (revision !== pairingRevision.current) return;
       // Clear confirmed deletions even when the follow-up list request fails.
       removedSessions.current.add(sid);
+      setCreatedListIssue(issue => issue?.id === sid ? null : issue);
       delete draft.current[sid];
       delete assessmentDraft.current[sid];
       listRevision.current++;
@@ -961,6 +965,21 @@ export function App() {
         </div>
         <div class="composer-area" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(Array.from(e.dataTransfer?.files || []));}}>
           <div class="draft-extras">
+            {createdListIssue && <div class="banner error" role="alert">
+              Session created. Could not refresh the session list. {createdListIssue.message}
+              <RecoveryButton key={createdListIssue.id} label="Refresh session list" recover={async event=>{
+                resumeEditing(event);
+                try {
+                  await refreshSessions({createdID: createdListIssue.id});
+                } catch (error) {
+                  setCreatedListIssue(issue => issue === createdListIssue ? {...issue, message: String(error)} : issue);
+                }
+              }}/>
+              <button class="dismiss" aria-label="Dismiss creation refresh error" onClick={event=>{
+                setCreatedListIssue(null);
+                resumeEditing(event);
+              }}>×</button>
+            </div>}
             {creationError&&<div class="banner error" role="alert">{creationError}
               <button class="dismiss" onClick={e=>{setCreationError('');resumeEditing(e);}} aria-label="Dismiss creation error">×</button>
             </div>}

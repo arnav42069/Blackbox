@@ -7,11 +7,15 @@ for (const stale of [false, true]) {
     const input = page.getByLabel('Message', { exact: true });
     await input.fill('keep this in the prior session');
     let creates = 0;
+    let reads = 0;
     await page.route('**/api/sessions', route => {
       if (route.request().method() === 'POST') {
         creates++;
         return route.continue();
       }
+      reads++;
+      if (reads === 2) return route.fulfill({ status: 503, json: { detail: 'Still offline' } });
+      if (reads === 3) return route.continue();
       if (stale) return route.fulfill({ json: [] });
       return route.fulfill({ status: 503, json: { detail: 'List unavailable' } });
     });
@@ -22,6 +26,16 @@ for (const stale of [false, true]) {
     await expect(input).toHaveValue('');
     await rows.nth(1).click();
     await expect(input).toHaveValue('keep this in the prior session');
+    const retry = page.getByRole('button', { name: 'Refresh session list', exact: true });
+    await retry.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Still offline');
+    await expect(input).toBeFocused();
+    await retry.press('Enter');
+    await expect(retry).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('keep this in the prior session');
+    await expect(rows.nth(1)).toHaveClass(/active/);
+    expect(reads).toBe(3);
     expect(creates).toBe(1);
   });
 }
