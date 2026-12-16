@@ -184,6 +184,7 @@ export function App() {
   const disableRequest = useRef<symbol | null>(null);
   const preferenceRead = useRef<symbol | null>(null);
   const overlappingWrites = useRef(false);
+  const [disableConfirmed, setDisableConfirmed] = useState(false);
   const [disabling, setDisabling] = useState(false);
   const [checkingPreferences, setCheckingPreferences] = useState(false);
   const [preferenceError, setPreferenceError] = useState('');
@@ -206,6 +207,7 @@ export function App() {
       }
     } finally {
       if (preferenceRead.current === request) {
+        setDisableConfirmed(false);
         preferenceRead.current = null;
         setCheckingPreferences(false);
       }
@@ -213,7 +215,7 @@ export function App() {
   }
 
   async function disableEZ() {
-    if (disableRequest.current) return;
+    if (disableRequest.current || disableConfirmed) return;
     const request = Symbol();
     disableRequest.current = request;
     setDisabling(true);
@@ -226,7 +228,8 @@ export function App() {
       if (!validPreferences(result) || result.ez !== false) {
         throw new Error('Could not confirm EZ was disabled. Check settings before continuing.');
       }
-      if (!overlappingWrites.current) setPrefs(result);
+      if (overlappingWrites.current) setDisableConfirmed(true);
+      else setPrefs(result);
     } catch (error) {
       if (disableRequest.current === request) setError(String(error));
     } finally {
@@ -336,6 +339,7 @@ export function App() {
       setReconnecting(false);
       setStartupError('');
       setPrefs(null);
+      setDisableConfirmed(false);
       disableRequest.current = preferenceRead.current = null;
       overlappingWrites.current = false;
       setDisabling(false);
@@ -1009,10 +1013,11 @@ export function App() {
         onClick={event=>panels.toggle('activity',event.currentTarget)}>Activity{awaitingApproval&&<span class="panel-pending" aria-label="Action awaiting approval" />}</button>
       {prefs?.ez && <button type="button" class="ez-indicator" aria-label="Disable EZ mode"
         title="EZ — Simplified autonomous operation" aria-pressed="true" disabled={busy}
-        aria-disabled={busy || disabling} aria-busy={disabling} onClick={disableEZ}>EZ</button>}
+        aria-disabled={busy || disabling || disableConfirmed} aria-busy={disabling} onClick={disableEZ}>EZ</button>}
       <button ref={settingsOpener} disabled={busy || !prefs} aria-disabled={busy || !prefs || savingSettings || disabling || checkingPreferences || !!preferenceError} onClick={()=>{
         if (!settingsRequest.current && !disableRequest.current && !overlappingWrites.current) setDialog('settings');
       }}>Settings</button>
+      {(disableConfirmed || checkingPreferences) && <span role="status">Verifying settings…</span>}
       {savingSettings && dialog !== 'settings' && <span role="status">Saving settings…</span>}
     </header>
     <div class="panes" ref={panels.panes}>

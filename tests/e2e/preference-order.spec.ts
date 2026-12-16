@@ -45,7 +45,11 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
       await page.keyboard.press('Escape');
       await disable.click();
       await expect.poll(() => disables).toBe(1);
-      if (last !== 'disable') await expect(disable).toHaveAttribute('aria-busy', 'false');
+      if (last !== 'disable') {
+        await expect(page.getByText('Verifying settings…', {exact: true})).toBeVisible();
+        await expect(disable).toBeDisabled();
+        await disable.press('Enter');
+      }
       if (last === 'disable') {
         release();
         await expect(page.getByText('Saving settings…', {exact: true})).toBeHidden();
