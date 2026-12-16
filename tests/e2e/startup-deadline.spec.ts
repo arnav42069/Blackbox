@@ -516,9 +516,15 @@ test('a partial saved session check retains an unopened confirmed row', async ({
       return route.fulfill({response: receipt});
     }
     if (++reads === 1) return route.fulfill({status: 503, json: {detail: 'List unavailable'}});
-    if (reads === 2) {
+    if (reads === 2 || reads === 3) {
       const list = await (await route.fetch()).json();
-      return route.fulfill({json: list.filter((row: {id: string}) => row.id !== saved)});
+      const remaining = list.filter((row: {id: string}) => row.id !== saved);
+      if (reads === 3) {
+        while (remaining.length < 200) {
+          remaining.push({...remaining[0], id: 'page-' + remaining.length, title: 'Recent entry'});
+        }
+      }
+      return route.fulfill({json: remaining});
     }
     return route.continue();
   });
@@ -533,9 +539,16 @@ test('a partial saved session check retains an unopened confirmed row', async ({
   await expect(page.getByText(/Could not check saved sessions/)).toBeVisible();
   await expect(rows).toHaveCount(count + 1);
   await check.click();
+  const refresh = page.getByRole('button', {name: 'Refresh session list', exact: true});
+  await expect(page.getByText(/Showing recent sessions/)).toBeVisible();
+  await expect(rows).toHaveCount(200);
+  await expect(rows.nth(199)).toContainText('Recent entry');
+  await expect(refresh).toBeVisible();
+  await check.click();
+  await expect(refresh).toHaveCount(0);
   await expect(page.getByText(/Session list refreshed/)).toBeVisible();
   await expect(rows).toHaveCount(count + 1);
-  expect([posts, reads]).toEqual([2, 3]);
+  expect([posts, reads]).toEqual([2, 4]);
 });
 
 test('superseded creation refresh retains the saved row through detail failure', async ({page}) => {

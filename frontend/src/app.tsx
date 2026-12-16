@@ -166,14 +166,18 @@ export function App() {
           !sessions.some(row => row.id === active))) {
         throw new Error('The active session is missing from the list.');
       }
-      if (Array.from(unlistedSessions.current.keys()).some(id => !list.some(row => row.id === id))) {
+      const listed = new Set(list.map(row => row.id));
+      const missingSaved = Array.from(unlistedSessions.current.keys()).some(id => !listed.has(id));
+      if (missingSaved && list.length < sessionLimit) {
         throw new Error('A newly saved session is missing from the list. Check again.');
       }
       applySessionList(list);
       if (list.length) setStartupError(previous => previous?.step === 'list' ? null : previous);
-      setCheckResult(omitted
-        ? 'Showing recent sessions and the previously open session. Review Sessions before creating another session.'
-        : list.length
+      if (omitted || missingSaved) {
+        setCheckResult('Showing recent sessions with previously saved entries. Some sessions may be outside this list. Review Sessions before creating another session.');
+        return;
+      }
+      setCheckResult(list.length
         ? 'Session list refreshed. Review Sessions before creating another session.'
         : 'No saved sessions appeared in this check. Check again before creating another session.');
     } catch (error) {

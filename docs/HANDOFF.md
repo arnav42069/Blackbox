@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 151 — Keep confirmed rows during capped checks
-Issue: keep-confirmed-rows-during-capped-checks
+Phase: 152 — Preserve keyboard focus across session reorder
+Issue: preserve-keyboard-focus-across-session-reorder
 Consecutive failures: 0
 Lease owner: 6ab3f046-ea90-48da-ab1c-0257af08cab2
 Lease expires UTC: 2026-12-16T11:11:14Z
 
 ## Next prompt
 
-Extend the partial saved session check with a 200-row page missing the confirmed creation, then a complete read. Retain the warning until confirmation.
+Use a delayed read-only session check to reverse two rows while one has focus. Keep Enter targeting that session and expose aria-current only for the open row.
 
-## Phase 151 backlog
+## Phase 152 backlog
 
-Goal: review recent sessions even when a previously confirmed creation is outside the page. The unlisted ID guard rejects every such check.
-1. Allow qualified full reads while retaining confirmed rows and warnings.
-2. Verify short rejection, capped review, eventual reconciliation and POST count.
+Goal: prevent keyboard navigation opening a different session when a read reorders unkeyed buttons.
+1. Key rows by ID and expose current selection.
+2. Verify both movement directions and preserve deliberate focus changes.
+
+## Phase 151 results
+
+Keep confirmed creations available during capped checks. Warnings survive until a complete read. Build, 14 units, 5 browser tests and diff check passed.
 
 ## Phase 150 results
 
