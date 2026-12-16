@@ -2,14 +2,14 @@
 
 State: active
 Phase: 186 — Verify integrated panel recovery
-Issue: expiry-fixture-startup-race
+Issue: docking-focus
 Consecutive failures: 1
 Lease owner: e2985d54-ba22-4684-99e2-ca0604dfe44e
 Lease expires UTC: 2026-12-16T16:30:06Z
 
 ## Next prompt
 
-Verify the expiry helper waits for startup before the mocked 401, run the pairing and expiry cases and finish the combined workspace-panels and drawer-escape suite. Record any remaining gaps.
+Diagnose docking focus failure in combined panel run. Run focused docking tests and record full suite results.
 
 ## Phase 186 backlog
 
@@ -17,7 +17,8 @@ Goal: verify that the combined changes preserve panel persistence, accessibility
 1. Done at b0bc6ef. Four workspace_layout integration tests passed, three unrelated cases deselected. Cumulative diff check passed.
 2. Playwright listed 58 cases. Full run pending. Run all panel tests together, splitting batches only if needed. Keep device testing separate.
 3. Baseline 56 of 58 passed. Immediate Escape reproduced separately. Drawer layout effect passed build, 14 units and both focus regressions. Original Sessions case also passed. Combined rerun in progress.
-4. Held retry expiry timed out waiting for the active row while pairing was already showing. Startup can consume the mocked 401. Wait for active session before installing the route and rerun expiry tests.
+4. Startup could consume the mocked 401. Wait for visible active session before arming it. All six focused expiry, pairing and stalled checks passed. Failure count reset for expiry.
+5. Combined run with previous expiry fixture still running. Docking focus failed once. Follow up on immediate Escape in Terminal and Session tools where local expansion probes failed once each at a9550ff.
 
 ## Phase 185 results
 

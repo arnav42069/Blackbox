@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, rePairFixture } from './helpers';
 
+async function expireActiveSession(page: Page) {
+  // Let startup finish its detail read before arming the one-shot 401.
+  const row = page.locator('.session-row.active');
+  await expect(row).toBeVisible();
+  await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+  await row.click();
+}
+
 async function bounds(locator: Locator) {
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
@@ -457,8 +465,7 @@ test('pairing expiry discards queued layout saves and frees the new pairing', as
     await expect.poll(() => widths).toEqual([240]);
     await grip.press('ArrowRight');
     await expect(grip).toHaveAttribute('aria-valuenow', '256');
-    await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
-    await page.locator('.session-row.active').click();
+    await expireActiveSession(page);
     await rePairFixture(page);
     await expect(grip).toHaveAttribute('aria-valuenow', '224');
     await grip.press('ArrowLeft');
@@ -519,8 +526,7 @@ test('layout input during pairing teardown cannot persist a stale resize', async
       document.body.dataset.layoutUnchanged = String(localStorage.getItem(key) === before);
     }, {once: true});
   });
-  await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
-  await page.locator('.session-row.active').click();
+  await expireActiveSession(page);
   await expect(page.locator('body')).toHaveAttribute('data-layout-unchanged', 'true');
   await rePairFixture(page);
   await grip.press('ArrowLeft');
@@ -599,8 +605,7 @@ test('layout save warning distinguishes blocked storage and clears after pairing
   const warning = page.getByRole('status').filter({hasText: /layout/i});
   await expect(warning).toContainText('Changes may be lost');
   await expect(warning).not.toContainText('saved in this browser');
-  await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
-  await page.locator('.session-row.active').click();
+  await expireActiveSession(page);
   await rePairFixture(page);
   await expect(warning).toHaveCount(0);
 });
@@ -716,8 +721,7 @@ for (const expire of [false, true]) {
       await expect(grip).toBeFocused();
       expect(writes).toEqual([240]);
       if (expire) {
-        await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
-        await page.locator('.session-row.active').click();
+        await expireActiveSession(page);
         await rePairFixture(page);
       }
     } finally {
@@ -873,8 +877,7 @@ for (const scenario of ['empty', 'resize', 'expiry']) {
       await retry.press('Enter');
       if (scenario === 'resize') await grip.press('ArrowRight');
       if (scenario === 'expiry') {
-        await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
-        await page.locator('.session-row.active').click();
+        await expireActiveSession(page);
         await rePairFixture(page);
       }
     } finally {
