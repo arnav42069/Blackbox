@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 157 — Recover keyboard focus on responsive panel changes
-Issue: recover-keyboard-focus-on-responsive-panel-changes
-Consecutive failures: 1
+Phase: 158 — Retain focus when panel openers unmount
+Issue: retain-focus-when-panel-openers-unmount
+Consecutive failures: 0
 Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
 Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
-Resume the local narrowing a docked test in tests/e2e/workspace-panels.spec.ts or recreate it from step 1. Fix focus loss in frontend/src/workspace-panels.tsx when narrowing a focused docked panel. Verify composer focus, drawer Escape and draft retention.
+Focus each edge opener at 390px, widen to 1440px and verify focus reaches its visible toolbar toggle. Preserve focus when the edge remains mounted.
 
-## Phase 157 backlog
+## Phase 158 backlog
 
-Goal: keep keyboard users oriented during resize. The viewport effect handles open drawers becoming docked but CSS hides docked panels on narrowing without restoring focus.
-1. Reproduced at c71cd59 once. Fill a draft, focus the active session row, resize to 390x844 and wait for the row to hide. Open Sessions resolved but stayed inactive after 1500ms. The failing regression remains local pending a fix.
-2. Restore only lost panel focus and test both sides and unrelated focus.
+Goal: keep keyboard navigation usable as drawers dock. Independent review found PanelEdge removes the focused button on expansion.
+1. Capture opener identity before viewport updates.
+2. Verify both panels, composer focus and Escape.
+
+## Phase 157 results
+
+Recover keyboard focus when docked panels narrow. Build, 14 units and 7 browser checks passed including retained draft, untouched composer and pending approval. Diff check passed.
 
 ## Phase 156 results
 

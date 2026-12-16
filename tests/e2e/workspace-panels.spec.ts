@@ -327,3 +327,43 @@ test('pending review restores keyboard focus without granting approval', async (
   await expect(review).toBeVisible();
   await expect(review).toBeFocused();
 });
+
+test('narrowing a docked Sessions panel recovers the focused row at its opener', async ({page}) => {
+  const input = page.getByLabel('Message', {exact: true});
+  await input.fill('resize draft');
+  const row = page.locator('.session-row.active');
+  await row.focus();
+  await expect(row).toBeFocused();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(row).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Open Sessions', exact: true})).toBeFocused({timeout: 1500});
+  await expect(input).toHaveValue('resize draft');
+});
+
+test('narrowing a docked workspace keeps composer focus', async ({page}) => {
+  const input = page.getByLabel('Message', {exact: true});
+  await page.locator('.session-row.active').focus();
+  await input.fill('keep editing');
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.locator('.session-row.active')).toBeHidden();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('keep editing');
+});
+
+test('narrowing a docked activity panel leaves approval pending', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.getByLabel('Message', {exact: true}).fill('Execute local diagnostics for memory.');
+  await page.getByRole('button', {name: 'RUN', exact: true}).click();
+  const approve = page.getByRole('button', {name: 'Approve once'});
+  await expect(approve).toBeVisible();
+  await approve.focus();
+  await page.setViewportSize({width: 390, height: 844});
+  const opener = page.getByRole('button', {name: 'Open Live Activity', exact: true});
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(approve).toBeVisible();
+  await expect(page.locator('.activity .drawer-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(page.getByRole('button', {name: 'Awaiting approval'})).toBeVisible();
+});

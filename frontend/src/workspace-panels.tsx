@@ -88,6 +88,8 @@ export function useWorkspacePanels(authenticated: boolean) {
   const revisions = useRef(0);
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
+  const lastPanelFocus = useRef<HTMLElement | null>(null);
+  const previousViewport = useRef(viewport);
   const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
 
   useLayoutEffect(() => {
@@ -112,6 +114,36 @@ export function useWorkspacePanels(authenticated: boolean) {
       (button.id && button.id === source.trigger.id)) ?? visible[0];
     target?.focus({ preventScroll: true });
   }, [drawer]);
+
+  useEffect(() => {
+    function remember(event: FocusEvent) {
+      const target = event.target;
+      lastPanelFocus.current = target instanceof HTMLElement && panes.current?.contains(target)
+        && target.closest('#workspace-sessions, #workspace-activity') ? target : null;
+    }
+    function forget() {
+      // A responsive display:none may blur the row before resize runs.
+      if (lastPanelFocus.current?.getClientRects().length) lastPanelFocus.current = null;
+    }
+    document.addEventListener('focusin', remember);
+    document.addEventListener('focusout', forget);
+    return () => {
+      document.removeEventListener('focusin', remember);
+      document.removeEventListener('focusout', forget);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const before = previousViewport.current;
+    previousViewport.current = viewport;
+    const focused = lastPanelFocus.current;
+    if (!focused?.isConnected || drawer || document.querySelector('[role="dialog"]')) return;
+    if (document.activeElement !== document.body && document.activeElement !== focused) return;
+    for (const side of sides) {
+      if (docked(side, before) && !docked(side, viewport) && focused.closest(`#workspace-${side}`)) {
+        panes.current?.querySelector<HTMLButtonElement>(`#open-${side}-edge`)?.focus({preventScroll: true});
+      }
+    }
+  }, [viewport]);
 
   useEffect(() => {
     const resize = () => setViewport(document.documentElement.clientWidth);
