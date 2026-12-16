@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 170 — Explain layout persistence failures
 Issue: explain-layout-persistence-failures
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
+Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
