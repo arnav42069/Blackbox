@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 132 — Bound session snapshot recovery
-Issue: session-snapshot-timeout
+Phase: 133 — Prevent duplicate sessions after an empty reconnect
+Issue: startup-empty-replay
 Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
 ## Next prompt
 
-Hold the selected session snapshot during startup and after a confirmed message. Offer existing read recovery without a duplicate write. Keep stream cancellation separate.
+Mock an empty initial workspace, confirmed automatic creation, failed detail read and empty reconnect list. Retain the confirmed row and refuse a second automatic creation. Verify subsequent valid recovery.
 
-## Phase 132 backlog
+## Phase 133 backlog
 
-Goal: recover blocked navigation and sends. Session detail GETs still have no deadline.
-1. Bound ordinary snapshot reads and pass the startup controller during selection.
-2. Verify keyboard reconnect, post-message recovery and draft preservation. Preserve stream ownership.
+Goal: preserve a confirmed session. Startup currently calls create on every empty reconnect even after a confirmed creation.
+1. Reproduce the stale empty result with a guarded second POST mock.
+2. Reject empty lists when rows are already known, while keeping first startup and pairing reset behavior.
+
+## Phase 132 results
+
+Done in 8d58f4f. Keyboard reconnect recovers stalled startup details. Saved message snapshot recovery preserves the next draft with one POST. Stream reads retain separate ownership.
 
 ## Phase 131 results
 
@@ -536,6 +540,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 8d58f4f. Build, 14 unit and 13 startup, message and draft browser tests passed. git diff --cached --check passed.
 
 Last verified code 567617b. Build, 14 unit and 12 session browser tests passed. git diff --cached --check passed.
 
