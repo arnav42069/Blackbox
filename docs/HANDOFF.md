@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
-State: active
-Phase: 143 — Clear obsolete empty list guidance
-Issue: clear-obsolete-empty-list-guidance
+State: ready
+Phase: 144 — Coordinate overlapping session recovery reads
+Issue: coordinate-overlapping-session-recovery-reads
 Consecutive failures: 0
-Lease owner: d9f46db9-a040-4a77-8389-0a2e556ff4fb
-Lease expires UTC: 2026-12-16T06:10:29Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-After an empty reconnect, use Check saved sessions to retrieve a populated list. Clear only the stale empty guidance while retaining delivery uncertainty and other errors.
+After a lost manual creation and empty reconnect, hold Check saved sessions and activate Reconnect workspace. Reverse the order in a second fixture. Verify one recovery owns navigation and the other cannot silently supersede it.
 
-## Phase 143 backlog
+## Phase 144 backlog
 
-Goal: avoid contradictory guidance. A successful saved session check reports refreshed rows but the empty reconnect notice remains visible.
-1. Scope dismissal to the empty notice.
-2. Verify the warning remains, no navigation and no second POST until explicit creation.
+Goal: keep recovery predictable without replaying writes. Check and reconnect share listRevision but their guards currently only exclude creation and self-reentry.
+1. Reproduce competing reads and guard both keyboard and pointer entry while the other recovery owns the list.
+2. Verify no duplicate requests, restored controls on failure, pairing cleanup and no stale empty status after successful reconnect. Physical testing and release approval remain separate and deferred.
+
+## Phase 143 results
+
+Done in 4dc216e. A successful populated check removes obsolete empty guidance without navigating or hiding the delivery warning. Build, 14 unit and four browser cases passed. Diff check passed.
 
 ## Phase 142 results
 
@@ -580,6 +584,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 4dc216e. Build, 14 unit and four browser cases passed.
 
 Last verified code bb8410c. Build, 14 units and four creation browser cases passed.
 
