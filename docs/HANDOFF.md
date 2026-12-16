@@ -1,21 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 128 — Bound stalled preference verification
-Issue: preference-read-timeout
+Phase: 129 — Recover stalled workspace configuration reads
+Issue: startup-config-timeout
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
 ## Next prompt
 
-Hold a preference reconciliation GET indefinitely. Abort only that read after 15 seconds and test retry availability, unchanged write count and late response isolation.
+Hold the initial GET /config using a browser fixture and advance the clock. Bound the read, offer Reconnect workspace and verify no automatic creation occurs before valid configuration and list reads.
 
-## Phase 128 backlog
+## Phase 129 backlog
 
-Goal: avoid locking Settings indefinitely when a read never returns. The API request has no default timeout.
-1. Bound the verification read with a cancellable timer and clear it on completion.
-2. Test recovery and ignore late results. Leave writes and pairing behavior intact.
+Goal: restore startup when configuration never returns. Startup awaits an unbounded GET while Settings and session creation remain unavailable.
+1. Reuse the tested 15-second preference read deadline and cancel obsolete startup reads.
+2. Verify keyboard reconnect, no stale response after pairing expiry, and no duplicate writes. Run the combined Settings and preference suites after the change.
+Physical testing and release sign-off remain separate and deferred.
+
+## Phase 128 results
+
+Done in 6c3b895. Stalled reconciliation reads abort after 15 seconds. Controlled browser time verified recovery after abort without another write.
 
 ## Phase 127 results
 
@@ -520,6 +525,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 6c3b895. Build, 14 unit and two focused offline and stalled read browser tests passed. git diff --cached --check passed.
 
 Last verified code d9c3df0. Build, 14 unit tests and four focused browser cases passed. git diff --cached --check passed.
 
