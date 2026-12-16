@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 117 — Isolate saved session checks from other recovery notices
-Issue: creation-check-isolation
+Phase: 118 — Keep saved session checks from interrupting creation
+Issue: creation-check-pending
 Consecutive failures: 0
 Lease owner: 96ae4617-8a66-469a-abd3-dd32e4d90444
 Lease expires UTC: 2026-12-16T01:10:11Z
 
 ## Next prompt
 
-Hold a saved session check while a confirmed creation refresh warning exists. Dismiss the uncertain creation warning, release the read, and verify that it cannot clear another notice or change navigation.
+Hold a second creation refresh after a lost response. Prevent keyboard activation of Check saved sessions during creation and verify the saved fallback row survives a failed refresh.
 
-## Phase 117 backlog
+## Phase 118 backlog
 
-Goal — only accepted list results should clear recovery errors.
-1. loadSessions clears notices before checkSavedSessions checks ownership and active row membership.
-2. Separate validation from applying a verified list. Ignore dismissed, expired or superseded responses.
-3. Test unrelated notices, rejection of missing active rows, and successful checks.
+Goal: keep confirmed sessions reachable. Independent review found that a second read supersedes the creation refresh.
+1. Guard the read and expose disabled state during creation.
+2. Verify one GET, two intentional POSTs and re-enabled recovery after failure.
+
+## Phase 117 results
+
+Done in 568add3. Dismissed checks no longer clear another creation warning. Regression reproduced before fix.
 
 ## Phase 116 results
 
@@ -477,6 +480,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 568add3. Frontend build, 14 unit tests and six session creation browser tests passed. git diff --cached --check passed.
 
 Last verified code 3567084. Missing action reproduced. npm run build, npm test (14) and creation response loss, uncertainty and invalid receipts (8) passed. git diff --cached --check passed.
 
