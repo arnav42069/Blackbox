@@ -203,3 +203,40 @@ for (const failed of [false, true]) {
     await expect(retry).toHaveCount(0, {timeout: 1500});
   });
 }
+
+for (const late of [true, false]) {
+  test('configuration retry preserves navigation with late failure ' + late, async ({page}) => {
+    let configs = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/config', async route => {
+      if (++configs !== 2) return route.continue();
+      if (late) await held;
+      await route.fulfill({status: 503, json: {detail: 'Configuration offline'}});
+    });
+    await page.route('**/api/sessions/*', route =>
+      route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+    await page.reload();
+    const rows = page.locator('.session-row');
+    const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+    const warning = page.getByText(/Configuration offline/);
+    const input = page.getByLabel('Message', {exact: true});
+    try {
+      await retry.click();
+      await expect.poll(() => configs).toBe(2);
+      if (!late) await expect(warning).toBeVisible();
+      await rows.nth(1).click();
+      await expect(rows.nth(1)).toHaveClass(/active/);
+      await input.fill('keep current draft');
+    } finally {
+      release();
+    }
+    await expect(warning).toBeVisible();
+    await retry.press('Enter');
+    await expect(retry).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(rows.nth(1)).toHaveClass(/active/);
+    await expect(input).toHaveValue('keep current draft');
+    expect(configs).toBe(3);
+  });
+}

@@ -115,7 +115,9 @@ export function App() {
   const [inputError,setInputError]=useState<InputError|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamGeneration,reconnect]=useState(0);
-  const [startupError,setStartupError]=useState('');
+  const [sessionStartupError,setStartupError]=useState('');
+  const [configurationError,setConfigurationError]=useState('');
+  const startupError = configurationError || sessionStartupError;
   const [checkingCatalog, setCheckingCatalog] = useState(true);
   const [startingWorkspace, setStartingWorkspace] = useState(true);
   const [startupGeneration,retryStartup]=useState(0);
@@ -375,6 +377,7 @@ export function App() {
       focusAfterRetry.current = false;
       setReconnecting(false);
       setStartupError('');
+      setConfigurationError('');
       setPrefs(null);
       setDisableConfirmed(false);
       setDisableError('');
@@ -586,6 +589,14 @@ export function App() {
       if(active() && revision===detailRevision.current)setDetailReadError(String(e));
     }
   }
+  function finishKeyboardRetry() {
+    if (focusAfterRetry.current && document.activeElement === reconnectButton.current) {
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body && paired()) composer.current?.focus();
+      });
+    }
+    focusAfterRetry.current = false;
+  }
   async function select(sid:string, {propagate=false, created=false, controller}: {propagate?: boolean; created?: boolean; controller?: AbortController}={}){
     if (!propagate) navigationRevision.current++;
     const request={sid};
@@ -596,12 +607,7 @@ export function App() {
       // Successful navigation resolves read errors, never an uncertain write.
       setSelectionError('');
       clearMessageRefresh();
-      if (focusAfterRetry.current && document.activeElement === reconnectButton.current) {
-        requestAnimationFrame(() => {
-          if (document.activeElement === document.body && paired()) composer.current?.focus();
-        });
-      }
-      focusAfterRetry.current = false;
+      finishKeyboardRetry();
       setStartupError('');
       if(currentID.current!==sid){
         clearExport();
@@ -682,6 +688,7 @@ export function App() {
     const startup = new AbortController();
     const navigation = navigationRevision.current;
     let readingSessions = false;
+    let configurationReady = false;
     setCheckingCatalog(true);
     setStartingWorkspace(true);
     (async()=>{
@@ -693,6 +700,12 @@ export function App() {
         await refreshModels(startup);
         if(disposed)return;
         setCheckingCatalog(false);
+        configurationReady = true;
+        if (currentID.current) {
+          finishKeyboardRetry();
+          setStartupError('');
+          return;
+        }
         readingSessions = true;
         const list=await loadSessions({controller: startup, requireRows: sessions.length > 0});
         if(disposed || !list || navigation !== navigationRevision.current)return;
@@ -702,10 +715,12 @@ export function App() {
       } catch (error) {
         if (disposed) return;
         setCheckingCatalog(false);
-        if (!readingSessions || navigation === navigationRevision.current) setStartupError(String(error));
+        if (!readingSessions) setConfigurationError(String(error));
+        else if (navigation === navigationRevision.current) setStartupError(String(error));
       }
       finally {
         if (!disposed) {
+          if (configurationReady) setConfigurationError('');
           retryPending.current = false;
           setStartingWorkspace(false);
           setReconnecting(false);
