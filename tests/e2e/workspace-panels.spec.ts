@@ -820,3 +820,70 @@ test('a new resize retires an old warning and a retry respects moved focus', asy
   await expect(other).toBeFocused();
   expect(writes).toBe(3);
 });
+
+test('retry layout read restores saved widths without losing a draft or writing', async ({page}) => {
+  let reads = 0, writes = 0;
+  await page.route('**/api/workspace-layout', route => {
+    if (route.request().method() === 'PUT') writes++;
+    else if (++reads === 1) return route.fulfill({status: 500, json: {}});
+    return route.fulfill({json: {
+      sessions: {width: 288, collapsed: false}, activity: {width: 340, collapsed: false},
+    }});
+  });
+  await page.reload();
+  await expect(page.locator('.session-row.active')).toBeVisible();
+  const input = page.getByLabel('Message', {exact: true});
+  await input.fill('preserve during layout recovery');
+  const retry = page.getByRole('button', {name: 'Retry layout read'});
+  await expect(retry).toBeVisible({timeout: 2000});
+  await retry.press('Enter');
+  await expect(page.getByRole('separator', {name: 'Resize Sessions'})).toHaveAttribute('aria-valuenow', '288');
+  await expect(retry).toHaveCount(0);
+  await expect(input).toHaveValue('preserve during layout recovery');
+  expect([reads, writes]).toEqual([2, 0]);
+});
+
+for (const scenario of ['empty', 'resize', 'expiry']) {
+  test('held layout retry protects the workspace on ' + scenario, async ({page}) => {
+    let reads = 0, writes = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/workspace-layout', async route => {
+      if (route.request().method() === 'PUT') {
+        writes++;
+        return route.fulfill({json: route.request().postDataJSON()});
+      }
+      if (++reads === 1) return route.fulfill({status: 500, json: {}});
+      if (reads > 2) return route.continue();
+      await held;
+      if (scenario === 'empty') return route.fulfill({body: 'null', contentType: 'application/json'});
+      return route.fulfill({json: {
+        sessions: {width: 333, collapsed: false}, activity: {width: 400, collapsed: false},
+      }});
+    });
+    await page.reload();
+    const retry = page.getByRole('button', {name: 'Retry layout read'});
+    const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+    await expect(retry).toBeVisible();
+    const completed = page.waitForEvent(scenario === 'expiry' ? 'requestfailed' : 'requestfinished',
+      request => request.method() === 'GET' && request.url().endsWith('/workspace-layout'));
+    try {
+      await retry.press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      await retry.press('Enter');
+      if (scenario === 'resize') await grip.press('ArrowRight');
+      if (scenario === 'expiry') {
+        await page.route('**/api/sessions/*', route => route.fulfill({status: 401, json: {}}), {times: 1});
+        await page.locator('.session-row.active').click();
+        await rePairFixture(page);
+      }
+    } finally {
+      release();
+    }
+    await completed;
+    await expect(retry).toHaveCount(0);
+    await expect(grip).toHaveAttribute('aria-valuenow', scenario === 'resize' ? '240' : '224');
+    expect(writes).toBe(scenario === 'resize' ? 1 : 0);
+    expect(reads).toBe(scenario === 'expiry' ? 3 : 2);
+  });
+}

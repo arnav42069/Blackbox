@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 177 — Recover saved layouts without reloading
-Issue: recover-saved-layouts-without-reloading
-Consecutive failures: 1
+Phase: 178 — Keep focus when restored settings collapse a panel
+Issue: keep-focus-when-restored-settings-collapse-a-panel
+Consecutive failures: 0
 Lease owner: b51d43d1-72a4-4ef0-b758-aa4f14451ea7
 Lease expires UTC: 2026-12-16T12:00:05Z
 
 ## Next prompt
 
-Add an explicit Retry layout read action after failed GET only. Preserve drafts and newer resizes, enforce read deadlines and never migrate or write on manual retry. Test failed GET then valid GET and a held response after resize.
+Hold a manual layout read, focus a session row and return a layout with Sessions collapsed. Restore focus to a visible opener only when the focused element disappears. Verify composer and unrelated focus remain undisturbed.
 
-## Phase 177 backlog
+## Phase 178 backlog
 
-Goal: restore saved panel preferences after a temporary read outage without reloading and risking a draft. The startup read notice currently offers no recovery.
-1. Separate read recovery from save retry, guard overlap and expiry.
-2. Verify keyboard use, no PUT on null retry, late reads and retained drafts.
-3. Reproduced at aadd914. The local retry layout read test in tests/e2e/workspace-panels.spec.ts sees no action after a 500. Resume there and verify a second GET restores width 288 without a PUT or lost draft. No fix attempted yet.
+Goal: keep keyboard navigation intact after asynchronous layout recovery. Current focus restoration runs on viewport changes only and a saved collapse can hide the focused row.
+1. Observe restored layout changes as well as viewport transitions.
+2. Test collapsed content, focus moved to composer and both resize regressions.
+
+## Phase 177 results
+
+Allow explicit read-only layout recovery. Build, 14 units, six browser checks and three held retries passed including null response, resize, expiry, keyboard activation and retained draft. Diff check passed.
 
 ## Phase 176 results
 

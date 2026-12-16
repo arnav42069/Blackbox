@@ -88,6 +88,8 @@ export function useWorkspacePanels(authenticated: boolean) {
   const pairing = useRef<AbortController | null>(null);
   const saving = useRef(false);
   const pendingLayout = useRef<{value: Layout; local: boolean} | null>(null);
+  const reading = useRef<AbortController | null>(null);
+  const [canRetryRead, setCanRetryRead] = useState(false);
   const [canRetryLayout, setCanRetryLayout] = useState(false);
   const [layoutWarning, setLayoutWarning] = useState('');
   const revisions = useRef(0);
@@ -198,9 +200,11 @@ export function useWorkspacePanels(authenticated: boolean) {
     pairing.current = new AbortController();
     function expire() {
       setLayoutWarning('');
+      setCanRetryRead(false);
       setCanRetryLayout(false);
       pairing.current?.abort();
       pairing.current = null;
+      reading.current = null;
       saving.current = false;
       pendingLayout.current = null;
       revisions.current++;
@@ -215,6 +219,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   async function saveRemote(value: Layout, local: boolean, retry = false) {
     if (!pairing.current) return;
     if (!retry) {
+      setCanRetryRead(false);
       setCanRetryLayout(false);
       if (!saving.current) setLayoutWarning('');
     }
@@ -255,20 +260,18 @@ export function useWorkspacePanels(authenticated: boolean) {
     }
     saving.current = false;
   }
-  useEffect(() => {
-    if (!authenticated || !pairing.current) return;
+  async function loadLayout(manual: boolean) {
+    if (!pairing.current || reading.current || saving.current) return;
     const {signal} = pairing.current;
     const revision = revisions.current;
-    let cancelled = false;
-    const stale = () => cancelled || signal.aborted || revision !== revisions.current;
-    function unavailable() {
-      if (!stale()) setLayoutWarning('Could not load the saved layout. Using the current panel settings.');
-    }
+    const stale = () => signal.aborted || revision !== revisions.current;
     const read = new AbortController();
+    reading.current = read;
     const cancelRead = () => read.abort();
     signal.addEventListener('abort', cancelRead, {once: true});
     const timeout = window.setTimeout(cancelRead, 15000);
-    api('/workspace-layout', {signal: read.signal}).then(value => {
+    try {
+      const value = await api('/workspace-layout', {signal: read.signal});
       if (stale()) return;
       const saved = readLayout(value);
       if (saved) {
@@ -276,19 +279,27 @@ export function useWorkspacePanels(authenticated: boolean) {
         setLayout(saved);
         saveLocal(saved);
       } else if (value === null) {
-        const local = readLocal();
+        // Only startup can migrate browser preferences into an empty workspace.
+        const local = !manual && readLocal();
         if (local) saveRemote(local, true);
       } else {
-        unavailable();
+        throw new Error('Invalid layout');
       }
-    }).catch(unavailable).finally(() => {
+      setCanRetryRead(false);
+      setLayoutWarning('');
+    } catch {
+      if (!stale()) {
+        setLayoutWarning('Could not load the saved layout. Using the current panel settings.');
+        setCanRetryRead(true);
+      }
+    } finally {
       window.clearTimeout(timeout);
       signal.removeEventListener('abort', cancelRead);
-    });
-    return () => {
-      cancelled = true;
-      cancelRead();
-    };
+      if (reading.current === read) reading.current = null;
+    }
+  }
+  useEffect(() => {
+    if (authenticated) void loadLayout(false);
   }, [authenticated]);
 
   function update(side: Side, panel: Panel) {
@@ -321,7 +332,8 @@ export function useWorkspacePanels(authenticated: boolean) {
   }
 
   return {
-    layoutWarning, canRetryLayout,
+    layoutWarning, canRetryLayout, canRetryRead,
+    retryRead: () => loadLayout(true),
     async retryLayout() {
       if (!canRetryLayout || saving.current || !pairing.current) return;
       const current = layoutRef.current;

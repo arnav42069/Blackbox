@@ -1233,9 +1233,10 @@ export function App() {
           <div class="draft-extras">
             {panels.layoutWarning && <div class="banner">
               <span role="status">{panels.layoutWarning}</span>
-              {panels.canRetryLayout && <RecoveryButton label="Retry layout save" recover={async event => {
+              {(panels.canRetryRead || panels.canRetryLayout) && <RecoveryButton
+                label={panels.canRetryRead ? 'Retry layout read' : 'Retry layout save'} recover={async event => {
                 const button = event.currentTarget as HTMLButtonElement;
-                await panels.retryLayout();
+                await (panels.canRetryRead ? panels.retryRead() : panels.retryLayout());
                 if (!button.isConnected && document.activeElement === document.body && paired()) resumeEditing(event);
               }}/>}
             </div>}
