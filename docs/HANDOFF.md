@@ -17,6 +17,12 @@ Earlier tests covered separate versions of the dialog.
 1. Run combined Settings and composition checks.
 2. Review results against startup and save behavior, leaving physical testing separate.
 
+## Phase 203 backlog — Independent concurrent checks
+
+Goal: stopping a model check must not cancel an independent Settings read. Both can run together and now use separate controllers.
+1. Exact prompt — Hold both mocked responses, stop waiting for the model, release the list and verify both status messages. Passed on 31b7dae with mocked requests.
+2. Verify the opposite ordering with a simulated read timeout while a model check remains pending. Confirm Stop waiting remains usable, retention edits persist and no write occurs.
+
 ## Phase 201 results
 
 Cover success and failure when a model check ends. All four browser cases passed on the 31b7dae frontend. The 52-case Settings and startup run also passed on the earlier timeout build.
