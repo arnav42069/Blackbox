@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 176 — Retire outdated layout warnings on new edits
-Issue: retire-outdated-layout-warnings-on-new-edits
+Phase: 177 — Recover saved layouts without reloading
+Issue: recover-saved-layouts-without-reloading
 Consecutive failures: 0
 Lease owner: 7831dd13-b8e8-47f5-a0be-933d49c6f3f0
 Lease expires UTC: 2026-12-16T11:50:33Z
 
 ## Next prompt
 
-Start with an unconfirmed save. Resize again while holding the second request. Remove the obsolete warning immediately, with no retry control until a new failure. Verify delayed status and no focus theft during manual retries.
+Add an explicit Retry layout read action after failed GET only. Preserve drafts and newer resizes, enforce read deadlines and never migrate or write on manual retry. Test failed GET then valid GET and a held response after resize.
 
-## Phase 176 backlog
+## Phase 177 backlog
 
-Goal: keep the notice accurate. A new edit hides the retry control but stale failure text currently remains until settlement, even when browser persistence changes.
-1. Clear the old failure when a fresh writer starts while preserving active delay information.
-2. Verify held writes, explicit retry focus change and expiry.
+Goal: restore saved panel preferences after a temporary read outage without reloading and risking a draft. The startup read notice currently offers no recovery.
+1. Separate read recovery from save retry, guard overlap and expiry.
+2. Verify keyboard use, no PUT on null retry, late reads and retained drafts.
+
+## Phase 176 results
+
+Remove stale warnings on a new resize while keeping delayed feedback. Build, 14 units, five browser checks including moved focus during retry and diff check passed.
 
 ## Phase 175 results
 

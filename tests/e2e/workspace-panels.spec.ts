@@ -785,3 +785,38 @@ test('retry layout save preserves the snapshot and blocks duplicate activation',
   await expect(input).toHaveValue('keep draft');
   expect(writes).toEqual([writes[0], writes[0]]);
 });
+
+test('a new resize retires an old warning and a retry respects moved focus', async ({page}) => {
+  await page.clock.install();
+  const gates: Array<() => void> = [];
+  const held = [0, 1].map(() => new Promise<void>(resolve => gates.push(resolve)));
+  let writes = 0;
+  await page.route('**/api/workspace-layout', async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    const index = ++writes;
+    if (index > 1) await held[index - 2];
+    return route.fulfill(index < 3 ? {status: 500, json: {}} : {json: route.request().postDataJSON()});
+  });
+  const grip = page.getByRole('separator', {name: 'Resize Sessions'});
+  const retry = page.getByRole('button', {name: 'Retry layout save'});
+  const other = page.getByRole('separator', {name: 'Resize Live Activity'});
+  try {
+    await grip.press('ArrowRight');
+    await expect(retry).toBeVisible();
+    await grip.press('ArrowRight');
+    await expect.poll(() => writes).toBe(2);
+    await expect(retry).toHaveCount(0);
+    await expect(page.getByText(/Server save unconfirmed/)).toHaveCount(0);
+    await page.clock.fastForward(16000);
+    await expect(page.getByText(/Layout save is taking longer/)).toBeVisible();
+    gates[0]();
+    await retry.press('Enter');
+    await expect.poll(() => writes).toBe(3);
+    await other.focus();
+  } finally {
+    gates.forEach(release => release());
+  }
+  await expect(retry).toHaveCount(0);
+  await expect(other).toBeFocused();
+  expect(writes).toBe(3);
+});

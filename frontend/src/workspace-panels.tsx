@@ -214,7 +214,10 @@ export function useWorkspacePanels(authenticated: boolean) {
 
   async function saveRemote(value: Layout, local: boolean, retry = false) {
     if (!pairing.current) return;
-    if (!retry) setCanRetryLayout(false);
+    if (!retry) {
+      setCanRetryLayout(false);
+      if (!saving.current) setLayoutWarning('');
+    }
     // Every update includes both panels, so only the latest waiting snapshot matters.
     pendingLayout.current = {value, local};
     if (saving.current) return;
