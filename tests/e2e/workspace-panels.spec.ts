@@ -367,3 +367,19 @@ test('narrowing a docked activity panel leaves approval pending', async ({page})
   await expect(opener).toBeFocused();
   await expect(page.getByRole('button', {name: 'Awaiting approval'})).toBeVisible();
 });
+
+for (const side of ['sessions', 'activity']) {
+  test('widening restores the removed edge opener to the toolbar for ' + side, async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const edge = page.locator('#open-' + side + '-edge');
+    await edge.focus();
+    await expect(edge).toBeFocused();
+    await page.setViewportSize({width: 430, height: 844});
+    await expect(edge).toBeFocused();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(edge).toHaveCount(0);
+    const toggle = page.locator('.panel-toggle[aria-controls="workspace-' + side + '"]');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+}

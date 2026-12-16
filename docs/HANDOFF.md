@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 158 — Retain focus when panel openers unmount
-Issue: retain-focus-when-panel-openers-unmount
+Phase: 159 — Choose visible panel controls at tablet widths
+Issue: choose-visible-panel-controls-at-tablet-widths
 Consecutive failures: 0
 Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
 Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
-Focus each edge opener at 390px, widen to 1440px and verify focus reaches its visible toolbar toggle. Preserve focus when the edge remains mounted.
+Test desktop activity focus narrowing to 844px, phone edge moving to tablet, and both toolbar toggles narrowing to phone. Restore only when the focused control becomes hidden.
 
-## Phase 158 backlog
+## Phase 159 backlog
 
-Goal: keep keyboard navigation usable as drawers dock. Independent review found PanelEdge removes the focused button on expansion.
-1. Capture opener identity before viewport updates.
-2. Verify both panels, composer focus and Escape.
+Goal: keep panel access on tablet. At 720–1099px CSS hides the activity edge and shows its toolbar toggle even though activity is a drawer.
+1. Share visible trigger lookup for drawer dismissal and responsive focus recovery.
+2. Verify desktop, tablet and phone transitions and pending approval isolation.
+
+## Phase 158 results
+
+Restore toolbar focus when widening removes a focused edge opener. Build, 14 units, 8 responsive browser checks and diff check passed.
 
 ## Phase 157 results
 

@@ -89,6 +89,7 @@ export function useWorkspacePanels(authenticated: boolean) {
   const panes = useRef<HTMLDivElement>(null);
   const widths = fit(layout, viewport);
   const lastPanelFocus = useRef<HTMLElement | null>(null);
+  const resizingEdge = useRef<HTMLButtonElement | null>(null);
   const previousViewport = useRef(viewport);
   const opener = useRef<{ side: Side; trigger: HTMLElement } | null>(null);
 
@@ -135,8 +136,20 @@ export function useWorkspacePanels(authenticated: boolean) {
   useLayoutEffect(() => {
     const before = previousViewport.current;
     previousViewport.current = viewport;
+    const edge = resizingEdge.current;
+    resizingEdge.current = null;
+    if (drawer || document.querySelector('[role="dialog"]')) return;
+    if (edge && !edge.isConnected && document.activeElement === document.body) {
+      const side = sides.find(side => edge.id === `open-${side}-edge`);
+      if (side && !docked(side, before) && docked(side, viewport)) {
+        panes.current?.closest('.workbench')?.querySelector<HTMLButtonElement>(
+          `.panel-toggle[aria-controls="workspace-${side}"]`,
+        )?.focus({preventScroll: true});
+      }
+      return;
+    }
     const focused = lastPanelFocus.current;
-    if (!focused?.isConnected || drawer || document.querySelector('[role="dialog"]')) return;
+    if (!focused?.isConnected) return;
     if (document.activeElement !== document.body && document.activeElement !== focused) return;
     for (const side of sides) {
       if (docked(side, before) && !docked(side, viewport) && focused.closest(`#workspace-${side}`)) {
@@ -146,7 +159,12 @@ export function useWorkspacePanels(authenticated: boolean) {
   }, [viewport]);
 
   useEffect(() => {
-    const resize = () => setViewport(document.documentElement.clientWidth);
+    const resize = () => {
+      // PanelEdge can unmount during the next render.
+      const active = document.activeElement;
+      resizingEdge.current = active instanceof HTMLButtonElement && active.matches('.panel-edge-open') ? active : null;
+      setViewport(document.documentElement.clientWidth);
+    };
     const media = sides.map(side => matchMedia('(min-width:' + limits[side].dockAt + 'px)'));
     media.forEach(query => query.addEventListener('change', resize));
     resize();
