@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 157 — Recover keyboard focus on responsive panel changes
 Issue: recover-keyboard-focus-on-responsive-panel-changes
 Consecutive failures: 1
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 025c3140-10b9-42a8-9d57-b5829b4154dd
+Lease expires UTC: 2026-12-16T11:30:10Z
 
 ## Next prompt
 
