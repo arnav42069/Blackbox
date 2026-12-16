@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 108 — Preserve new attachments after confirmation
 Issue: draft-preview-receipt
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: 03229ce1-eee4-43ee-bb00-0beca5eed8f2
+Lease expires UTC: 2026-12-16T01:00:22Z
 
 ## Next prompt
 
