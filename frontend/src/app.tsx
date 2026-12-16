@@ -708,7 +708,9 @@ export function App() {
           return;
         }
         readingSessions = true;
-        const list=await loadSessions({controller: startup, requireRows: sessions.length > 0});
+        const list=await loadSessions({
+          controller: startup, requireRows: sessions.length > 0, createdID: createdListIssue?.id
+        });
         if(disposed || !list || navigation !== navigationRevision.current)return;
         applySessionList(list);
         if(list.length) await select(list[0].id,{propagate:true, controller:startup});

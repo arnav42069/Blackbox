@@ -273,3 +273,42 @@ test('late reconnect configuration cannot replace a newer confirmed preference',
   await expect(main).toHaveClass(/effects/);
   expect(writes).toBe(1);
 });
+
+test('partial reconnect list cannot hide a confirmed fallback session', async ({page}) => {
+  let lists = 0;
+  let posts = 0;
+  let prior: unknown[] = [];
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      return route.continue();
+    }
+    switch (++lists) {
+      case 1:
+        prior = await (await route.fetch()).json();
+        return route.fulfill({json: []});
+      case 2:
+        return route.fulfill({status: 503, json: {detail: 'List unavailable'}});
+      case 3:
+        return route.fulfill({json: prior});
+      default:
+        return route.continue();
+    }
+  });
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({status: 503, json: {detail: 'Detail unavailable'}}), {times: 1});
+  await page.reload();
+  const retry = page.getByRole('button', {name: 'Reconnect workspace'});
+  const rows = page.locator('.session-row');
+  await expect(retry).toBeVisible();
+  expect(prior.length).toBeGreaterThan(0);
+  await expect(rows).toHaveCount(1);
+  await retry.click();
+  await expect(page.getByText(/session list is out of date/i)).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await retry.click();
+  await expect(rows).toHaveCount(prior.length + 1);
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(retry).toHaveCount(0);
+  expect(posts).toBe(1);
+});
