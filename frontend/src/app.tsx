@@ -574,7 +574,7 @@ export function App() {
   function applySessionList(list: any[]) {
     for (const row of list) unlistedSessions.current.delete(row.id);
     const missing = Array.from(unlistedSessions.current.values()).reverse();
-    setSessions(missing.length ? [...missing, ...list] : list);
+    setSessions(missing.length ? [...missing, ...list].slice(0, 200) : list);
     setListReadError('');
     setCreatedListIssue(issue => issue && list.some(row => row.id === issue.id) ? null : issue);
   }
@@ -670,13 +670,18 @@ export function App() {
       confirmed = true;
       if (creatingRef.current !== request) return;
       if (propagate) startupSessionID.current = session.id;
+      // A newer list may replace the creation read before it settles.
+      unlistedSessions.current.set(session.id, session);
       try {
         await refreshSessions({createdID: session.id});
+        if (unlistedSessions.current.has(session.id)) {
+          throw new Error('The latest session list has not confirmed the saved row.');
+        }
       }catch(e){
         // The POST succeeded. Keep its saved row reachable without retrying the write.
         if (creatingRef.current !== request) return;
         if(!paired())throw e;
-        unlistedSessions.current.set(session.id, session);
+        if (!unlistedSessions.current.has(session.id)) return;
         setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
         setCreatedListIssue({id: session.id, message: String(e)});
       }

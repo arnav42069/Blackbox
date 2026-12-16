@@ -537,3 +537,95 @@ test('a partial saved session check retains an unopened confirmed row', async ({
   await expect(rows).toHaveCount(count + 1);
   expect([posts, reads]).toEqual([2, 3]);
 });
+
+test('superseded creation refresh retains the saved row through detail failure', async ({page}) => {
+  const rows = page.locator('.session-row');
+  const count = await rows.count();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let id = '';
+  let posts = 0;
+  let reads = 0;
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      const receipt = await route.fetch();
+      id = (await receipt.json()).id;
+      return route.fulfill({response: receipt});
+    }
+    if (++reads === 1) {
+      await held;
+      return route.continue();
+    }
+    if (reads === 2) {
+      const list = await (await route.fetch()).json();
+      return route.fulfill({json: list.filter((row: {id: string}) => row.id !== id)});
+    }
+    await route.continue();
+  });
+  await page.route('**/api/sessions/*/messages', route =>
+    route.fulfill({json: {run_id: 'confirmed'}}));
+  try {
+    await page.getByRole('button', {name: '+ New session'}).click();
+    await expect.poll(() => reads).toBe(1);
+    await page.route('**/api/sessions/' + id, route =>
+      route.fulfill({status: 503, json: {detail: 'New detail unavailable'}}), {times: 1});
+    const input = page.getByLabel('Message', {exact: true});
+    await input.fill('fixture');
+    await page.getByRole('button', {name: 'RUN', exact: true}).click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(input).toBeEditable();
+  } finally {
+    release();
+  }
+  await expect(page.getByText(/New detail unavailable/)).toBeVisible();
+  await expect(rows).toHaveCount(count + 1, {timeout: 2000});
+  await page.getByRole('button', {name: 'Refresh session list', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Refresh session list', exact: true})).toHaveCount(0);
+  await expect(rows).toHaveCount(count + 1);
+  await rows.first().click();
+  await expect(rows.first()).toHaveClass(/active/);
+  expect([reads, posts]).toEqual([3, 1]);
+});
+
+test('full lists retain an unlisted session until explicit deletion', async ({page}) => {
+  const rows = page.locator('.session-row');
+  let id = '';
+  let reads = 0;
+  let posts = 0;
+  let deletes = 0;
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      const receipt = await route.fetch();
+      id = (await receipt.json()).id;
+      return route.fulfill({response: receipt});
+    }
+    if (++reads === 1) return route.fulfill({status: 503, json: {detail: 'Offline'}});
+    const list = await (await route.fetch()).json();
+    const prior = list.filter((row: {id: string}) => row.id !== id);
+    while (prior.length < 200) prior.push({...prior[0], id: 'fixture-' + prior.length, title: 'Extra row'});
+    await route.fulfill({json: prior});
+  });
+  await page.getByRole('button', {name: '+ New session'}).click();
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(page.getByText(/Session created\. Could not refresh/)).toBeVisible();
+  await page.route('**/api/sessions/*/messages', route => route.fulfill({json: {run_id: 'confirmed'}}));
+  await page.getByLabel('Message', {exact: true}).fill('fixture');
+  await page.getByRole('button', {name: 'RUN', exact: true}).click();
+  await expect(rows).toHaveCount(200);
+  await expect(rows.first()).toHaveClass(/active/);
+  await page.route('**/api/sessions/' + id, route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    deletes++;
+    return route.fulfill({json: {ok: true}});
+  });
+  await page.getByRole('button', {name: 'Session tools'}).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', {name: 'Delete session'}).click();
+  await expect.poll(() => reads).toBe(3);
+  await expect(rows.first()).toHaveClass(/active/);
+  await expect(rows).toHaveCount(200);
+  await expect(page.getByText(/Session created\. Could not refresh/)).toHaveCount(0);
+  expect([posts, deletes]).toEqual([1, 1]);
+});
