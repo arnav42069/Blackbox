@@ -7,6 +7,8 @@ Consecutive failures: 0
 Lease owner: 0b440bc7-dde5-4b74-b1fc-7a37c32650bb
 Lease expires UTC: 2026-12-16T01:30:09Z
 
+Phase 129 in progress. Shared GET deadline and keyboard fixture in local testing with combined preference suites. No milestone claimed yet.
+
 ## Next prompt
 
 Hold the initial GET /config using a browser fixture and advance the clock. Bound the read, offer Reconnect workspace and verify no automatic creation occurs before valid configuration and list reads.
