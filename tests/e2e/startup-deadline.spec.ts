@@ -629,3 +629,39 @@ test('full lists retain an unlisted session until explicit deletion', async ({pa
   await expect(page.getByText(/Session created\. Could not refresh/)).toHaveCount(0);
   expect([posts, deletes]).toEqual([1, 1]);
 });
+
+test('active tail row stays reachable when a confirmed fallback fills the list', async ({page}) => {
+  let reads = 0;
+  let created = '';
+  await page.route('**/api/sessions', async route => {
+    if (route.request().method() === 'POST') {
+      const response = await route.fetch();
+      created = (await response.json()).id;
+      return route.fulfill({response});
+    }
+    if (++reads === 2) return route.fulfill({status: 503, json: {detail: 'List offline'}});
+    const rows = (await (await route.fetch()).json()).filter((r: {id: string}) => r.id !== created);
+    const filler = Array.from({length: 198}, (_, i) => ({...rows[0], id: 'extra-' + i, title: 'row-' + reads + '-' + i}));
+    await route.fulfill({json: [rows[0], ...filler, rows[1]]});
+  });
+  await page.reload();
+  const rows = page.locator('.session-row');
+  await expect(rows).toHaveCount(200);
+  await rows.last().click();
+  await expect(rows.last()).toHaveClass(/active/);
+  const input = page.getByLabel('Message', {exact: true});
+  await input.fill('tail draft');
+  await page.route('**/api/sessions/*', route =>
+    route.fulfill({status: 503, json: {detail: 'Detail offline'}}), {times: 1});
+  await page.getByRole('button', {name: '+ New session'}).click();
+  await expect(page.getByText(/Detail offline/)).toBeVisible();
+  await expect(rows.last()).toHaveClass(/active/);
+  await expect(input).toHaveValue('tail draft');
+  await page.route('**/api/sessions/*/messages', route => route.fulfill({json: {run_id: 'confirmed'}}));
+  await page.getByRole('button', {name: 'RUN', exact: true}).click();
+  await expect(rows.nth(2)).toContainText('row-3-0');
+  await expect(rows).toHaveCount(200);
+  await expect(rows.last()).toHaveClass(/active/);
+  await rows.first().click();
+  await expect(rows.first()).toHaveClass(/active/);
+});

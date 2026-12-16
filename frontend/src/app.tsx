@@ -571,10 +571,18 @@ export function App() {
     // Superseded responses must not be mistaken for an empty workspace.
     return undefined;
   }
+  function visibleSessions(rows: any[], activeID: string | undefined | null) {
+    const limit = 200;
+    if (rows.length <= limit) return rows;
+    const visible = rows.slice(0, limit);
+    const activeIndex = rows.findIndex(row => row.id === activeID);
+    if (activeIndex >= limit) visible[limit - 1] = rows[activeIndex];
+    return visible;
+  }
   function applySessionList(list: any[]) {
     for (const row of list) unlistedSessions.current.delete(row.id);
     const missing = Array.from(unlistedSessions.current.values()).reverse();
-    setSessions(missing.length ? [...missing, ...list].slice(0, 200) : list);
+    setSessions(visibleSessions([...missing, ...list], currentID.current));
     setListReadError('');
     setCreatedListIssue(issue => issue && list.some(row => row.id === issue.id) ? null : issue);
   }
@@ -682,7 +690,7 @@ export function App() {
         if (creatingRef.current !== request) return;
         if(!paired())throw e;
         if (!unlistedSessions.current.has(session.id)) return;
-        setSessions(old=>[session,...old.filter(row=>row.id!==session.id)].slice(0,200));
+        setSessions(old=>visibleSessions([session,...old.filter(row=>row.id!==session.id)], currentID.current));
         setCreatedListIssue({id: session.id, message: String(e)});
       }
       if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
