@@ -41,6 +41,18 @@ function attachmentError(file: File, count: number): InputError | null {
   return null;
 }
 
+async function readWorkspace(path: string, controller = new AbortController()) {
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    return await api(path, {signal: controller.signal});
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Workspace read timed out. Please try again.');
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 async function readSession(sid: string, signal?: AbortSignal) {
   const snapshot = await api(`/sessions/${sid}`, { signal });
   if (snapshot?.id !== sid || !Array.isArray(snapshot.events) || !Array.isArray(snapshot.messages)) {
@@ -196,10 +208,9 @@ export function App() {
     const retryButton = event?.detail === 0 ? event.currentTarget : null;
     preferenceRead.current = request;
     setCheckingPreferences(true);
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
+
     try {
-      const latest = await api('/config', {signal: controller.signal});
+      const latest = await readWorkspace('/config');
       if (preferenceRead.current !== request) return;
       if (!validPreferences(latest)) throw new Error('Invalid preferences.');
       setPrefs(latest);
@@ -218,7 +229,6 @@ export function App() {
         setPreferenceError('Could not verify current settings. Check again before editing.');
       }
     } finally {
-      window.clearTimeout(timeout);
       if (preferenceRead.current === request) {
         setDisableConfirmed(false);
         preferenceRead.current = null;
@@ -663,11 +673,12 @@ export function App() {
   useEffect(()=>{
     if(!authenticated)return;
     let disposed=false;
+    const startup = new AbortController();
     setCheckingCatalog(true);
     setStartingWorkspace(true);
     (async()=>{
       try {
-        const config=await api('/config');
+        const config=await readWorkspace('/config', startup);
         if(disposed)return;
         if (!validPreferences(config)) throw new Error('Invalid preferences from GET /api/config. Reconnect to try again.');
         setPrefs(config);
@@ -688,7 +699,7 @@ export function App() {
         }
       }
     })();
-    return ()=>{disposed=true;};
+    return ()=>{disposed=true; startup.abort();};
   },[authenticated,startupGeneration]);
   useEffect(()=>{
     if(!authenticated)return;
