@@ -257,6 +257,7 @@ export function App() {
       setPendingModels({});
       setModelError('');
       // Reopening after pairing is not a refresh of the current draft.
+      clearImages();
       clearExport();
       currentID.current='';
       creatingRef.current = null;

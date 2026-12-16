@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from './helpers';
+import { test, expect, rePairFixture } from './helpers';
 
 const image = {
   name: 'draft.png', mimeType: 'image/png',
@@ -798,27 +798,67 @@ for (const confirmed of [true, false]) {
         { status: 409, json: { detail: 'Fixture rejected' } });
     });
     const input = page.getByLabel('Message', { exact: true });
-    const later = page.getByAltText('Preview later.png');
+    const later = page.locator('.attachment img').last();
+    let retained: string | null = null;
     try {
       await input.evaluate((node: HTMLTextAreaElement, png) => {
         node.form!.requestSubmit();
         const data = new DataTransfer();
         const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
-        data.items.add(new File([bytes], 'later.png', { type: 'image/png' }));
+        data.items.add(new File([bytes], 'draft.png', { type: 'image/png' }));
         node.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
       }, image.buffer.toString('base64'));
-      await expect(later).toBeVisible();
+      await expect(page.locator('.attachment img')).toHaveCount(2);
+      retained = await later.getAttribute('src');
+      expect(retained).not.toBe(original);
       await expect.poll(() => files).toEqual(['draft.png']);
     } finally {
       release();
     }
     await expect(input).toBeEditable();
     await expect(later).toBeVisible({ timeout: 1500 });
-    await expect(first).toHaveCount(confirmed ? 0 : 1);
+    await expect(page.locator('.attachment img')).toHaveCount(confirmed ? 1 : 2);
+    await expect(later).toHaveAttribute('src', retained!);
     expect(await revoked.jsonValue()).toEqual(confirmed ? [original] : []);
-    const retained = await later.getAttribute('src');
     await page.getByRole('button', { name: '+ New session' }).click();
     await expect(later).toHaveCount(0);
     expect(await revoked.jsonValue()).toEqual([original, retained]);
   });
 }
+
+test('pairing expiry releases unsent URLs before a same-name replacement', async ({ page }) => {
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('session draft');
+  const original = await (await attach(page)).getAttribute('src');
+  const readable = (url: string) => page.evaluate(async value => {
+    const preview = new Image();
+    preview.src = value;
+    try { await preview.decode(); return true; } catch { return false; }
+  }, url);
+  expect(await readable(original!)).toBe(true);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/sessions/*/messages', async route => {
+    await held;
+    await route.fulfill({ json: { run_id: 'fixture' } });
+  });
+  const settled = page.waitForResponse('**/api/sessions/*/messages');
+  let replacement: string | null = null;
+  try {
+    await page.getByRole('button', { name: 'RUN', exact: true }).click();
+    await expect(input).toBeDisabled();
+    await page.route('**/api/sessions/*', route => route.fulfill({ status: 401, json: { detail: 'Pair again' } }), { times: 1 });
+    await page.locator('.session-row.active').click();
+    await expect(page.getByRole('alert')).toContainText('Pairing expired');
+    expect(await readable(original!)).toBe(false);
+    await rePairFixture(page);
+    await expect(page.locator('.attachment')).toHaveCount(0);
+    await expect(input).toHaveValue('session draft');
+    replacement = await (await attach(page)).getAttribute('src');
+  } finally {
+    release();
+  }
+  await (await settled).finished();
+  await expect(page.getByAltText('Preview draft.png')).toHaveAttribute('src', replacement!);
+  expect(await readable(replacement!)).toBe(true);
+});
