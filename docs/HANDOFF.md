@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 127 — Preserve keyboard focus after preference recovery
-Issue: preference-retry-focus
+Phase: 128 — Bound stalled preference verification
+Issue: preference-read-timeout
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
 ## Next prompt
 
-Use keyboard recovery after a failed preference check. Restore focus to Settings on success only if focus remained on the disappearing retry action.
+Hold a preference reconciliation GET indefinitely. Abort only that read after 15 seconds and test retry availability, unchanged write count and late response isolation.
 
-## Phase 127 backlog
+## Phase 128 backlog
 
-Goal: keyboard users can resume editing without losing their place. The successful retry currently removes the focused button.
-1. Guard focus transfer by input method and current focus.
-2. Test retained focus, navigation away and duplicate activation.
+Goal: avoid locking Settings indefinitely when a read never returns. The API request has no default timeout.
+1. Bound the verification read with a cancellable timer and clear it on completion.
+2. Test recovery and ignore late results. Leave writes and pairing behavior intact.
+
+## Phase 127 results
+
+Done in d9c3df0. Retry focus returns to Settings when appropriate and stays on Activity after navigation.
 
 ## Phase 126 results
 
@@ -516,6 +520,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code d9c3df0. Build, 14 unit tests and four focused browser cases passed. git diff --cached --check passed.
 
 Last verified code 84acb6d. Build, 14 unit tests and all 19 preference and Settings transport browser tests passed. git diff --cached --check passed.
 
