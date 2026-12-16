@@ -200,7 +200,9 @@ export function App() {
       if (preferenceRead.current !== request) return;
       if (!validPreferences(latest)) throw new Error('Invalid preferences.');
       setPrefs(latest);
-      if (!latest.ez) setDisableError('');
+      setDisableError(latest.ez
+        ? 'EZ mode is still enabled. Use Disable EZ mode again to turn it off.'
+        : '');
       needsPreferenceRead.current = false;
       setPreferenceError('');
     } catch {
@@ -265,7 +267,10 @@ export function App() {
           fields.some(key => !Object.prototype.hasOwnProperty.call(confirmed, key) || confirmed[key] !== value[key])) {
         throw new Error('Could not confirm saved settings. Delivery is uncertain. Reload to check before retrying.');
       }
-      if (!needsPreferenceRead.current) setPrefs(confirmed);
+      if (!needsPreferenceRead.current) {
+        setPrefs(confirmed);
+        if (!confirmed.ez) setDisableError('');
+      }
       setDialog(current => current === 'settings' ? '' : current);
     } catch (error) {
       if (settingsRequest.current === request) setSettingsError(String(error));

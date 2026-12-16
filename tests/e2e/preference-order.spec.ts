@@ -1,6 +1,6 @@
 import {test, expect} from './helpers';
 
-for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
+for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed', 'conflict', 'retry conflict']) {
   test('overlapping preferences with final response ' + last, async ({page}) => {
     let prefs: any;
     let reads = 0;
@@ -13,7 +13,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
         reads++;
         if (reads === 2) {
           if (last === 'expired') return route.fulfill({status: 401, json: {detail: 'Pair again'}});
-          if (last === 'offline') return route.abort('connectionreset');
+          if (last === 'offline' || last === 'retry conflict') return route.abort('connectionreset');
           if (last === 'malformed') return route.fulfill({json: {ez: false}});
         }
         if (!prefs) prefs = {...await (await route.fetch()).json(), ez: true, visual_effects: false};
@@ -28,7 +28,7 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
       disables++;
       expect(route.request().postDataJSON()).toEqual({enabled: false});
       const receipt = {...prefs, ez: false, visual_effects: last === 'settings'};
-      prefs = {...receipt, visual_effects: true};
+      prefs = {...receipt, visual_effects: true, ez: disables === 1 && last.endsWith('conflict')};
       if (last === 'disable') await page.getByText('Saving settings…', {exact: true}).waitFor({state:'hidden'});
       return route.fulfill({json: receipt});
     });
@@ -56,6 +56,19 @@ for (const last of ['settings', 'disable', 'offline', 'expired', 'malformed']) {
       }
     } finally {
       release();
+    }
+    if (last.endsWith('conflict')) {
+      if (last === 'retry conflict') await page.getByRole('button', {name: 'Check current settings'}).click();
+      const warning = page.getByText(/EZ mode is still enabled/);
+      await expect(warning).toBeVisible();
+      await expect(disable).toBeEnabled();
+      expect(disables).toBe(1);
+      await disable.click();
+      await expect(disable).toHaveCount(0);
+      await expect(warning).toHaveCount(0);
+      expect([saves, disables]).toEqual([1, 2]);
+      expect(reads).toBe(last === 'retry conflict' ? 3 : 2);
+      return;
     }
     if (last === 'expired') {
       await expect(page.locator('.pair-screen')).toBeVisible();
