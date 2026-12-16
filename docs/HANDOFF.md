@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 123 — Retry preference verification without resubmitting changes
-Issue: preference-read-retry
+Phase: 124 — Prevent duplicate disable submissions during verification
+Issue: duplicate-disable
 Consecutive failures: 0
 Lease owner: 310eb9b8-98e9-4291-b9d3-a3f7ff96b597
 Lease expires UTC: 2026-12-16T01:20:01Z
 
 ## Next prompt
 
-Offer a read-only retry after an offline or malformed verification. Double activate and assert one extra GET, no PATCH and Settings restored.
+Hold Settings after a confirmed disable, activate disable again by keyboard, and ensure only one disable PATCH runs. Restore access if verification fails.
 
-## Phase 123 backlog
+## Phase 124 backlog
 
-Goal: recover without reloading and losing drafts. Failed checks currently require a reload.
-1. Add guarded read recovery and test offline and malformed results.
-2. Follow up on independent review of repeated disable during reconciliation. Preserve disable access on failure.
+Goal: avoid duplicate requests that invalidate a pending read. Independent review found the header unlocks before verification.
+1. Announce verification after confirmation and guard repeated activation.
+2. Check both orders, failure recovery and pairing expiry.
+
+## Phase 123 results
+
+Done in 409c5c0. Offline and invalid verification results can now be rechecked without reloading. Double activation made one GET with no repeat writes.
 
 ## Phase 122 results
 
@@ -500,6 +504,8 @@ Goal — make every command listed by /history resolve to its displayed session 
 - Release sign-off for 557b793 remains with the user. Seven earlier planning failures remain unresolved. Keep the release on hold and leave offensive work outside scope. No merge or deployment is authorized.
 
 ## Recovery
+
+Last verified code 409c5c0. Build, 14 unit and five preference browser tests passed. git diff --cached --check passed.
 
 Last verified code 8a852cc. Build, 14 unit tests and five preference browser cases passed. Earlier seven-case batch included re-pairing and pending saves. git diff --cached --check passed.
 
