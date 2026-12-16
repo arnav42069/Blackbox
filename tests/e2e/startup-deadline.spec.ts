@@ -367,6 +367,12 @@ for (const dismiss of [false, true]) {
       await retry.press('Enter');
       await expect(page.getByLabel('Message', {exact: true})).toBeFocused();
     } else {
+      await page.getByRole('button', {name: 'Check saved sessions'}).press('Enter');
+      await expect(page.getByText(/Session list refreshed/)).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(warning).toBeVisible();
+      await expect(page.locator('.session-row.active')).toHaveCount(0);
+      expect(posts).toBe(1);
       await add.click();
     }
     await expect(page.locator('.session-row.active')).toHaveCount(1);

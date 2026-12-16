@@ -18,6 +18,8 @@ type InputError={kind:'file'|'count'|'paste',message:string};
 
 // Check the shape used by the editor before allowing a full preferences write.
 // The server remains responsible for value limits and policy.
+const emptyReconnectMessage = 'No sessions appeared in this check. Reconnect to check again before creating another session.';
+
 function validPreferences(value: any): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return typeof value.model === 'string' && value.model.length > 0 &&
@@ -159,6 +161,7 @@ export function App() {
         throw new Error('The active session is missing from the list.');
       }
       applySessionList(list);
+      if (list.length) setStartupError(previous => previous === emptyReconnectMessage ? '' : previous);
       setCheckResult(list.length
         ? 'Session list refreshed. Review Sessions before creating another session.'
         : 'No saved sessions appeared in this check. Check again before creating another session.');
@@ -723,7 +726,7 @@ export function App() {
         applySessionList(list);
         if(list.length) await select(recoveryID ?? list[0].id,{propagate:true, controller:startup});
         else if (!creationAttempted.current) await create(true);
-        else setStartupError('No sessions appeared in this check. Reconnect to check again before creating another session.');
+        else setStartupError(emptyReconnectMessage);
       } catch (error) {
         if (disposed) return;
         setCheckingCatalog(false);
