@@ -527,8 +527,10 @@ export function App() {
     creatingRef.current = request;
     setCreating(true);
     selectionRequest.current=request;
+    let confirmed = false;
     try {
       const session = await createSession();
+      confirmed = true;
       if (creatingRef.current !== request) return;
       try {
         await refreshSessions({createdID: session.id});
@@ -542,7 +544,12 @@ export function App() {
       if(selectionRequest.current===request)await select(session.id,{propagate,created:true});
     }catch(e){
       if (creatingRef.current !== request) return;
-      if(propagate)throw e;
+      if (propagate && confirmed) throw e;
+      if (propagate) {
+        // Reconnecting an empty workspace would submit another creation request.
+        setStartupError('');
+        focusAfterRetry.current = false;
+      }
       if (selectionRequest.current === request) panels.closeDrawer('sessions');
       showCreationError(String(e));
     }finally{

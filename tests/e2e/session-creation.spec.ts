@@ -521,3 +521,28 @@ test('saved session check cannot interrupt a pending creation refresh', async ({
   expect(reads).toBe(1);
   expect(posts).toBe(2);
 });
+
+for (const reconnect of [false, true]) {
+  test('lost automatic creation response on ' + (reconnect ? 'reconnect' : 'startup') + ' offers only read recovery', async ({ page }) => {
+    let posts = 0;
+    let reads = 0;
+    await page.route('**/api/sessions', async route => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        return route.abort('connectionreset');
+      }
+      if (reconnect && reads++ === 0) return route.fulfill({ status: 503, json: { detail: 'Offline' } });
+      return route.fulfill({ json: [] });
+    });
+    await page.reload();
+    const retry = page.getByRole('button', { name: 'Reconnect workspace' });
+    if (reconnect) await retry.press('Enter');
+    const check = page.getByRole('button', { name: 'Check saved sessions' });
+    await expect(check).toBeEnabled();
+    await expect(retry).toHaveCount(0);
+    await check.press('Enter');
+    await expect(page.getByText(/Session list refreshed/)).toBeVisible();
+    await expect(page.getByText(/Delivery is uncertain/)).toBeVisible();
+    expect(posts).toBe(1);
+  });
+}
