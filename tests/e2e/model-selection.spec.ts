@@ -718,3 +718,37 @@ test('a nonempty catalog missing the saved model blocks submission until refresh
   await expect(composer).toHaveValue('wait for my saved model');
   expect(writes).toBe(0);
 });
+
+for (const outcome of ['offline', 'empty', 'moved']) {
+  test('keyboard catalog replacement focus ' + outcome, async ({page}) => {
+    let reads = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/preflight', async route => {
+      if (++reads !== 2) return route.continue();
+      await held;
+      if (outcome === 'empty') return route.continue();
+      return route.fulfill({json:{conversation_protocol:1, ollama:{connected:false, message:'Offline'}}});
+    });
+    await page.route('**/api/models', route => {
+      if (reads === 1) return route.fulfill({json:[{name:'other'}]});
+      if (reads === 2) return route.fulfill({json:[]});
+      return route.continue();
+    });
+    await page.reload();
+    const input = page.getByLabel('Message', {exact:true});
+    await input.fill('keep my draft');
+    try {
+      await page.getByRole('button', {name:'Refresh models'}).press('Enter');
+      await expect.poll(() => reads).toBe(2);
+      if (outcome === 'moved') await input.focus();
+    } finally { release(); }
+    const retry = page.getByRole('button', {name:'Retry connection'});
+    await expect(retry).toBeVisible();
+    await expect(outcome === 'moved' ? input : retry).toBeFocused();
+    await retry.press('Enter');
+    await expect(page.getByLabel('Model', {exact:true})).toBeFocused();
+    await expect(input).toHaveValue('keep my draft');
+    expect(reads).toBe(3);
+  });
+}

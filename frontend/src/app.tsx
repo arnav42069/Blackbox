@@ -77,7 +77,7 @@ async function readSession(sid: string, options: {signal?: AbortSignal; controll
   return snapshot;
 }
 
-function RecoveryButton({ label, recover, disabled = false }: { label: string; disabled?: boolean; recover: (event: MouseEvent) => Promise<void> }) {
+function RecoveryButton({ label, recover, buttonRef, disabled = false }: { buttonRef?: { current: HTMLButtonElement | null }; label: string; disabled?: boolean; recover: (event: MouseEvent) => Promise<void> }) {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   async function activate(event: MouseEvent) {
@@ -91,7 +91,7 @@ function RecoveryButton({ label, recover, disabled = false }: { label: string; d
       setBusy(false);
     }
   }
-  return <button type="button" aria-disabled={disabled || busy} aria-busy={busy} onClick={activate}>{label}</button>;
+  return <button type="button" ref={buttonRef} aria-disabled={disabled || busy} aria-busy={busy} onClick={activate}>{label}</button>;
 }
 
 function useSessionPending(id?: string) {
@@ -241,6 +241,7 @@ export function App() {
   const catalogRequest = useRef<symbol | null>(null);
   const pairingRevision = useRef(0);
   const [pendingModels, setPendingModels] = useState<Record<string, string>>({});
+  const retryConnection = useRef<HTMLButtonElement>(null);
   const modelSelect = useRef<HTMLSelectElement>(null);
   const [modelError, setModelError] = useState('');
   const pendingModel = current && pendingModels[current.id];
@@ -532,7 +533,7 @@ export function App() {
     requestAnimationFrame(() => {
       if (revision !== pairingRevision.current || sid !== currentID.current ||
           button.isConnected || document.activeElement !== document.body) return;
-      modelSelect.current?.focus();
+      (retryConnection.current ?? modelSelect.current)?.focus();
     });
   }
   async function refreshModels(controller = new AbortController()){
@@ -1249,7 +1250,7 @@ export function App() {
             {connected ? <>No models are installed. Install a model, then retry the connection.
               <p><code>ollama pull qwen3.5:4b</code></p></>
               : <>{connection.message}{!connection.reachable && !/ollama +serve/i.test(connection.message) && <p>Start Ollama with <code>ollama serve</code>.</p>}</>}
-            <RecoveryButton label="Retry connection" recover={retryCatalog}/>
+            <RecoveryButton buttonRef={retryConnection} label="Retry connection" recover={retryCatalog}/>
           </div>}
           {availability?.status!=='available'&&availabilityMessage&&
             !(showConnection && !connected && availabilityMessage === connection.message && !alternativeNames) &&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{canRefreshModel&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}

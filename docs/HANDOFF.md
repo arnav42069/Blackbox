@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 219 — Keep keyboard focus on actionable catalog recovery
-Issue: keep-keyboard-focus-on-actionable-catalog-recovery
+Phase: 220 — Prevent unintended zero preferences
+Issue: prevent-unintended-zero-preferences
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-When keyboard Refresh models encounters an offline or empty catalog, focus the replacement Retry connection control if focus would otherwise fall to the document. Verify successful recovery returns focus to Model and respects deliberate focus changes.
+Keep all remaining required numeric Settings inputs blank while editing. Check that clearing cannot save zero, explicit zero remains valid where allowed and optional output tokens still accept blank.
 
-## Phase 219 backlog
+## Phase 220 backlog
 
-The removed refresh button always sends focus to the selector even with no enabled models.
-1. Prefer the replacement retry button for empty lists.
-2. Exercise offline and empty responses, success and focus moved elsewhere.
+Three required controls still coerce a cleared draft to zero, which is valid for freshness and could be saved unintentionally.
+1. Share required number draft handling without changing limits.
+2. Test blocked blank saves and one explicit numeric save with a mock config endpoint.
+
+## Phase 219 results
+
+Direct keyboard recovery to the available retry control. Build, 14 units and six browser checks passed with empty and offline catalogs, deliberate focus movement and verified recovery.
 
 ## Phase 218 results
 
