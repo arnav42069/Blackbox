@@ -4,8 +4,8 @@ State: active
 Phase: 217 — Distinguish catalog errors from service outages
 Issue: distinguish-catalog-errors-from-service-outages
 Consecutive failures: 0
-Lease owner: 36f750ea-0570-4860-8520-b12d6dc07dd4
-Lease expires UTC: 2026-12-16T21:50:52Z
+Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
+Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
