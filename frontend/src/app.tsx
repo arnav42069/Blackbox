@@ -1183,7 +1183,7 @@ export function App() {
     <header class="topbar">
       <button ref={sessionsToggle} class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
-      <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':connection.reachable?'MODEL LIST UNAVAILABLE':'OLLAMA UNAVAILABLE'}</span>
+      <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${!checkingCatalog && connected?'connected':''}`}/>{checkingCatalog?'CHECKING OLLAMA…':connected?'OLLAMA CONNECTED':connection.reachable?'MODEL LIST UNAVAILABLE':'OLLAMA UNAVAILABLE'}</span>
       <label class="sr-only" for="model">Model</label><select ref={modelSelect} id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
@@ -1248,7 +1248,7 @@ export function App() {
           {showConnection && <div class="banner" role="status">
             {connected ? <>No models are installed. Install a model, then retry the connection.
               <p><code>ollama pull qwen3.5:4b</code></p></>
-              : <>{connection.message}{!connection.reachable && <p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p>}</>}
+              : <>{connection.message}{!connection.reachable && !/ollama +serve/i.test(connection.message) && <p>Start Ollama with <code>ollama serve</code>.</p>}</>}
             <RecoveryButton label="Retry connection" recover={retryCatalog}/>
           </div>}
           {availability?.status!=='available'&&availabilityMessage&&

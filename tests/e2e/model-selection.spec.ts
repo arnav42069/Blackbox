@@ -374,13 +374,18 @@ test('startup waits for preflight before offering connection recovery', async ({
     await page.reload();
     await expect.poll(() => reads).toBe(1);
     await expect(page.getByText('Checking model availability…')).toBeVisible();
+    await expect(page.locator('.connection')).toHaveText('CHECKING OLLAMA…');
     await expect(retry).toHaveCount(0);
   } finally {
     release();
   }
   await expect(retry).toBeVisible();
   await expect(page.locator('.session-row.active')).toHaveCount(1);
+  await expect(page.locator('.connection')).toHaveText('OLLAMA UNAVAILABLE');
+  await expect(page.locator('.transcript')).toContainText('ollama serve');
+  await expect(page.locator('.transcript')).not.toContainText('ollama pull');
   await retry.click();
+  await expect(page.locator('.connection')).toHaveText('OLLAMA CONNECTED');
   await expect(retry).toHaveCount(0);
   await expect(page.getByLabel('Model', { exact: true }).locator('option:enabled')).toHaveText('fixture:4b');
   expect(reads).toBe(2);

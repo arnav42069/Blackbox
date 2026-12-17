@@ -47,6 +47,7 @@ test('Ollama unavailable has actionable diagnostics',async({page})=>{
   await page.route('**/api/preflight',route=>route.fulfill({json:{conversation_protocol:1,ollama:{connected:false,message:'Ollama unavailable. Run ollama serve'}}}));
   await page.reload();
   await expect(page.locator('.banner')).toContainText('Ollama unavailable');
+  await expect(page.locator('.banner')).toHaveText(/^Ollama unavailable\. Run ollama serveRetry connection$/);
   await expect(page.getByRole('button',{name:'RUN',exact:true})).toBeDisabled();
 });
 

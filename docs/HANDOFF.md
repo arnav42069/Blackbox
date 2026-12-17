@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 218 — Clarify startup and offline guidance
-Issue: clarify-startup-and-offline-guidance
+Phase: 219 — Keep keyboard focus on actionable catalog recovery
+Issue: keep-keyboard-focus-on-actionable-catalog-recovery
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-While preflight is pending avoid reporting an outage. When offline suggest starting Ollama only once and reserve download advice for a confirmed empty catalog.
+When keyboard Refresh models encounters an offline or empty catalog, focus the replacement Retry connection control if focus would otherwise fall to the document. Verify successful recovery returns focus to Model and respects deliberate focus changes.
 
-## Phase 218 backlog
+## Phase 219 backlog
 
-The header says unavailable before any result and offline help repeats server commands.
-1. Show a checking state and avoid duplicate instructions.
-2. Test held startup, offline advice and recovery to connected.
+The removed refresh button always sends focus to the selector even with no enabled models.
+1. Prefer the replacement retry button for empty lists.
+2. Exercise offline and empty responses, success and focus moved elsewhere.
+
+## Phase 218 results
+
+Clarify pending and offline service guidance. Build, 14 units and five browser checks passed covering delayed preflight, existing service instructions and connected empty catalogs.
 
 ## Phase 217 results
 
