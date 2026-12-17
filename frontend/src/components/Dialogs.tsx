@@ -169,6 +169,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     }
   }
   const change=(key:string,v:any)=>setValue({...value,[key]:v});
+  const editNumber=(key:string,input:HTMLInputElement)=>
+    change(key, input.value === '' ? '' : input.valueAsNumber);
   const cancel = useRef<HTMLButtonElement>(null);
   function submit(e: Event) {
     e.preventDefault();
@@ -225,17 +227,17 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       {probeError && <p role="alert" class="error">{probeError}</p>}
     </div>
     <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision === true).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
-    <label class="field">Scan freshness (seconds)<input type="number" min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>change('scan_freshness_seconds',Number(e.currentTarget.value))}/></label>
-    <label class="field">HTTP requests per second<input type="number" min="1" max="5" value={value.http_rate} onInput={e=>change('http_rate',Number(e.currentTarget.value))}/></label>
-    <label class="field">Discovery timeout (seconds)<input type="number" min="1" max="40" value={value.discovery_timeout_seconds} onInput={e=>change('discovery_timeout_seconds',Number(e.currentTarget.value))}/></label>
+    <label class="field">Scan freshness (seconds)<input type="number" required min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>editNumber('scan_freshness_seconds',e.currentTarget)}/></label>
+    <label class="field">HTTP requests per second<input type="number" required min="1" max="5" value={value.http_rate} onInput={e=>editNumber('http_rate',e.currentTarget)}/></label>
+    <label class="field">Discovery timeout (seconds)<input type="number" required min="1" max="40" value={value.discovery_timeout_seconds} onInput={e=>editNumber('discovery_timeout_seconds',e.currentTarget)}/></label>
     <p><label><input type="checkbox" checked={value.ez === true}
       onChange={e=>change('ez',e.currentTarget.checked)}/> <strong>EZ</strong> — Simplified autonomous operation</label></p>
     <label class="field">Execution mode<select value={value.mode} onChange={e=>change('mode',e.currentTarget.value)}><option value="auto_safe">Auto (safe)</option><option value="manual">Manual — approve each tool</option></select></label>
-    <label class="field">Context tokens<input type="number" required min="2048" max="16384" value={value.num_ctx} onInput={e=>change('num_ctx',e.currentTarget.value === '' ? '' : e.currentTarget.valueAsNumber)}/></label>
+    <label class="field">Context tokens<input type="number" required min="2048" max="16384" value={value.num_ctx} onInput={e=>editNumber('num_ctx',e.currentTarget)}/></label>
     <label class="field">Output token limit (blank uses Ollama default)<input type="number" min="1" max="16384"
       value={value.num_predict ?? ''} onInput={e=>change('num_predict', e.currentTarget.value ? Number(e.currentTarget.value) : null)} /></label>
-    <label class="field">Tool budget (1–20)<input type="number" required min="1" max="20" value={value.max_tool_calls} onInput={e=>change('max_tool_calls',e.currentTarget.value === '' ? '' : e.currentTarget.valueAsNumber)}/></label>
-    <label class="field">Retention days<input type="number" required min="1" max="365" value={value.retention_days} onInput={e=>change('retention_days',e.currentTarget.value === '' ? '' : e.currentTarget.valueAsNumber)}/></label>
+    <label class="field">Tool budget (1–20)<input type="number" required min="1" max="20" value={value.max_tool_calls} onInput={e=>editNumber('max_tool_calls',e.currentTarget)}/></label>
+    <label class="field">Retention days<input type="number" required min="1" max="365" value={value.retention_days} onInput={e=>editNumber('retention_days',e.currentTarget)}/></label>
     <p><label><input type="checkbox" checked={value.visual_effects} onChange={e=>change('visual_effects',e.currentTarget.checked)}/> Subtle header texture</label></p>
     <button type="button" disabled={loadingProfiles} onClick={checkProfiles}>Check SSH profiles</button>
     {loadingProfiles && <p role="status">Reading local SSH profiles…</p>}

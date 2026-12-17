@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 220 — Prevent unintended zero preferences
-Issue: prevent-unintended-zero-preferences
+Phase: 221 — Show saved but unverified vision fallback
+Issue: show-saved-but-unverified-vision-fallback
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-Keep all remaining required numeric Settings inputs blank while editing. Check that clearing cannot save zero, explicit zero remains valid where allowed and optional output tokens still accept blank.
+Display an unavailable or unverified saved fallback as a disabled labeled choice. Allow explicit clearing and preserve the value on unrelated edits. Test both with mocked config writes.
 
-## Phase 220 backlog
+## Phase 221 backlog
 
-Three required controls still coerce a cleared draft to zero, which is valid for freshness and could be saved unintentionally.
-1. Share required number draft handling without changing limits.
-2. Test blocked blank saves and one explicit numeric save with a mock config endpoint.
+The select displays an empty value for a stored model absent from the verified list, reproduced in Chromium.
+1. Expose saved state without allowing selection of unverified models.
+2. Verify clearing sends null, untouched saves preserve the model and vision checks stay strict.
+
+## Phase 220 results
+
+Prevent blank required numeric preferences from becoming zero. Build, 14 units and 23 browser checks passed including explicit zero, nullable output tokens and concurrent preferences.
 
 ## Phase 219 results
 
