@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 217 — Distinguish catalog errors from service outages
-Issue: distinguish-catalog-errors-from-service-outages
+Phase: 218 — Clarify startup and offline guidance
+Issue: clarify-startup-and-offline-guidance
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-When preflight succeeds but the model list is invalid, report the list failure once with retry and no service startup advice. Verify distinct offline and saved model warnings remain visible.
+While preflight is pending avoid reporting an outage. When offline suggest starting Ollama only once and reserve download advice for a confirmed empty catalog.
 
-## Phase 217 backlog
+## Phase 218 backlog
 
-A failed manual list refresh repeats its message in connection and saved-model banners and suggests starting a connected service.
-1. Retain service reachability separately from catalog validity.
-2. Test repeated invalid reads, offline recovery and no duplicate alert text.
+The header says unavailable before any result and offline help repeats server commands.
+1. Show a checking state and avoid duplicate instructions.
+2. Test held startup, offline advice and recovery to connected.
+
+## Phase 217 results
+
+Distinguish catalog failures from service outages and remove duplicate alerts. Build, 14 units and nine browser checks passed with invalid catalogs, offline recovery and blocked submissions.
 
 ## Phase 216 results
 

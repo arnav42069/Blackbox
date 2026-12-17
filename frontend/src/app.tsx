@@ -247,7 +247,7 @@ export function App() {
   const [sending, setSending, clearSending] = useSessionPending(current?.id);
   const [deleting, setDeleting, clearDeleting] = useSessionPending(current?.id);
   const [stopping, setStopping, clearStopping] = useSessionPending(current?.id);
-  const [connection,setConnection]=useState('Checking Ollama…');
+  const [connection,setConnection]=useState({message:'Checking Ollama…', reachable:false});
   const [connected,setConnected]=useState(false);
   const [dependencyMessages,setDependencyMessages]=useState<string[]>([]);
   const [release,setRelease]=useState<{version:string;commit:string|null}|null>(null);
@@ -423,6 +423,7 @@ export function App() {
   const displayMessages=conversationMessages(current?.messages || [],events);
   const state=executionState(current?.status,events);
   const goalPhase=events.findLast(e=>e.type==='goal_state'&&e.goal_id===current?.task_goal?.id);
+  const showConnection = !checkingCatalog && !startupError && prefs && (!connected || !models.length);
   const savedAvailability = current?.model_availability;
   const availability = current && connected && models.length && !capability &&
     savedAvailability?.status !== 'missing' && savedAvailability?.status !== 'unknown'
@@ -482,7 +483,7 @@ export function App() {
       setModels([]);
       setConnected(false);
       setCatalogError('');
-      setConnection('Checking Ollama…');
+      setConnection({message:'Checking Ollama…', reachable:false});
       setDependencyMessages([]);
       setProtocolWarning('');
       setRelease(null);
@@ -572,7 +573,7 @@ export function App() {
       if (catalogRequest.current !== request) return;
       setConnected(installed!==undefined);
       setCatalogError('');
-      setConnection(message);
+      setConnection({message, reachable: service?.connected === true});
       setModels(installed ?? []);
       const alternatives=installed?.map(model=>model.name) ?? [];
       setCurrent((old:any)=>{
@@ -1182,7 +1183,7 @@ export function App() {
     <header class="topbar">
       <button ref={sessionsToggle} class="panel-toggle" aria-controls="workspace-sessions" aria-expanded={panels.expanded('sessions')}
         title={panels.expanded('sessions') ? 'Hide Sessions' : 'Open Sessions'} onClick={event=>panels.toggle('sessions',event.currentTarget)}>Sessions</button>
-      <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':'OLLAMA UNAVAILABLE'}</span>
+      <span class="wordmark">&gt; BLACKBOX_</span><span class="connection"><span class={`led ${connected?'connected':''}`}/>{connected?'OLLAMA CONNECTED':connection.reachable?'MODEL LIST UNAVAILABLE':'OLLAMA UNAVAILABLE'}</span>
       <label class="sr-only" for="model">Model</label><select ref={modelSelect} id="model" disabled={busy||deleting||!current||!!pendingModel} value={pendingModel || current?.model} onChange={e=>model(e.currentTarget.value)}>{current&&!models.some(m=>m.name===current.model)&&<option value={current.model} disabled>{current.model}</option>}{models.map(m=><option value={m.name}>{m.name}</option>)}</select>
       <button class="panel-toggle" aria-controls="workspace-activity" aria-expanded={panels.expanded('activity')}
         title={awaitingApproval ? 'Action awaiting approval' : panels.expanded('activity') ? 'Hide Live Activity' : 'Open Live Activity'}
@@ -1244,13 +1245,14 @@ export function App() {
           close={() => setAssessmentOpen(false)} />}
         <div class="transcript" ref={transcript} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
           {checkingCatalog && <div role="status">Checking model availability…</div>}
-          {!checkingCatalog && !startupError && prefs && (!connected||!models.length)&&<div class="banner">
+          {showConnection && <div class="banner" role="status">
             {connected ? <>No models are installed. Install a model, then retry the connection.
               <p><code>ollama pull qwen3.5:4b</code></p></>
-              : <>{connection}<p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p></>}
+              : <>{connection.message}{!connection.reachable && <p><code>ollama serve</code> · <code>ollama pull qwen3.5:4b</code></p>}</>}
             <RecoveryButton label="Retry connection" recover={retryCatalog}/>
           </div>}
-          {availability?.status!=='available'&&availabilityMessage&&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{canRefreshModel&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}
+          {availability?.status!=='available'&&availabilityMessage&&
+            !(showConnection && !connected && availabilityMessage === connection.message && !alternativeNames) &&<div class="banner error" role="alert">{availabilityMessage}{alternativeNames&&<p>Installed alternatives: {alternativeNames}</p>}{canRefreshModel&&<RecoveryButton label="Refresh models" recover={retryCatalog}/>}</div>}
           {events.some(e=>e.type==='target_context_changed')&&<div class="banner" role="status">Target or authorization changed. Earlier messages retain historical evidence; they are not current findings for the new target.</div>}
           {current?.task_goal&&<details class="goal-status" open><summary>Objective: {current.task_goal.status} · Target {current.task_goal.target}</summary><p>{current.task_goal.instruction}</p><small>{goalPhase?.phase || current.task_goal.phase} · {current.task_goal.verified_findings?.length || 0} observations · {goalPhase?.budget?.tool_calls_remaining ?? current.task_goal.budget?.tool_calls_remaining ?? '—'} tool calls remaining</small>{!busy&&!deleting&&current.task_goal.status!=='completed'&&<button type="button" onClick={()=>send(undefined,'Continue task')}>Continue goal</button>}</details>}
           {displayMessages.length?<Messages sid={current.id} messages={displayMessages} events={events}/>:<div class="empty"><div class="mark">[ &gt;_ ]</div><h1>READY // WAITING FOR INPUT</h1><p>Chat with a local model, paste a screenshot, or configure an authorized lab scope. Every executed tool leaves a visible evidence record.</p></div>}

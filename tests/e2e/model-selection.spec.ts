@@ -408,7 +408,9 @@ for (const [kind, invalid] of [
     await retry.click();
     await expect.poll(() => reads).toBe(2);
     await expect(retry).toBeEnabled();
-    await expect(page.locator('.transcript')).toContainText('Could not verify the model list');
+    await expect(page.locator('.banner').filter({hasText:'Could not verify the model list'})).toHaveCount(1);
+    await expect(page.locator('.connection')).toContainText('MODEL LIST UNAVAILABLE');
+    await expect(page.locator('.transcript')).not.toContainText('ollama serve');
     await expect(model.locator('option:enabled')).toHaveCount(0);
     await expect(model).toHaveValue('fixture:4b');
     await retry.click();
