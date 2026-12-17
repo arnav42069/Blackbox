@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 224 — Let users check the default model without changing it
 Issue: let-users-check-the-default-model-without-changing-it
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: de6d07a5-2760-47fd-b954-1ed56e51408d
+Lease expires UTC: 2026-12-17T02:40:10Z
 
 ## Next prompt
 
