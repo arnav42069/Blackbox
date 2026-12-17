@@ -46,7 +46,10 @@ test('probe follows a changed Settings model and distinguishes declared and requ
   await page.reload();
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Settings'});
+  const probeButton = dialog.getByRole('button', {name:'Probe capabilities'});
+  await expect(probeButton).toHaveAccessibleDescription('Probe model fixture:4b');
   await dialog.getByLabel('Default model').selectOption('alternate:4b');
+  await expect(probeButton).toHaveAccessibleDescription('Probe model alternate:4b');
   await expect(dialog.getByLabel('Model metadata')).toContainText('Model-declared context limit 32768 tokens');
   let sent=0;
   await page.route('**/api/models/*/probe', async route=>{

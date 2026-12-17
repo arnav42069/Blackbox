@@ -224,9 +224,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
     <fieldset disabled={saving} style={{display: "contents"}}>
     <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);setProbeTarget(model);setProbeResult(null);setProbe('');setProbeError('');}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
-    <small class="field">Probe model <code>{probeTarget}</code></small>
+    <small id="probe-target" class="field">Probe model <code>{probeTarget}</code></small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
-    <button type="button" ref={probeButton} disabled={probing} onClick={runProbe}>Probe capabilities</button>
+    <button type="button" ref={probeButton} aria-describedby="probe-target" disabled={probing} onClick={runProbe}>Probe capabilities</button>
     <div>
       {probing && <button type="button" ref={stopButton} onClick={stopWaiting}>Stop waiting</button>}
       {probe&&<p role="status">{probe}</p>}

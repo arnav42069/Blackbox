@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 223 — Expose the capability check target to screen readers
-Issue: expose-the-capability-check-target-to-screen-readers
+Phase: 224 — Let users check the default model without changing it
+Issue: let-users-check-the-default-model-without-changing-it
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-Associate Probe capabilities with the visible target via aria-describedby. Verify the accessible description follows model changes and only one check is sent.
+Restore a missing session model with a different installed default as the only choice. Allow explicitly targeting that default without changing preferences or the session. Test no implicit probe or save and one explicit probe.
 
-## Phase 223 backlog
+## Phase 224 backlog
 
-The target may differ from the default model, but the button has no accessible description.
-1. Connect the label to the action.
-2. Assert both original and changed descriptions in the existing probe test.
+The target starts at the session model and changes only on select change. The only default option cannot emit a change when already selected.
+1. Offer a keyboard accessible way to target the current default when different.
+2. Confirm the new target description and request URL, preserved draft and zero PATCH requests.
+
+## Phase 223 results
+
+Expose the capability check target as the button description. Build, 14 units and browser assertions for initial and changed descriptions and a single explicit probe passed.
 
 ## Phase 222 results
 
