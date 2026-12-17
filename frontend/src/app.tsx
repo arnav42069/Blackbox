@@ -586,6 +586,7 @@ export function App() {
             : {status:'missing',message:`Saved model ${old.model} is unavailable. Select an installed alternative explicitly.`,alternatives};
         return {...old,model_availability};
       });
+      return installed === undefined ? message : null;
     } catch (error) {
       if (catalogRequest.current === request) throw error;
     } finally {

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 222 — Report catalog validation failures in Settings
-Issue: report-catalog-validation-failures-in-settings
+Phase: 223 — Expose the capability check target to screen readers
+Issue: expose-the-capability-check-target-to-screen-readers
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-After a successful capability probe, surface an invalid catalog response inside Settings and keep the measured result visible. Test malformed lists and disconnected reads with one probe each.
+Associate Probe capabilities with the visible target via aria-describedby. Verify the accessible description follows model changes and only one check is sent.
 
-## Phase 222 backlog
+## Phase 223 backlog
 
-refreshModels resolves after handling invalid lists, so the dialog only reports thrown transport errors.
-1. Return the active refresh warning without changing request ordering.
-2. Verify visible results and error together with no replay.
+The target may differ from the default model, but the button has no accessible description.
+1. Connect the label to the action.
+2. Assert both original and changed descriptions in the existing probe test.
+
+## Phase 222 results
+
+Report invalid model lists inside Settings after a successful probe. Build, 14 units and six browser checks passed including malformed catalog, disconnected refresh and fallback handling.
 
 ## Phase 221 results
 

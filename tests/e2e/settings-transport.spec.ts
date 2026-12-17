@@ -16,7 +16,8 @@ test('SSH profile lookup reports a disconnected request and an empty result insi
   expect(reads).toBe(2);
 });
 
-test('a catalog refresh outage preserves the capability probe result', async ({page})=>{
+for (const invalid of [false, true]) {
+test('a catalog refresh outage preserves the capability probe result ' + (invalid ? 'invalid list' : 'disconnected'), async ({page})=>{
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Settings'});
   const post='**/api/models/*/probe';
@@ -25,12 +26,14 @@ test('a catalog refresh outage preserves the capability probe result', async ({p
     sent++;
     return route.continue();
   });
-  await page.route('**/api/preflight',route=>route.abort('connectionreset'));
+  if (invalid) await page.route('**/api/models', route=>route.fulfill({json:{}}));
+  else await page.route('**/api/preflight',route=>route.abort('connectionreset'));
   await dialog.getByRole('button',{name:'Probe capabilities'}).click();
   await expect(dialog.getByText(/Vision verified.*Tools probe failed/)).toBeVisible();
-  await expect(dialog.getByRole('alert').filter({hasText:'GET /api/preflight'})).toBeVisible();
+  await expect(dialog.getByRole('alert').filter({hasText:invalid ? 'Could not verify the model list' : 'GET /api/preflight'})).toBeVisible();
   expect(sent).toBe(1);
 });
+}
 
 test('probe follows a changed Settings model and distinguishes declared and requested context', async ({page})=>{
   // The second catalog entry is a UI fixture. No provider call should be made for the session's model.

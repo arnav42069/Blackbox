@@ -199,7 +199,10 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       const measured = {...result, probes: result};
       setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
       try {
-        await refresh(request);
+        const warning = await refresh(request);
+        if (probeRequest.current === request && warning) {
+          setProbeError(`The probe finished. Model list refresh failed. ${warning}`);
+        }
       } catch (err) {
         if (probeRequest.current !== request) return;
         setProbeError(`The probe finished. Model list refresh failed. ${String(err)}`);
