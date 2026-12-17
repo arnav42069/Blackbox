@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 221 — Show saved but unverified vision fallback
-Issue: show-saved-but-unverified-vision-fallback
+Phase: 222 — Report catalog validation failures in Settings
+Issue: report-catalog-validation-failures-in-settings
 Consecutive failures: 0
 Lease owner: 9577fa6e-1292-4f35-9cdb-6b3cd7017b76
 Lease expires UTC: 2026-12-17T02:30:48Z
 
 ## Next prompt
 
-Display an unavailable or unverified saved fallback as a disabled labeled choice. Allow explicit clearing and preserve the value on unrelated edits. Test both with mocked config writes.
+After a successful capability probe, surface an invalid catalog response inside Settings and keep the measured result visible. Test malformed lists and disconnected reads with one probe each.
 
-## Phase 221 backlog
+## Phase 222 backlog
 
-The select displays an empty value for a stored model absent from the verified list, reproduced in Chromium.
-1. Expose saved state without allowing selection of unverified models.
-2. Verify clearing sends null, untouched saves preserve the model and vision checks stay strict.
+refreshModels resolves after handling invalid lists, so the dialog only reports thrown transport errors.
+1. Return the active refresh warning without changing request ordering.
+2. Verify visible results and error together with no replay.
+
+## Phase 221 results
+
+Show unverified saved vision fallback without making it selectable. Build, 14 units, five vision regressions and two fallback tests passed after checking native option disabled state with CSS. Clearing saves null and unrelated edits retain the name.
 
 ## Phase 220 results
 

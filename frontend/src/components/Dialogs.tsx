@@ -117,6 +117,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [profiles,setProfiles]=useState<ProfileSummary[]|null>(null);
   const [loadingProfiles,setLoadingProfiles]=useState(false);
   const [profileError,setProfileError]=useState('');
+  const visionModels = models.filter((model:any) => model.vision === true);
+  const unverifiedFallback = value.vision_model &&
+    !visionModels.some((model:any) => model.name === value.vision_model);
   const metadata = modelMetadata({...models.find((m:any)=>m.name===probeTarget), ...probeResult});
   // Dialog checks belong to this mount. Preference writes are owned by the workspace.
   const profileRequest = useRef<AbortController | null>(null);
@@ -226,7 +229,13 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       {probe&&<p role="status">{probe}</p>}
       {probeError && <p role="alert" class="error">{probeError}</p>}
     </div>
-    <label class="field">Vision fallback model<select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}><option value="">Require selected model vision support</option>{models.filter((m:any)=>m.vision === true).map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <label class="field">Vision fallback model
+      <select value={value.vision_model || ''} onChange={e=>change('vision_model',e.currentTarget.value || null)}>
+        <option value="">Require selected model vision support</option>
+        {unverifiedFallback && <option disabled value={value.vision_model}>{value.vision_model} (not verified)</option>}
+        {visionModels.map((model:any)=><option value={model.name}>{model.name}</option>)}
+      </select>
+    </label>
     <label class="field">Scan freshness (seconds)<input type="number" required min="0" max="86400" value={value.scan_freshness_seconds} onInput={e=>editNumber('scan_freshness_seconds',e.currentTarget)}/></label>
     <label class="field">HTTP requests per second<input type="number" required min="1" max="5" value={value.http_rate} onInput={e=>editNumber('http_rate',e.currentTarget)}/></label>
     <label class="field">Discovery timeout (seconds)<input type="number" required min="1" max="40" value={value.discovery_timeout_seconds} onInput={e=>editNumber('discovery_timeout_seconds',e.currentTarget)}/></label>
