@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 224 — Let users check the default model without changing it
-Issue: let-users-check-the-default-model-without-changing-it
+Phase: 225 — Isolate cancelled checks across model targets
+Issue: isolate-cancelled-checks-across-model-targets
 Consecutive failures: 0
 Lease owner: de6d07a5-2760-47fd-b954-1ed56e51408d
 Lease expires UTC: 2026-12-17T02:40:10Z
 
 ## Next prompt
 
-Restore a missing session model with a different installed default as the only choice. Allow explicitly targeting that default without changing preferences or the session. Test no implicit probe or save and one explicit probe.
+Hold a default model check, confirm the target is locked, stop waiting and switch back to the session model. Verify a late response cannot overwrite the next result or trigger an extra catalog read.
 
-## Phase 224 backlog
+## Phase 225 backlog
 
-The target starts at the session model and changes only on select change. The only default option cannot emit a change when already selected.
-1. Offer a keyboard accessible way to target the current default when different.
-2. Confirm the new target description and request URL, preserved draft and zero PATCH requests.
+The new toggle can be used immediately after stopping a check. Existing cancellation tests retry the same model.
+1. Test opposite results on different targets.
+2. Verify exact probe paths, focus, one accepted refresh and no saves.
+
+## Phase 224 results
+
+Allow a separate default model probe without changing the session. Build, 14 units and four browser tests passed with explicit target switching, preserved draft, one probe and no PATCH.
 
 ## Phase 223 results
 

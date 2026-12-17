@@ -181,6 +181,12 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     cancel.current?.focus();
     void save(value);
   }
+  function targetProbe(model:string) {
+    setProbeTarget(model);
+    setProbeResult(null);
+    setProbe('');
+    setProbeError('');
+  }
   async function runProbe() {
     if (probeRequest.current || saving) return;
     const request = new AbortController();
@@ -223,7 +229,11 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     {release && <p aria-label="Running release">BlackBox {release.version} · {release.commit ?
       <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
     <fieldset disabled={saving} style={{display: "contents"}}>
-    <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);setProbeTarget(model);setProbeResult(null);setProbe('');setProbeError('');}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);targetProbe(model);}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    {selectedModel && selectedModel !== value.model &&
+      <button type="button" disabled={probing} onClick={()=>targetProbe(probeTarget === value.model ? selectedModel : value.model)}>
+        {probeTarget === value.model ? 'Use session model for probe' : 'Use default model for probe'}
+      </button>}
     <small id="probe-target" class="field">Probe model <code>{probeTarget}</code></small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
     <button type="button" ref={probeButton} aria-describedby="probe-target" disabled={probing} onClick={runProbe}>Probe capabilities</button>
