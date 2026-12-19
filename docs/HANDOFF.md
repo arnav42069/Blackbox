@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 230 — Undo an unlisted default change
-Issue: undo-an-unlisted-default-change
+Phase: 231 — Verify saved model choices
+Issue: verify-saved-model-choices
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Offer a keyboard action to restore an absent saved default after changing it, return focus to the selector and reset the probe target without saving.
+Intercept config PATCH after replacing or restoring an unlisted default. Verify one explicit write, retention draft, dialog closure and unchanged session model.
 
-## Phase 230 backlog
+## Phase 231 backlog
 
-Choosing another model drops the unlisted option, forcing users to discard unrelated edits to undo that choice.
-1. Restore only the saved default when unavailable in the list.
-2. Verify retention draft, focus, probe target and no writes.
+Settings sends the whole preference object. Draft coverage stops before the save boundary.
+1. Exercise both replacement and restoration through Save.
+2. Confirm exact submitted model, unrelated preference and session isolation.
+
+## Phase 230 results
+
+Restore a missing saved default without losing unrelated edits. Build, 14 units and five target and fallback browser checks passed including keyboard focus and probe target.
 
 ## Phase 229 results
 

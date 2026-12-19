@@ -106,6 +106,15 @@ test('an unlisted default stays selected until explicitly changed', async ({page
   await expect(model).toHaveAccessibleDescription(/absent from the current model list/);
   await model.selectOption('fixture:4b');
   await expect(model).toHaveAccessibleDescription('');
+  const retention = dialog.getByLabel('Retention days');
+  await retention.fill('23');
+  await dialog.getByRole('button', {name:'Restore saved default absent:4b'}).press('Enter');
+  await expect(model).toBeFocused();
+  await expect(model).toHaveValue('absent:4b');
+  await expect(retention).toHaveValue('23');
+  await expect(dialog.getByRole('button', {name:'Probe capabilities'}))
+    .toHaveAccessibleDescription('Probe model absent:4b');
+  await model.selectOption('fixture:4b');
   await page.route('**/api/models/*/probe', route =>
     route.fulfill({json:{vision:true, tools:true, structured:true}}));
   await page.route('**/api/models', route => route.fulfill({json:[]}), {times:1});
