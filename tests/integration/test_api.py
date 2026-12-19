@@ -207,3 +207,29 @@ async def test_delete_session_artifact_scope(client, app, tmp_path, redirected):
     assert app.state.db.session(retained) is not None
     assert (folder/sid/'report.txt').exists() == redirected
     assert (folder/retained/'report.txt').read_text() == 'keep'
+
+
+@pytest.mark.parametrize('redirected', [False, True])
+async def test_delete_session_attachment_scope(client, app, tmp_path, redirected):
+    from blackbox.storage.db import uid, now
+
+    sid, retained = await new(client), await new(client)
+    folder = app.state.settings.data_dir/'attachments'
+    if redirected:
+        folder.rename(tmp_path/'external')
+        folder.symlink_to(tmp_path/'external', target_is_directory=True)
+    shared = folder/(uid() + '.png')
+    owned = folder/(uid() + '.jpg')
+    unrelated = tmp_path/(uid() + '.png')
+    orphan = folder/(uid() + '.png')
+    for path in (shared, owned, unrelated, orphan):
+        path.write_bytes(b'image')
+    for path in (shared, owned, unrelated):
+        app.state.db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
+                             (path.stem, sid, str(path), 'image/png', '1x1', 5, now()))
+    app.state.db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
+                         (uid(), retained, str(shared), 'image/png', '1x1', 5, now()))
+    assert (await client.delete(f'/api/sessions/{sid}')).status_code == 200
+    assert owned.exists() == redirected
+    for path in (shared, unrelated, orphan):
+        assert path.read_bytes() == b'image'

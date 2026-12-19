@@ -24,7 +24,7 @@ from .core.ollama_client import OllamaClient, OllamaError
 from .settings import Preferences, Settings
 from .storage.db import Database, now, uid
 from .storage import images
-from .storage.retention import prune, remove_session_artifacts
+from .storage.retention import delete_session_data, prune
 from .storage.files import atomic_write, clean_text
 from .core.scope import AuthorizationScope, approve_scope
 from .tools.ssh import public_profiles
@@ -645,10 +645,7 @@ def create_app(settings: Settings | None = None, transport=None):
             raise HTTPException(409, 'Stop the active diagnostics or workspace objective before deleting this session.')
         await agent.cancel(sid)
         await report_browser.dispose(sid)
-        for attachment in db.rows("SELECT path FROM attachments WHERE session_id=?", (sid,)):
-            Path(attachment["path"]).unlink(missing_ok=True)
-        remove_session_artifacts(settings, sid)
-        db.execute("DELETE FROM sessions WHERE id=?", (sid,))
+        delete_session_data(settings, db, sid)
         return {"ok": True}
 
     if (settings.frontend_dir / "assets").is_dir():

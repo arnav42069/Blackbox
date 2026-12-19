@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 236 — Preserve shared attachments on manual deletion
-Issue: preserve-shared-attachments-on-manual-deletion
+Phase: 237 — Retain files when session deletion fails
+Issue: retain-files-when-session-deletion-fails
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Delete the session row before cleanup, then unlink only its generated attachment names without surviving references through a non-following directory descriptor. Test shared, external, redirected and unrelated files.
+Guard the expiry DELETE with status and cutoff and require a deleted row before artifact removal. Test a rejected DELETE and a session changing status during selection. Cover manual deletion failures too.
 
-## Phase 236 backlog
+## Phase 237 backlog
 
-Manual deletion unlinks every stored attachment path before the database commits. This can remove a surviving session image or an unrelated file.
-1. Restrict manual cleanup to owned candidates and leave unrelated orphans alone.
-2. Test normal and redirected directories with focused API and storage pytest cases.
+Prune removes artifacts before database deletion and never rechecks eligibility. A failed delete can leave a session without files.
+1. Delete only still eligible rows before cleanup.
+2. Simulate failure and changed status with local SQLite tests. Run API deletion and storage suites.
+
+## Phase 236 results
+
+Limit manual deletion to owned attachment names after session removal. Focused pytest passed 14 cases including shared, external, orphan, ordinary and redirected files.
 
 ## Phase 235 results
 
