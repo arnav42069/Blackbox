@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 225 — Isolate cancelled checks across model targets
-Issue: isolate-cancelled-checks-across-model-targets
+Phase: 226 — Show only valid context counts
+Issue: show-only-valid-context-counts
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Hold a default model check, confirm the target is locked, stop waiting and switch back to the session model. Verify a late response cannot overwrite the next result or trigger an extra catalog read.
+Filter nonpositive context counts in Settings modelMetadata and test catalog and probe output.
 
-## Phase 225 backlog
+## Phase 226 backlog
 
-The new toggle can be used immediately after stopping a check. Existing cancellation tests retry the same model.
-1. Test opposite results on different targets.
-2. Verify exact probe paths, focus, one accepted refresh and no saves.
+Safe integer checks currently accept negative limits. Users should see trustworthy context counts.
+1. Filter invalid fields independently.
+2. Verify valid sibling counts remain visible in both views and run build and units.
+
+## Phase 225 results
+
+Verify cancelled probes across model targets. Recovered browser run passed all four target and stop-waiting checks with no extra reads or writes in the new case.
 
 ## Phase 224 results
 
