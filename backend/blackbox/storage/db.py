@@ -193,6 +193,13 @@ class Database:
         row["metadata"] = json.loads(row.pop("metadata_json"))
         return row
 
+    def latest_user_id(self, sid):
+        row = self.one(
+            "SELECT id FROM messages WHERE session_id=? AND role='user' "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1", (sid,),
+        )
+        return row['id'] if row else None
+
     def latest_user_message(self, sid):
         row = self.one(
             "SELECT * FROM messages WHERE session_id=? AND role='user' "

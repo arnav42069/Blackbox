@@ -549,3 +549,39 @@ async def test_stale_model_before_submission(client, app, mock_ollama, monkeypat
     mock_ollama.replies = [{'role':'assistant','content':'done'}]
     assert (await send('fixture:4b')).status_code == 200
     assert (await finish(app, sid))['status'] == 'completed'
+
+
+async def test_retry_checks_reviewed_id_before_model_work(client, app, mock_ollama, monkeypatch):
+    sid = await new(client)
+    db = app.state.db
+    endpoint = f'/api/sessions/{sid}'
+    assert (await client.get(endpoint)).json()['latest_user_message_id'] is None
+    older = db.message(sid, 'user', 'same text')
+    latest = db.message(sid, 'user', 'same text')
+    with db.transaction():
+        for _ in range(101):
+            db.message(sid, 'assistant', 'progress')
+    snapshot = (await client.get(endpoint)).json()
+    assert snapshot['latest_user_message_id'] == latest
+    assert not any(m['role'] == 'user' for m in snapshot['messages'])
+
+    async def unexpected(*args):
+        pytest.fail('stale retry reached model checks')
+
+    async def retry(mid):
+        return await client.post(endpoint + '/retry', json={
+            'expected_model': 'fixture:4b', 'expected_message_id': mid,
+        })
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.ollama, 'capabilities', unexpected)
+        for mid in (None, older):
+            result = await retry(mid)
+            assert result.status_code == 409
+            assert result.json()['error']['code'] == 'SESSION_CHANGED'
+            assert latest not in result.text and 'same text' not in result.text
+    assert not db.events(sid)
+    assert db.latest_user_id(sid) == latest
+    mock_ollama.replies = [{'role':'assistant', 'content':'done'}]
+    assert (await retry(latest)).status_code == 200
+    assert (await finish(app, sid))['status'] == 'completed'

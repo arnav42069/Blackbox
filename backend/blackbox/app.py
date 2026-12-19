@@ -52,6 +52,7 @@ class NewSession(BaseModel):
 class RetryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_model: str = Field(min_length=1, max_length=160)
+    expected_message_id: str | None = Field(default=None, min_length=1, max_length=160)
 
 
 class SessionChanged(Exception):
@@ -289,7 +290,8 @@ def create_app(settings: Settings | None = None, transport=None):
         saved=session(sid)
         goal = GoalController.load(db, sid)
         availability=await ollama.selection_status(saved['model'])
-        return {**saved, 'yolo_enabled':db.local_diagnostic_consent(sid), 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None,
+        return {**saved, 'latest_user_message_id':db.latest_user_id(sid),
+                'yolo_enabled':db.local_diagnostic_consent(sid), 'model_availability':availability, 'task_goal':goal.model_dump() if goal else None,
                 'host_assessment':load_host_assessment(db, sid), "messages": db.messages(sid), "events": db.events(sid)}
 
     @app.get("/api/sessions/{sid}/yolo")
@@ -564,6 +566,9 @@ def create_app(settings: Settings | None = None, transport=None):
         if body is not None:
             ensure_model(sid, body.expected_model)
         last = db.latest_user_message(sid)
+        if body and 'expected_message_id' in body.model_fields_set:
+            if body.expected_message_id != (last['id'] if last else None):
+                raise SessionChanged('The last message changed. Review the session before retrying.')
         if last is None:
             raise HTTPException(400, 'No message to retry')
         await check_message_model(sid, session(sid)['model'], bool(last['attachment_ids']))
@@ -575,8 +580,7 @@ def create_app(settings: Settings | None = None, transport=None):
             metadata['defensive_assessment_id'] = assessment_id
         rid = uid()
         with db.transaction():
-            latest = db.latest_user_message(sid)
-            if latest is None or latest['id'] != last['id']:
+            if db.latest_user_id(sid) != last['id']:
                 raise SessionChanged('The last message changed. Review the session before retrying.')
             mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'], metadata=metadata)
             db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))

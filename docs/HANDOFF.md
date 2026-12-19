@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 259 — Bind retries to the last reviewed prompt
-Issue: bind-retries-to-the-last-reviewed-prompt
+Phase: 260 — Send the reviewed prompt identity from the browser
+Issue: send-the-reviewed-prompt-identity-from-the-browser
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Include the latest user message ID in GET session even beyond the transcript window. Accept optional expected_message_id in retry and reject mismatches before model work, including an explicitly empty prior session. Test same-text and unchanged retries.
+Pass latest_user_message_id from the current session when retrying. Test one stale conflict followed by an explicit retry targeting the refreshed ID and model. Keep the draft intact.
 
-## Phase 259 backlog
+## Phase 260 backlog
 
-A newer user turn can already exist before a retry reaches the server. The current in-flight ID check alone cannot detect this.
-1. Expose a session-scoped ID and validate explicit expectations while keeping legacy requests compatible.
-2. Verify no unintended delivery, no content leakage and correct long-session IDs. Then wire browser requests.
+The retry endpoint can now validate the prompt, but the UI sends only the model.
+1. Use the session snapshot ID including explicit null for an empty session. Fall back to the visible user row for older snapshots.
+2. Verify expected identity, refresh and no automatic resend with Playwright and a real fixture retry.
+
+## Phase 259 results
+
+Reject a retry when the reviewed user message ID changed before arrival. Eight focused pytest cases passed including off-window IDs and same-text replacements.
 
 ## Phase 258 results
 
