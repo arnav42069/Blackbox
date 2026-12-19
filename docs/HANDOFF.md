@@ -4,8 +4,8 @@ State: active
 Phase: 225 — Isolate cancelled checks across model targets
 Issue: isolate-cancelled-checks-across-model-targets
 Consecutive failures: 0
-Lease owner: de6d07a5-2760-47fd-b954-1ed56e51408d
-Lease expires UTC: 2026-12-17T02:40:10Z
+Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
+Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
