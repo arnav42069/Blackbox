@@ -1,7 +1,9 @@
+import os
 import sqlite3
+from pathlib import Path
 
 import pytest
-from pathlib import Path
+
 from blackbox.storage.db import Database,now,uid
 from blackbox.settings import Settings
 from blackbox.storage.retention import prune
@@ -194,4 +196,30 @@ def test_retention_rechecks_session_status_and_age(tmp_path, monkeypatch):
     for sid in (active, recent):
         assert db.session(sid) is not None
         assert (settings.data_dir/'artifacts'/sid).is_dir()
+    db.close()
+
+
+def test_retention_keeps_sweep_in_open_folder(tmp_path, monkeypatch):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    folder = settings.data_dir/'attachments'
+    outside = tmp_path/'other'
+    outside.mkdir()
+    (outside/'orphan.png').write_bytes(b'keep')
+    (folder/'orphan.png').write_bytes(b'remove')
+    original = os.scandir
+
+    def replace_folder(root):
+        folder.rename(tmp_path/'original')
+        folder.symlink_to(outside, target_is_directory=True)
+        return original(root)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, 'scandir', replace_folder)
+        prune(settings, db)
+    assert not (tmp_path/'original'/'orphan.png').exists()
+    assert (outside/'orphan.png').read_bytes() == b'keep'
+    folder.unlink()
+    prune(settings, db)  # Missing directory must not interrupt preference saves.
     db.close()

@@ -1,6 +1,8 @@
 import os
 import re
 import shutil
+from contextlib import contextmanager, suppress
+
 from .db import now
 
 
@@ -18,6 +20,19 @@ def remove_session_artifacts(settings, sid):
         os.close(root)
 
 
+@contextmanager
+def _attachment_directory(folder):
+    try:
+        root = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
+    except (FileNotFoundError, NotADirectoryError):
+        yield None
+        return
+    try:
+        yield root
+    finally:
+        os.close(root)
+
+
 def prune(settings, db):
     """Retention is applied on startup/settings changes; never delete an active session."""
     cutoff = now() - settings.prefs.retention_days * 86400
@@ -31,12 +46,17 @@ def prune(settings, db):
             remove_session_artifacts(settings, sid)
     # Cascades remove expired rows first. Only sweep local files with no surviving reference.
     folder = settings.data_dir/'attachments'
-    if folder.is_symlink():
-        return
-    referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
-    for path in folder.iterdir():
-        if path.is_file() and str(path) not in referenced:
-            path.unlink()
+    with _attachment_directory(folder) as root:
+        if root is None:
+            return
+        referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
+        with os.scandir(root) as files:
+            for entry in files:
+                if str(folder/entry.name) in referenced:
+                    continue
+                with suppress(FileNotFoundError):
+                    if entry.is_file(follow_symlinks=False):
+                        os.unlink(entry.name, dir_fd=root)
 
 
 def delete_session_data(settings, db, sid):
@@ -49,11 +69,9 @@ def delete_session_data(settings, db, sid):
     if not rows:
         return
     referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
-    try:
-        root = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
-    except (FileNotFoundError, NotADirectoryError):
-        return
-    try:
+    with _attachment_directory(folder) as root:
+        if root is None:
+            return
         for row in rows:
             aid = row['id']
             if not isinstance(aid, str) or not re.fullmatch(r'[0-9a-f]{32}', aid):
@@ -62,9 +80,5 @@ def delete_session_data(settings, db, sid):
                 continue
             for name in (aid + '.png', aid + '.jpg'):
                 if row['path'] == str(folder/name):
-                    try:
+                    with suppress(FileNotFoundError):
                         os.unlink(name, dir_fd=root)
-                    except FileNotFoundError:
-                        pass
-    finally:
-        os.close(root)

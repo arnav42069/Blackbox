@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 238 — Pin the attachment sweep directory
-Issue: pin-the-attachment-sweep-directory
+Phase: 239 — Validate current turn attachment reads
+Issue: validate-current-turn-attachment-reads
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Use a non-following descriptor for the entire retention orphan sweep and share directory opening with explicit deletion. Test missing folders and a changed root during cleanup.
+Read current turn images using generated names relative to a pinned attachments folder. Require regular files, stored MIME and byte count, reject missing rows without sending incomplete prompts and test historical images remain lazy.
 
-## Phase 238 backlog
+## Phase 239 backlog
 
-The orphan sweep checks is_symlink separately from iteration and unlink. A replaced directory can redirect cleanup and a missing directory breaks preference saves.
-1. Anchor scanning and unlinks to one directory and tolerate disappeared files.
-2. Cover replacement and missing paths and run storage and API tests.
+History reads paths directly and silently skips missing current image records. Users need reliable feedback when image input cannot be recovered.
+1. Implement a bounded local reader and use it for current images only.
+2. Exercise valid, missing, redirected and truncated images and cross-session IDs with pytest.
+
+## Phase 238 results
+
+Pin orphan scanning and removal to the same attachment directory. pytest test_storage, test_receipt_recovery and test_api passed 35 cases including root replacement and missing directories.
 
 ## Phase 237 results
 
