@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 237 — Retain files when session deletion fails
-Issue: retain-files-when-session-deletion-fails
+Phase: 238 — Pin the attachment sweep directory
+Issue: pin-the-attachment-sweep-directory
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Guard the expiry DELETE with status and cutoff and require a deleted row before artifact removal. Test a rejected DELETE and a session changing status during selection. Cover manual deletion failures too.
+Use a non-following descriptor for the entire retention orphan sweep and share directory opening with explicit deletion. Test missing folders and a changed root during cleanup.
 
-## Phase 237 backlog
+## Phase 238 backlog
 
-Prune removes artifacts before database deletion and never rechecks eligibility. A failed delete can leave a session without files.
-1. Delete only still eligible rows before cleanup.
-2. Simulate failure and changed status with local SQLite tests. Run API deletion and storage suites.
+The orphan sweep checks is_symlink separately from iteration and unlink. A replaced directory can redirect cleanup and a missing directory breaks preference saves.
+1. Anchor scanning and unlinks to one directory and tolerate disappeared files.
+2. Cover replacement and missing paths and run storage and API tests.
+
+## Phase 237 results
+
+Recheck age and status when deleting expired sessions and wait for successful deletion before cleanup. pytest test_storage, test_receipt_recovery and test_api passed 34 cases including two rejected deletes and eligibility changes.
 
 ## Phase 236 results
 

@@ -1,3 +1,6 @@
+import sqlite3
+
+import pytest
 from pathlib import Path
 from blackbox.storage.db import Database,now,uid
 from blackbox.settings import Settings
@@ -137,4 +140,58 @@ def test_retention_confines_artifact_cleanup(tmp_path):
     prune(settings, db)
     assert (tmp_path/'outside'/redirected).is_dir()
     assert db.session(redirected) is None
+    db.close()
+
+
+@pytest.mark.parametrize('manual', [False, True])
+def test_failed_session_delete_keeps_files(tmp_path, manual):
+    from blackbox.storage.retention import delete_session_data
+
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    sid = db.create_session('fixture')['id']
+    db.execute('UPDATE sessions SET updated_at=0')
+    artifact = settings.data_dir/'artifacts'/sid
+    artifact.mkdir()
+    aid = uid()
+    image = settings.data_dir/'attachments'/(aid + '.png')
+    image.write_bytes(b'image')
+    db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
+               (aid, sid, str(image), 'image/png', '1x1', 5, now()))
+    db.execute("""CREATE TRIGGER reject_delete BEFORE DELETE ON sessions
+                  BEGIN SELECT RAISE(ABORT, 'delete rejected'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match='delete rejected'):
+        if manual:
+            delete_session_data(settings, db, sid)
+        else:
+            prune(settings, db)
+    assert db.session(sid) is not None
+    assert image.read_bytes() == b'image'
+    assert artifact.is_dir()
+    db.close()
+
+
+def test_retention_rechecks_session_status_and_age(tmp_path, monkeypatch):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    active, recent = (db.create_session('fixture')['id'] for _ in range(2))
+    db.execute('UPDATE sessions SET updated_at=0')
+    for sid in (active, recent):
+        (settings.data_dir/'artifacts'/sid).mkdir()
+    original = db.rows
+
+    def update_after_selection(sql, args=()):
+        rows = original(sql, args)
+        if 'FROM sessions' in sql:
+            db.execute("UPDATE sessions SET status='running' WHERE id=?", (active,))
+            db.execute('UPDATE sessions SET updated_at=? WHERE id=?', (now(), recent))
+        return rows
+
+    monkeypatch.setattr(db, 'rows', update_after_selection)
+    prune(settings, db)
+    for sid in (active, recent):
+        assert db.session(sid) is not None
+        assert (settings.data_dir/'artifacts'/sid).is_dir()
     db.close()

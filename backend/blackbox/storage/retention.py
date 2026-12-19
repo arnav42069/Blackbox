@@ -23,8 +23,12 @@ def prune(settings, db):
     cutoff = now() - settings.prefs.retention_days * 86400
     for row in db.rows("SELECT id FROM sessions WHERE updated_at<? AND status!='running'", (cutoff,)):
         sid = row['id']
-        remove_session_artifacts(settings, sid)
-        db.execute('DELETE FROM sessions WHERE id=?', (sid,))
+        deleted = db.execute(
+            "DELETE FROM sessions WHERE id=? AND updated_at<? AND status!='running'",
+            (sid, cutoff),
+        )
+        if deleted.rowcount == 1:
+            remove_session_artifacts(settings, sid)
     # Cascades remove expired rows first. Only sweep local files with no surviving reference.
     folder = settings.data_dir/'attachments'
     if folder.is_symlink():
@@ -39,7 +43,8 @@ def delete_session_data(settings, db, sid):
     """Remove only this session's files after its database deletion succeeds."""
     folder = settings.data_dir/'attachments'
     rows = db.rows('SELECT id, path FROM attachments WHERE session_id=?', (sid,))
-    db.execute('DELETE FROM sessions WHERE id=?', (sid,))
+    if db.execute('DELETE FROM sessions WHERE id=?', (sid,)).rowcount != 1:
+        return
     remove_session_artifacts(settings, sid)
     if not rows:
         return
