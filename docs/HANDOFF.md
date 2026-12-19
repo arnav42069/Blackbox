@@ -1,21 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 227 — Explain saved probe context
-Issue: explain-saved-probe-context
+Phase: 228 — Retry model list reads
+Issue: retry-model-list-reads
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-When Settings context differs from saved prefs, describe the saved token count beside the probe and include it in its accessible description. Test reverting and probing without saving.
+Offer a keyboard accessible retry after a successful probe and failed catalog refresh. Reuse guarded refresh and test one POST across failure and recovery.
 
-## Phase 227 backlog
+## Phase 228 backlog
 
-The backend uses self.settings.prefs.num_ctx even with a draft open. Users need to know which value applies.
-1. Show saved context when editing.
-2. Verify reverting removes the hint and probing preserves the draft without writes.
+Settings reports a refresh failure but repeating the probe sends another model request.
+1. Retry the read independently and retain results.
+2. Verify recovery clears the warning and avoids a second POST.
+3. Verify stopping a pending retry preserves results.
+
+## Phase 227 results
+
+Describe saved context when editing probe settings. Build, 14 units and 12 transport and target browser checks passed including draft preservation and zero writes.
 
 ## Phase 226 results
 

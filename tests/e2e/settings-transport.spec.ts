@@ -50,6 +50,16 @@ test('probe follows a changed Settings model and distinguishes declared and requ
   await expect(probeButton).toHaveAccessibleDescription('Probe model fixture:4b');
   await dialog.getByLabel('Default model').selectOption('alternate:4b');
   await expect(probeButton).toHaveAccessibleDescription('Probe model alternate:4b');
+  const context = dialog.getByLabel("Context tokens");
+  const saved = await context.inputValue();
+  const draft = saved === "4096" ? "8192" : "4096";
+  let writes = 0;
+  page.on("request", request => { if (request.method() === "PATCH") writes++; });
+  await context.fill(draft);
+  await expect(probeButton).toHaveAccessibleDescription(`Probe model alternate:4b · Probes use the saved context of ${saved} tokens.`);
+  await context.fill(saved);
+  await expect(probeButton).toHaveAccessibleDescription("Probe model alternate:4b");
+  await context.fill(draft);
   await expect(dialog.getByLabel('Model metadata')).toContainText('Model-declared context limit 32768 tokens');
   await expect(dialog.getByLabel("Model metadata")).not.toContainText("0 tokens");
   await expect(dialog.getByLabel("Model metadata")).not.toContainText("-1 tokens");
@@ -63,6 +73,8 @@ test('probe follows a changed Settings model and distinguishes declared and requ
   await expect(dialog.getByLabel('Model metadata')).toContainText('Requested context 8192 tokens');
   await expect(dialog.getByLabel("Model metadata")).toContainText("Effective request context 4096 tokens");
   await expect(dialog.getByLabel("Model metadata")).not.toContainText("-2 tokens");
+  await expect(context).toHaveValue(draft);
+  expect(writes).toBe(0);
   expect(sent).toBe(1);
 });
 

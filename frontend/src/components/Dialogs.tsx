@@ -234,7 +234,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       <button type="button" disabled={probing} onClick={()=>targetProbe(probeTarget === value.model ? selectedModel : value.model)}>
         {probeTarget === value.model ? 'Use session model for probe' : 'Use default model for probe'}
       </button>}
-    <small id="probe-target" class="field">Probe model <code>{probeTarget}</code></small>
+    <small id="probe-target" class="field">Probe model <code>{probeTarget}</code>
+      {value.num_ctx !== prefs.num_ctx && <span> · Probes use the saved context of {prefs.num_ctx} tokens.</span>}
+    </small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
     <button type="button" ref={probeButton} aria-describedby="probe-target" disabled={probing} onClick={runProbe}>Probe capabilities</button>
     <div>
