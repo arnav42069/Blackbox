@@ -276,3 +276,53 @@ async def test_attachment_preview_matches_normalized_bytes(client, app, fmt):
     assert response.content == normalized[0]
     assert response.headers['content-type'] == normalized[1]
     assert 'no-store' in response.headers['cache-control']
+
+
+@pytest.mark.parametrize('swap_at_commit', [False, True])
+async def test_failed_image_upload_can_be_retried(client, app, mock_ollama, png, tmp_path, monkeypatch, swap_at_commit):
+    sid = await new(client)
+    db = app.state.db
+    folder = app.state.settings.data_dir/'attachments'
+    original = tmp_path/'original'
+    outside = tmp_path/'outside'
+    outside.mkdir()
+    before = db.events(sid)
+
+    def redirect():
+        folder.rename(original)
+        folder.symlink_to(outside, target_is_directory=True)
+
+    async def send():
+        return await client.post(f'/api/sessions/{sid}/messages', data={'text':'Describe the image'},
+                                 files={'images':('screen.png', png, 'image/png')})
+
+    with monkeypatch.context() as patch:
+        if swap_at_commit:
+            event = db.event
+
+            def swap_after_event(*args, **kwargs):
+                result = event(*args, **kwargs)
+                redirect()
+                return result
+
+            patch.setattr(db, 'event', swap_after_event)
+        else:
+            redirect()
+        response = await send()
+    assert response.status_code == 400
+    assert response.json()['error']['message'] == 'Image storage unavailable. Check local storage and try again.'
+    assert str(tmp_path) not in response.text
+    assert not list(outside.iterdir()) and not list(original.iterdir())
+    assert not db.messages(sid) and db.events(sid) == before
+    assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))
+    assert not db.rows('SELECT id FROM attachments WHERE session_id=?', (sid,))
+    assert db.session(sid)['status'] == 'idle'
+    assert sid not in app.state.agent.tasks
+    assert not mock_ollama.vision_requests
+    folder.unlink()
+    original.rename(folder)
+    mock_ollama.replies = [{'role':'assistant','content':'Image received.'}]
+    assert (await send()).status_code == 200
+    assert (await finish(app, sid))['status'] == 'completed'
+    assert len([m for m in db.messages(sid) if m['role'] == 'user']) == 1
+    assert len(mock_ollama.vision_requests) == 1
