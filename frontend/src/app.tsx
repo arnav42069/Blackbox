@@ -1376,8 +1376,11 @@ export function App() {
                 return <div class="attachment" key={image.url}>
                   <img src={image.url} alt={`Preview ${label}`}/>
                   <small>{name}</small>
-                  <small>{Math.ceil(image.file.size/1024)} KiB</small>
+                  <small id={`draft-size-${index}`}>
+                    {images.length > 1 && `${index+1} of ${images.length} · `}{Math.ceil(image.file.size/1024)} KiB
+                  </small>
                   <button type="button" disabled={draftLocked} aria-label={`Remove ${label}`}
+                    aria-describedby={`draft-size-${index}`}
                     onClick={e=>{removeImage(image);resumeEditing(e);}}>×</button>
                 </div>;
               })}

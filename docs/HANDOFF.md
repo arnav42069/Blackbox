@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 250 — Match draft previews to image errors
-Issue: match-draft-previews-to-image-errors
+Phase: 251 — Keep the event loop responsive during image reads
+Issue: keep-the-event-loop-responsive-during-image-reads
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Add visible position numbers for multiple draft images and accessible descriptions for removal buttons without renaming them. Verify numbering updates after removal and the single preview remains compact.
+Move current image file reads and base64 encoding in Agent.history to a worker, keeping database selection session-scoped and on the caller thread. Test order and worker execution.
 
-## Phase 250 backlog
+## Phase 251 backlog
 
-Server errors now identify image positions but draft previews only show names and sizes. Different names and wrapped rows make the index hard to locate.
-1. Add position to the size line and describe removal controls.
-2. Test reorder after removal, duplicate names and narrow screens.
+History synchronously reads and encodes up to four normalized images on the event loop while previews already use a worker.
+1. Offload only the expensive image work without unbounded parallelism.
+2. Verify ordering, missing files, older message exclusion and cancellation with focused pytest.
+
+## Phase 250 results
+
+Number multiple draft images and describe removal controls. Build, 14 units and four Playwright checks passed including 360px layout, renumbering, wrapped previews and duplicate filenames.
 
 ## Phase 249 results
 

@@ -919,3 +919,19 @@ test('partial image selection identifies the first issue and total skipped', asy
   await expect(warning).toContainText('Skipped 1 file. File 3 of 3. Maximum four');
   expect(await created.jsonValue()).toEqual(['draft.png', 'next.png', 'third.png', 'fourth.png']);
 });
+
+test('draft image positions follow removals on narrow screens', async ({page}) => {
+  await page.setViewportSize({width:360, height:740});
+  await page.locator('input[type=file]').setInputFiles(
+    ['first', 'second', 'third'].map(name => ({...image, name:name+'.png'})));
+  const remove = (name:string) => page.getByRole('button', {name:'Remove '+name+'.png', exact:true});
+  await expect(remove('second')).toHaveAccessibleDescription('2 of 3 · 1 KiB');
+  const line = page.getByText('2 of 3 · 1 KiB', {exact:true});
+  await expect(line).toBeVisible();
+  expect(await line.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await remove('second').click();
+  await expect(remove('third')).toHaveAccessibleDescription('2 of 2 · 1 KiB');
+  await remove('first').click();
+  await expect(remove('third')).toHaveAccessibleDescription('1 KiB');
+  await expect(page.locator('.attachment')).toHaveCount(1);
+});
