@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 254 — Keep retries on the reviewed model
 Issue: keep-retries-on-the-reviewed-model
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
+Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
