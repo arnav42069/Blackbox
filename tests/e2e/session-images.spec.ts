@@ -162,6 +162,7 @@ test('mixed paste rejects a whole batch before changing selection or previews', 
   ] as const) {
     await pasteImages(input, 'NEW', [...extras]);
     await expect(page.getByRole('alert')).toContainText(warning);
+    await expect(page.getByRole('alert')).toContainText('Nothing was pasted.');
     expect(await input.inputValue()).toBe('left OLD right');
     expect(await selection(input)).toEqual([5, 8]);
     await expect(prior).toHaveAttribute('src', original!);
@@ -899,4 +900,22 @@ test('image storage rejection preserves the draft for one explicit retry', async
     expect(body.includes("retry this image")).toBe(true);
     expect(body.toString("latin1").match(/filename="draft.png"/g)).toHaveLength(1);
   }
+});
+
+test('partial image selection identifies the first issue and total skipped', async ({page}) => {
+  const picker = page.locator('input[type=file]');
+  const created = await trackPreviews(page);
+  await picker.setInputFiles([
+    image,
+    {...image, name:'private.gif', mimeType:'image/gif'},
+    {...image, name:'next.png'},
+    {...image, name:'empty.png', buffer:Buffer.alloc(0)},
+  ]);
+  const warning = page.getByRole('alert');
+  await expect(warning).toContainText('Skipped 2 files. File 2 of 4. Only PNG');
+  await expect(warning).not.toContainText('private.gif');
+  expect(await created.jsonValue()).toEqual(['draft.png', 'next.png']);
+  await picker.setInputFiles(['third','fourth','extra'].map(name => ({...image, name:name+'.png'})));
+  await expect(warning).toContainText('Skipped 1 file. File 3 of 3. Maximum four');
+  expect(await created.jsonValue()).toEqual(['draft.png', 'next.png', 'third.png', 'fourth.png']);
 });

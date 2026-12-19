@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 249 — Explain partial image selection
-Issue: explain-partial-image-selection
+Phase: 250 — Match draft previews to image errors
+Issue: match-draft-previews-to-image-errors
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-For multiple picker or drop files, show how many files were skipped and the position of the first failed validation. Distinguish an all-or-nothing mixed paste. Keep filenames private and valid preview order intact.
+Add visible position numbers for multiple draft images and accessible descriptions for removal buttons without renaming them. Verify numbering updates after removal and the single preview remains compact.
 
-## Phase 249 backlog
+## Phase 250 backlog
 
-addFiles overwrites earlier warnings with the last failure and does not quantify omissions.
-1. Preserve the first reason and report skipped count in the incoming selection.
-2. Verify multiple failures, valid preview order, mixed paste atomicity and maximum count handling.
+Server errors now identify image positions but draft previews only show names and sizes. Different names and wrapped rows make the index hard to locate.
+1. Add position to the size line and describe removal controls.
+2. Test reorder after removal, duplicate names and narrow screens.
+
+## Phase 249 results
+
+Explain partial image selections and first invalid position while keeping mixed paste atomic. Build, 14 units and four Playwright selection, paste, drop and retry cases passed.
 
 ## Phase 248 results
 

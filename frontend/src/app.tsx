@@ -931,9 +931,20 @@ export function App() {
       const issue=attachmentError(file,pendingImages.current.length+accepted.length);
       if(!issue)accepted.push(file);
       else {
-        warning=issue;
+        if (!warning) {
+          const position = accepted.length + 1;
+          warning = files.length === 1 ? issue : {
+            ...issue, message: `File ${position} of ${files.length}. ${issue.message}`,
+          };
+        }
         if(requireAll || issue.kind==='count')break;
       }
+    }
+    if (warning && files.length > 1) {
+      const skipped = files.length - accepted.length;
+      const summary = requireAll ? 'Nothing was pasted.' :
+        `Skipped ${skipped} ${skipped === 1 ? 'file' : 'files'}.`;
+      warning = {...warning, message: `${summary} ${warning.message}`};
     }
     setInputError(previous=>warning ?? (previous?.kind==='paste'?previous:null));
     if(!accepted.length || (requireAll && warning))return false;
