@@ -862,3 +862,41 @@ test('pairing expiry releases unsent URLs before a same-name replacement', async
   await expect(page.getByAltText('Preview draft.png')).toHaveAttribute('src', replacement!);
   expect(await readable(replacement!)).toBe(true);
 });
+
+test('image storage rejection preserves the draft for one explicit retry', async ({page}) => {
+  await page.route('**/api/models', route => route.fulfill({json:[{name:'fixture:4b', vision:true}]}));
+  await page.reload();
+  const input = page.getByLabel('Message', {exact:true});
+  await input.fill('retry this image');
+  const preview = await attach(page);
+  const src = await preview.getAttribute('src');
+  const attempts: string[] = [];
+  const bodies: Buffer[] = [];
+  const message = 'Image storage unavailable. Check local storage and try again.';
+  await page.route('**/api/sessions/*/messages', route => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    attempts.push(request.url());
+    bodies.push(request.postDataBuffer()!);
+    if (attempts.length === 1) {
+      return route.fulfill({status:400, json:{error:{code:'VALIDATION', message, details:{}}}});
+    }
+    return route.fulfill({json:{run_id:'retry-confirmed'}});
+  });
+  await input.press('Enter');
+  const warning = page.getByRole('alert').filter({hasText:message});
+  await expect(warning).toBeVisible();
+  await expect(input).toHaveValue('retry this image');
+  await expect(preview).toHaveAttribute('src', src!);
+  expect(attempts).toHaveLength(1);
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+  await expect(preview).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
+  for (const body of bodies) {
+    expect(body.includes(image.buffer)).toBe(true);
+    expect(body.includes("retry this image")).toBe(true);
+    expect(body.toString("latin1").match(/filename="draft.png"/g)).toHaveLength(1);
+  }
+});

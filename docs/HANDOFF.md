@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 247 — Keep failed image drafts retryable
-Issue: keep-failed-image-drafts-retryable
+Phase: 248 — Identify rejected images by position
+Issue: identify-rejected-images-by-position
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Simulate an image storage validation error through the composer. Verify text and preview persist, retry sends the original image exactly once and success clears the draft and error.
+Report image position and count for invalid multipart entries, oversized images and normalization errors in multi-image messages. Keep single-file errors stable. Test a defective second image and zero persisted data.
 
-## Phase 247 backlog
+## Phase 248 backlog
 
-API recovery is covered but client state after storage rejection needs direct verification.
-1. Test one rejected multipart send and an explicit retry using Playwright.
-2. Verify no automatic resend, no stale warning and the same session and bytes.
+The API returns a generic image error for up to four attachments. Users cannot tell which file to remove, especially with duplicate filenames.
+1. Include ordinal feedback without filenames or paths.
+2. Verify statuses, privacy, unchanged single-file response and no partial delivery.
+
+## Phase 247 results
+
+Verify browser recovery from image storage rejection. Build and 14 units passed. Playwright checked one explicit retry with matching session, filename, bytes and text and cleared the error and draft on success.
 
 ## Phase 246 results
 
