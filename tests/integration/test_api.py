@@ -470,3 +470,23 @@ async def test_model_change_during_send_preserves_new_selection(client, app, mon
     assert db.session(sid)['model'] == 'alternate:4b'
     assert not db.messages(sid)
     assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))
+
+
+@pytest.mark.parametrize('stage', ['capabilities', 'vision_model'])
+async def test_retry_refuses_changed_model(client, app, monkeypatch, stage):
+    sid = await new(client)
+    db = app.state.db
+    db.message(sid, 'user', 'original', attachments=['original-image'])
+    before = db.messages(sid)
+
+    async def switch(model):
+        assert model == 'fixture:4b'
+        db.execute('UPDATE sessions SET model=? WHERE id=?', ('alternate:4b', sid))
+
+    monkeypatch.setattr(app.state.ollama, stage, switch)
+    response = await client.post(f'/api/sessions/{sid}/retry')
+    assert response.status_code == 409
+    assert 'Session model changed' in response.json()['error']['message']
+    assert db.messages(sid) == before
+    assert db.session(sid)['model'] == 'alternate:4b'
+    assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))

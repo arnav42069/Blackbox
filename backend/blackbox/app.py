@@ -487,6 +487,22 @@ def create_app(settings: Settings | None = None, transport=None):
         item[1].set_result(body.approve)
         return {"ok": True}
 
+    async def check_message_model(sid, model, has_images):
+        def ensure_current():
+            idle(sid)
+            if session(sid)["model"] != model:
+                raise HTTPException(409, "Session model changed. Review the selection and resend.")
+
+        ensure_current()
+        await ollama.capabilities(model)
+        ensure_current()
+        if has_images:
+            try:
+                await ollama.vision_model(model)
+            except OllamaError as e:
+                raise HTTPException(400, str(e))
+            ensure_current()
+
     @app.post("/api/sessions/{sid}/messages")
     async def send_message(sid: str, request: Request):
         idle(sid)
@@ -511,18 +527,7 @@ def create_app(settings: Settings | None = None, transport=None):
                     normalized.append(await asyncio.to_thread(images.normalize, data))
                 except ValueError as e:
                     raise HTTPException(400, prefix + str(e))
-        idle(sid)
-        if session(sid)["model"] != model:
-            raise HTTPException(409, "Session model changed. Review the selection and resend.")
-        await ollama.capabilities(model)
-        if normalized:
-            try:
-                await ollama.vision_model(model)
-            except OllamaError as e:
-                raise HTTPException(400, str(e))
-        idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
-        if session(sid)["model"] != model:
-            raise HTTPException(409, "Session model changed. Review the selection and resend.")
+        await check_message_model(sid, model, bool(normalized))
         assessment_guard = None
         if assessment_id is not None:
             if normalized:
@@ -545,13 +550,7 @@ def create_app(settings: Settings | None = None, transport=None):
         if not users:
             raise HTTPException(400, 'No message to retry')
         last = users[-1]
-        cap = await ollama.capabilities(session(sid)['model'])
-        if last['attachment_ids']:
-            try:
-                await ollama.vision_model(session(sid)['model'])
-            except OllamaError as e:
-                raise HTTPException(400, str(e))
-        idle(sid)
+        await check_message_model(sid, session(sid)['model'], bool(last['attachment_ids']))
         assessment_id = last['metadata'].get('defensive_assessment_id')
         metadata = {}
         assessment_guard = None

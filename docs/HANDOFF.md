@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 254 — Keep retries on the reviewed model
-Issue: keep-retries-on-the-reviewed-model
+Phase: 255 — Find the latest user message in long sessions
+Issue: find-the-latest-user-message-in-long-sessions
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Inspect POST retry and share a model consistency check with send_message. Reject selection changes during capability or vision checks without starting a run. Verify an unchanged retry still works.
+Replace retry history materialization with one session-scoped query for the latest user row. Preserve timestamp and rowid ordering and metadata decoding. Test more than 1000 later assistant rows, ties and session isolation.
 
-## Phase 254 backlog
+## Phase 255 backlog
 
-Retry independently reads the session model across awaits. A concurrent switch can invalidate its checks just as on initial send.
-1. Guard selection and busy state across retry awaits.
-2. Test conflict, unchanged retry and original session history. Run full focused backend suites.
+Retry currently loads up to 1000 messages and can miss the user turn behind many assistant entries.
+1. Select the user row directly using the existing index.
+2. Verify ordering, attachment IDs, metadata and empty sessions.
+
+## Phase 254 results
+
+Recheck session model and busy state after each send or retry model check. pytest storage, recovery, API and images passed 65 cases including model switches during capability and vision checks.
 
 ## Phase 253 results
 
