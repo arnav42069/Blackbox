@@ -33,6 +33,12 @@ def _attachment_directory(folder):
         os.close(root)
 
 
+def _referenced_names(db):
+    # The database can move with its files. Stored parent paths may be stale.
+    return {os.path.basename(r['path']) for r in db.rows('SELECT path FROM attachments')
+            if isinstance(r['path'], str)}
+
+
 def prune(settings, db):
     """Retention is applied on startup/settings changes; never delete an active session."""
     cutoff = now() - settings.prefs.retention_days * 86400
@@ -49,10 +55,10 @@ def prune(settings, db):
     with _attachment_directory(folder) as root:
         if root is None:
             return
-        referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
+        referenced = _referenced_names(db)
         with os.scandir(root) as files:
             for entry in files:
-                if str(folder/entry.name) in referenced:
+                if entry.name in referenced:
                     continue
                 with suppress(FileNotFoundError):
                     if entry.is_file(follow_symlinks=False):
@@ -68,7 +74,7 @@ def delete_session_data(settings, db, sid):
     remove_session_artifacts(settings, sid)
     if not rows:
         return
-    referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
+    referenced = _referenced_names(db)
     with _attachment_directory(folder) as root:
         if root is None:
             return
@@ -76,9 +82,7 @@ def delete_session_data(settings, db, sid):
             aid = row['id']
             if not isinstance(aid, str) or not re.fullmatch(r'[0-9a-f]{32}', aid):
                 continue
-            if row['path'] in referenced:
-                continue
             for name in (aid + '.png', aid + '.jpg'):
-                if row['path'] == str(folder/name):
+                if name not in referenced and row['path'] == str(folder/name):
                     with suppress(FileNotFoundError):
                         os.unlink(name, dir_fd=root)

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 241 — Keep relocated images during startup
-Issue: keep-relocated-images-during-startup
+Phase: 242 — Read moved images from current storage
+Issue: read-moved-images-from-current-storage
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Preserve referenced attachment filenames when the data directory moves. Test a real closed database and attachment directory moved together before prune, including a genuine orphan.
+Allow an old parent path only when its attachments folder and filename match the generated ID and MIME. Read exclusively from current storage and apply the same rule to manual cleanup. Verify an old directory with different bytes is untouched.
 
-## Phase 241 backlog
+## Phase 242 backlog
 
-Independent review found that stored paths include the previous directory. String comparison during startup can delete moved images.
-1. Compare local filenames against surviving references, retaining shared names conservatively.
-2. Verify moved files survive while expired and orphan files disappear. Follow with safe local reads.
+Moved database paths still prevent previews and chat reads despite the file surviving cleanup.
+1. Centralize generated attachment naming and reject mismatched metadata.
+2. Test moved reads and explicit deletion with an old copy present and run storage and API tests.
+
+## Phase 241 results
+
+Preserve moved attachment filenames across retention and manual cleanup. Relocation regression failed before the fix. pytest test_storage and test_receipt_recovery passed 17 cases after.
 
 ## Phase 240 results
 

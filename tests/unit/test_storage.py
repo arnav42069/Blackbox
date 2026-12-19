@@ -223,3 +223,26 @@ def test_retention_keeps_sweep_in_open_folder(tmp_path, monkeypatch):
     folder.unlink()
     prune(settings, db)  # Missing directory must not interrupt preference saves.
     db.close()
+
+
+def test_moving_database_and_images_preserves_referenced_files(tmp_path):
+    from blackbox.storage import images
+
+    original = Settings(data_dir=tmp_path/'old', config_dir=tmp_path/'config')
+    original.prepare()
+    db = Database(original.data_dir/'blackbox.db')
+    sid = db.create_session('fixture')['id']
+    aid, path = images.store(original, db, sid, (b'image', 'image/png', (1, 1)))
+    db.close()
+    moved = Settings(data_dir=tmp_path/'new', config_dir=original.config_dir)
+    original.data_dir.rename(moved.data_dir)
+    moved.prepare()
+    db = Database(moved.data_dir/'blackbox.db')
+    folder = moved.data_dir/'attachments'
+    orphan = folder/'orphan.png'
+    orphan.write_bytes(b'incomplete')
+    prune(moved, db)
+    assert not orphan.exists()
+    assert db.one('SELECT id FROM attachments WHERE id=?', (aid,))
+    assert (folder/path.name).read_bytes() == b'image'
+    db.close()
