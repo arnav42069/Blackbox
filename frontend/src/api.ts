@@ -26,6 +26,8 @@ const uncertainDelivery = 'Delivery is uncertain. Check the saved session before
 function deliveryWarning(method: string) {
   return ['GET', 'HEAD'].includes(method) ? '' : ' ' + uncertainDelivery;
 }
+export class SessionChangedError extends Error {}
+
 export class ApiConnectionError extends Error {
   constructor(path: string, method: string, responseStarted = false) {
     const action = responseStarted ? 'lost the response from' : 'could not reach';
@@ -70,6 +72,9 @@ export async function api(path: string, init: RequestInit = {}) {
     const message = [body?.error?.message, body?.detail].find(
       value => typeof value === 'string' && value.trim().length > 0
     );
+    if (res.status === 409 && body?.error?.code === 'SESSION_CHANGED') {
+      throw new SessionChangedError(message ?? 'Session changed. Review it before sending again.');
+    }
     throw new Error(message ?? `HTTP ${res.status}`);
   }
   return body;
@@ -123,10 +128,10 @@ export async function createSession() {
 export function submitMessage(sid: string, form: FormData) {
   return submitRun(`/sessions/${sid}/messages`, form);
 }
-export function retryMessage(sid: string) {
-  return submitRun(`/sessions/${sid}/retry`);
+export function retryMessage(sid: string, model: string) {
+  return submitRun(`/sessions/${sid}/retry`, JSON.stringify({expected_model:model}));
 }
-async function submitRun(path: string, form?: FormData) {
+async function submitRun(path: string, form: FormData | string) {
   const receipt = await api(path, { method: 'POST', body: form });
   if (typeof receipt?.run_id !== 'string' || !receipt.run_id.trim()) {
     throw new Error(`Invalid receipt from POST ${routeLabel(path)}. ${uncertainDelivery}`);

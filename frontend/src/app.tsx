@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { api, readWorkspace, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
+import { api, SessionChangedError, readWorkspace, ApiConnectionError, createSession, deleteSession, events as streamEvents, pair, paired, readSessionExport, retryMessage, submitMessage, pairingExpiredEvent, pairingExpiredMessage } from './api';
 import { conversationMessages, executionState, reconcileSession, mergeJournal } from './conversation';
 import { DiagnosticConsent } from './components/DiagnosticConsent';
 import { Activity } from './components/Activity';
@@ -982,6 +982,13 @@ export function App() {
       if(active())setMessageRefreshError(`Message saved. Could not refresh the ${target}. ${String(e)}`);
     }
   }
+  async function submissionError(sid:string, revision:number, error:unknown) {
+    if (revision !== pairingRevision.current || currentID.current !== sid) return;
+    setError(String(error));
+    if (error instanceof SessionChangedError) {
+      await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
+    }
+  }
   async function send(e?:Event,instruction?:string){
     const message=instruction ?? draft.current[current?.id] ?? text;
     const fromComposer=instruction===undefined;
@@ -1004,6 +1011,7 @@ export function App() {
     setError('');
     const form=new FormData();
     form.append('text',message);
+    form.append('expected_model',current.model);
     if (fromComposer && assessmentDraft.current[sid]) form.append('assessment_id', assessmentDraft.current[sid]);
     attachments.forEach(image=>form.append('images',image.file));
     try {
@@ -1019,7 +1027,7 @@ export function App() {
         }
       }
       await refreshAfterMessage(sid);
-    }catch(e){if(revision === pairingRevision.current && currentID.current===sid)setError(String(e));}
+    }catch(e){await submissionError(sid, revision, e);}
     finally{if (revision === pairingRevision.current) setSending(sid, false);}
   }
   async function stop(){
@@ -1163,11 +1171,11 @@ export function App() {
     if (!setSending(sid, true)) return;
     setError('');
     try {
-      await retryMessage(sid);
+      await retryMessage(sid, current.model);
       if (revision !== pairingRevision.current) return;
       await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
     } catch (e) {
-      if (revision === pairingRevision.current && paired() && currentID.current === sid) setError(String(e));
+      if (paired()) await submissionError(sid, revision, e);
     } finally {
       if (revision === pairingRevision.current) setSending(sid, false);
     }

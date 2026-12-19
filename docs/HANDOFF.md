@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 258 — Refresh the reviewed model after submission conflicts
-Issue: refresh-the-reviewed-model-after-submission-conflicts
+Phase: 259 — Bind retries to the last reviewed prompt
+Issue: bind-retries-to-the-last-reviewed-prompt
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Send expected_model from the composer and retry action. Handle SESSION_CHANGED by refreshing current session and list through guarded reads, retaining draft and warning without auto-resend. Test both actions in Playwright.
+Include the latest user message ID in GET session even beyond the transcript window. Accept optional expected_message_id in retry and reject mismatches before model work, including an explicitly empty prior session. Test same-text and unchanged retries.
 
-## Phase 258 backlog
+## Phase 259 backlog
 
-The server accepts model expectations but the UI currently omits them and a conflict leaves the stale model displayed.
-1. Include current model in both writes and distinguish conflict responses.
-2. Test fresh selection, retained text and image, one write per action and no automatic resend.
+A newer user turn can already exist before a retry reaches the server. The current in-flight ID check alone cannot detect this.
+1. Expose a session-scoped ID and validate explicit expectations while keeping legacy requests compatible.
+2. Verify no unintended delivery, no content leakage and correct long-session IDs. Then wire browser requests.
+
+## Phase 258 results
+
+Refresh session and list on model conflicts without automatic resend. Build, 14 units and four Playwright cases passed including retained image and text for send and retry.
 
 ## Phase 257 results
 

@@ -935,3 +935,32 @@ test('draft image positions follow removals on narrow screens', async ({page}) =
   await expect(remove('third')).toHaveAccessibleDescription('1 KiB');
   await expect(page.locator('.attachment')).toHaveCount(1);
 });
+
+for (const retry of [false,true]) {
+  test('stale model refresh keeps the draft on ' + (retry ? 'retry' : 'send'), async ({page}) => {
+    const input = page.getByLabel('Message', {exact:true});
+    await input.fill('keep this draft');
+    const preview = await attach(page);
+    const src = await preview.getAttribute('src');
+    const posts: string[] = [];
+    await page.route('**/api/sessions/*', async route => {
+      const response = await route.fetch();
+      await route.fulfill({json:{...await response.json(), model:'alternate:4b'}});
+    });
+    await page.route('**/api/sessions/*/' + (retry ? 'retry' : 'messages'), route => {
+      const request = route.request();
+      posts.push(retry ? request.postDataJSON().expected_model :
+        request.postDataBuffer()?.toString('latin1').match(/name="expected_model"\r\n\r\n([^\r]+)/)?.[1] ?? '');
+      return route.fulfill({status:409, json:{error:{code:'SESSION_CHANGED',message:'Session model changed.'}}});
+    });
+    if (retry) {
+      await page.getByRole('button', {name:'Session tools', exact:true}).click();
+      await page.getByRole('button', {name:'Retry last message'}).click();
+    } else await input.press('Enter');
+    await expect(page.getByLabel('Model', {exact:true})).toHaveValue('alternate:4b');
+    await expect(page.getByRole('alert').filter({hasText:'Session model changed'})).toBeVisible();
+    await expect(input).toHaveValue('keep this draft');
+    await expect(preview).toHaveAttribute('src', src!);
+    expect(posts).toEqual(['fixture:4b']);
+  });
+}
