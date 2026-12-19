@@ -90,3 +90,31 @@ test('a cancelled default check cannot overwrite the session model result', asyn
   expect(probes).toEqual(['/api/models/alternate:4b/probe', '/api/models/fixture:4b/probe']);
   expect({catalogs,writes}).toEqual({catalogs:2,writes:0});
 });
+
+test('an unlisted default stays selected until explicitly changed', async ({page}) => {
+  let writes = 0;
+  page.on('request', request => { if (request.method() === 'PATCH') writes++; });
+  await page.route('**/api/config', async route => {
+    const response = await route.fetch();
+    await route.fulfill({json:{...await response.json(), model:'absent:4b'}});
+  });
+  await page.reload();
+  await page.getByRole('button', {name:'Settings', exact:true}).click();
+  const dialog = page.getByRole('dialog', {name:'Settings'});
+  const model = dialog.getByRole('combobox', {name:'Default model', exact:true});
+  await expect(model).toHaveValue('absent:4b');
+  await expect(model).toHaveAccessibleDescription(/absent from the current model list/);
+  await model.selectOption('fixture:4b');
+  await expect(model).toHaveAccessibleDescription('');
+  await page.route('**/api/models/*/probe', route =>
+    route.fulfill({json:{vision:true, tools:true, structured:true}}));
+  await page.route('**/api/models', route => route.fulfill({json:[]}), {times:1});
+  const check = dialog.getByRole('button', {name:'Probe capabilities'});
+  await check.click();
+  await expect(model).toHaveAccessibleDescription(/availability is unknown/);
+  await expect(model).toHaveValue('fixture:4b');
+  await check.click();
+  await expect(model).toHaveAccessibleDescription('');
+  await expect(model).toHaveValue('fixture:4b');
+  expect(writes).toBe(0);
+});

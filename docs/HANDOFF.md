@@ -1,22 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 229 — Identify unlisted default models
-Issue: identify-unlisted-default-models
+Phase: 230 — Undo an unlisted default change
+Issue: undo-an-unlisted-default-change
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Describe an unlisted default model beside its selector, distinguish an empty list from a missing entry, and preserve the current choice until explicitly changed.
+Offer a keyboard action to restore an absent saved default after changing it, return focus to the selector and reset the probe target without saving.
 
-## Phase 229 backlog
+## Phase 230 backlog
 
-Settings inserts an absent default into the selector as though it were installed. Users need to distinguish retained preferences from current availability.
-1. Add a visible accessible description without changing option values.
-2. Test a missing default, explicit selection and no automatic writes.
-3. Check empty lists and recovery.
+Choosing another model drops the unlisted option, forcing users to discard unrelated edits to undo that choice.
+1. Restore only the saved default when unavailable in the list.
+2. Verify retention draft, focus, probe target and no writes.
+
+## Phase 229 results
+
+Explain unlisted defaults and empty model lists. Build, 14 units and the missing, empty and recovered list browser scenario passed after correcting the selector locator.
 
 ## Phase 228 results
 

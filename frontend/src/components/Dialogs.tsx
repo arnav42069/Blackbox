@@ -118,6 +118,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [profiles,setProfiles]=useState<ProfileSummary[]|null>(null);
   const [loadingProfiles,setLoadingProfiles]=useState(false);
   const [profileError,setProfileError]=useState('');
+  const unlistedDefault = !models.some((model:any) => model.name === value.model);
   const visionModels = models.filter((model:any) => model.vision === true);
   const unverifiedFallback = value.vision_model &&
     !visionModels.some((model:any) => model.name === value.vision_model);
@@ -236,7 +237,16 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     {release && <p aria-label="Running release">BlackBox {release.version} · {release.commit ?
       <code title={release.commit}>{release.commit.slice(0, 12)}</code> : 'Unstamped build'}</p>}
     <fieldset disabled={saving} style={{display: "contents"}}>
-    <label class="field">Default model<select value={value.model} disabled={probing} onChange={e=>{const model=e.currentTarget.value;change('model',model);targetProbe(model);}}>{!models.some((m:any)=>m.name===value.model)&&<option>{value.model}</option>}{models.map((m:any)=><option value={m.name}>{m.name}</option>)}</select></label>
+    <label class="field">Default model
+      <select value={value.model} disabled={probing} aria-describedby={unlistedDefault ? 'default-model-note' : undefined}
+        onChange={e=>{const model=e.currentTarget.value;change('model',model);targetProbe(model);}}>
+        {unlistedDefault && <option value={value.model}>{value.model}</option>}
+        {models.map((m:any)=><option value={m.name}>{m.name}</option>)}
+      </select>
+    </label>
+    {unlistedDefault && <small class="field" id="default-model-note">{models.length
+      ? 'The default model is absent from the current model list. Choose a listed model to change it.'
+      : 'No models are listed. Default model availability is unknown.'}</small>}
     {selectedModel && selectedModel !== value.model &&
       <button type="button" disabled={probing} onClick={()=>targetProbe(probeTarget === value.model ? selectedModel : value.model)}>
         {probeTarget === value.model ? 'Use session model for probe' : 'Use default model for probe'}
