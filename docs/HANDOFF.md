@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 244 — Keep upload writes in managed storage
-Issue: keep-upload-writes-in-managed-storage
+Phase: 245 — Verify failed uploads at the message boundary
+Issue: verify-failed-uploads-at-the-message-boundary
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-images.store uses atomic_write and both store and message rollback unlink by path. Start with a temporary-directory regression for redirect after startup. Pin the attachments directory through image creation and cleanup. Test replacing the folder after preparation and failing a database write. Preserve atomic publication and generic error messages.
+Exercise a redirected directory and a directory swap before commit through the message endpoint. Verify a generic error with no stored prompt, image, event, running task or model delivery. Confirm recovery after restoring storage.
 
-## Phase 244 backlog
+## Phase 245 backlog
 
-Startup and reads now reject redirected folders but uploads and rollback still use absolute paths after startup. Session images should remain private even if the directory changes.
-1. Scope upload and rollback operations to a validated directory without changing other atomic_write callers.
-2. Verify redirected folders receive no writes and failed uploads leave no rows or partial images. Run storage, image and API suites.
+Transaction tests cover rollback internally. The user also needs predictable retry behavior at the API boundary.
+1. Test rejection before and after publishing images.
+2. Verify a clean subsequent retry and no duplicate messages or leaked paths.
+
+## Phase 244 results
+
+Pin image writes and rollback to one open directory through message commit. Redirect regression failed before the fix. pytest storage, receipt recovery, API and images passed 52 cases including a failed write with a replaced directory.
 
 ## Phase 243 results
 

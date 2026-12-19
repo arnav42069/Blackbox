@@ -522,19 +522,12 @@ def create_app(settings: Settings | None = None, transport=None):
                 raise ValueError('An assessment HEAD request cannot include attachments.')
             assessment_guard = assessments.validate_draft(sid, assessment_id, text)
         metadata = {'defensive_assessment_id': assessment_id} if assessment_id is not None else {}
-        rid, stored = uid(), []
-        try:
-            with db.transaction():
-                for image in normalized:
-                    stored.append(images.store(settings, db, sid, image))
-                mid = db.message(sid, "user", text, attachments=[a[0] for a in stored], metadata=metadata)
-                db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
-                db.event(sid, rid, 'user_message', {'message_id':mid, 'content':text, 'attachment_ids':[a[0] for a in stored], 'metadata':metadata})
-                db.execute("UPDATE sessions SET title=CASE WHEN title='New session' THEN ? ELSE title END,status='running' WHERE id=?", ((text or 'Image analysis')[:64], sid))
-        except BaseException:
-            for _, path in stored:
-                path.unlink(missing_ok=True)
-            raise
+        rid = uid()
+        with images.message_transaction(settings, db, sid, normalized) as stored:
+            mid = db.message(sid, "user", text, attachments=[a[0] for a in stored], metadata=metadata)
+            db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
+            db.event(sid, rid, 'user_message', {'message_id':mid, 'content':text, 'attachment_ids':[a[0] for a in stored], 'metadata':metadata})
+            db.execute("UPDATE sessions SET title=CASE WHEN title='New session' THEN ? ELSE title END,status='running' WHERE id=?", ((text or 'Image analysis')[:64], sid))
         agent.start(sid, rid, assessment_guard)
         return {"run_id": rid}
 

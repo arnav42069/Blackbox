@@ -2,13 +2,13 @@ import io
 import os
 import re
 import stat
+from contextlib import contextmanager, suppress
 import warnings
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .db import uid, now
-from .files import atomic_write
 
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -38,17 +38,60 @@ def normalize(data: bytes):
         raise ValueError('Invalid or unsafe image contents') from e
 
 
-def store(settings, db, sid, normalized):
-    data, mime, dimensions = normalized
-    aid = uid()
-    path = settings.data_dir/'attachments'/(aid + ('.jpg' if mime == 'image/jpeg' else '.png'))
-    atomic_write(path, data)
+def _publish(root, name, data, published):
+    temporary = f'.{name}.{uid()}'
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=root)
     try:
-        db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)', (aid, sid, str(path), mime, f'{dimensions[0]}x{dimensions[1]}', len(data), now()))
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
-    return aid, path
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Publish without replacing any existing image on an ID collision.
+        os.link(temporary, name, src_dir_fd=root, dst_dir_fd=root, follow_symlinks=False)
+        published.append(name)
+    finally:
+        with suppress(FileNotFoundError):
+            os.unlink(temporary, dir_fd=root)
+
+
+@contextmanager
+def message_transaction(settings, db, sid, normalized):
+    """Keep the same attachment directory open until the message commits."""
+    if not normalized:
+        with db.transaction():
+            yield []
+        return
+    folder = settings.data_dir/'attachments'
+    published, stored = [], []
+    try:
+        root = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            with db.transaction():
+                for data, mime, dimensions in normalized:
+                    aid = uid()
+                    name = aid + ('.jpg' if mime == 'image/jpeg' else '.png')
+                    _publish(root, name, data, published)
+                    path = folder/name
+                    db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
+                               (aid, sid, str(path), mime, f'{dimensions[0]}x{dimensions[1]}', len(data), now()))
+                    stored.append((aid, path))
+                yield stored
+                if not os.path.samestat(os.fstat(root), folder.lstat()):
+                    raise OSError('Attachment directory changed')
+        except BaseException:
+            for name in published:
+                with suppress(OSError):
+                    os.unlink(name, dir_fd=root)
+            raise
+        finally:
+            os.close(root)
+    except OSError:
+        raise ValueError('Image storage unavailable. Check local storage and try again.') from None
+
+
+def store(settings, db, sid, normalized):
+    with message_transaction(settings, db, sid, [normalized]) as stored:
+        return stored[0]
 
 
 class AttachmentUnavailable(ValueError):
