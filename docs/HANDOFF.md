@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 252 — Reject invalid uploads before model checks
-Issue: reject-invalid-uploads-before-model-checks
+Phase: 253 — Prevent model changes during pending sends
+Issue: prevent-model-changes-during-pending-sends
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Perform local upload validation before capability and vision calls. Keep the final idle check and verify invalid uploads do not invoke model services, even if unavailable.
+Capture the session model before awaiting form parsing, recheck before model calls and before committing. Return a conflict if the selection changed and test a model switch during capability checks.
 
-## Phase 252 backlog
+## Phase 253 backlog
 
-The API requests capabilities before parsing image data. Unavailable services can mask a local file error and waste work on rejected messages.
-1. Move model checks after normalization and recheck session eligibility before contacting the service.
-2. Verify invalid file, field and size errors without model calls and successful image delivery.
+Session model updates are possible during asynchronous validation. An image could otherwise reach a different model than the one checked.
+1. Preserve the selection for the pending send or reject without writes.
+2. Verify conflict, no run or message, and retained new selection. Review retry separately.
+
+## Phase 252 results
+
+Validate images locally before contacting model services. pytest storage, recovery, API and images passed 62 cases with explicit no-call guards on invalid uploads.
 
 ## Phase 251 results
 

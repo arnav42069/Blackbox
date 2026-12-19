@@ -374,10 +374,16 @@ async def test_upload_directory_io_outcome(client, app, mock_ollama, png, monkey
 
 
 @pytest.mark.parametrize('failure', ['invalid', 'oversized', 'field', 'single'])
-async def test_image_validation_identifies_position(client, app, mock_ollama, png, failure):
+async def test_image_validation_identifies_position(client, app, mock_ollama, png, failure, monkeypatch):
     from blackbox.storage.images import MAX_BYTES
 
     sid = await new(client)
+
+    async def unexpected_check(*args, **kwargs):
+        pytest.fail('Model service called before upload validation')
+
+    monkeypatch.setattr(app.state.ollama, 'capabilities', unexpected_check)
+    monkeypatch.setattr(app.state.ollama, 'vision_model', unexpected_check)
     name = 'sensitive-name.png'
     bad = (name, b'bad image', 'image/png')
     status, reason = 400, 'Invalid or unsafe image contents'

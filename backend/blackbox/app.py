@@ -499,12 +499,6 @@ def create_app(settings: Settings | None = None, transport=None):
                 raise HTTPException(400, "Maximum four images per message")
             if (not text and not uploads) or len(text) > 16000:
                 raise HTTPException(400, "Provide a message or images (maximum 16000 characters)")
-            cap = await ollama.capabilities(session(sid)["model"])
-            if uploads:
-                try:
-                    await ollama.vision_model(session(sid)['model'])
-                except OllamaError as e:
-                    raise HTTPException(400, str(e))
             for position, upload in enumerate(uploads, 1):
                 prefix = f"Image {position} of {len(uploads)}. " if len(uploads) > 1 else ""
                 if not hasattr(upload, 'read'):
@@ -516,6 +510,14 @@ def create_app(settings: Settings | None = None, transport=None):
                     normalized.append(await asyncio.to_thread(images.normalize, data))
                 except ValueError as e:
                     raise HTTPException(400, prefix + str(e))
+        idle(sid)
+        model = session(sid)["model"]
+        await ollama.capabilities(model)
+        if normalized:
+            try:
+                await ollama.vision_model(model)
+            except OllamaError as e:
+                raise HTTPException(400, str(e))
         idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
         assessment_guard = None
         if assessment_id is not None:
