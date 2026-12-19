@@ -452,3 +452,42 @@ test('re-pairing hides previous session content until fresh selection', async ({
   await expect(input).toHaveValue('private fixture draft');
   await expect(input).toBeEditable();
 });
+
+test('retry uses the refreshed message identity only on explicit request', async ({page}) => {
+  await page.route("**/api/models", route => route.fulfill({json:[{name:"fixture:4b"}, {name:"alternate:4b"}]}));
+  const attempts: unknown[] = [];
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const refreshed = attempts.length > 0;
+    await route.fulfill({json:{
+      ...await response.json(),
+      latest_user_message_id:refreshed ? 'new-id' : 'old-id',
+      model:refreshed ? 'alternate:4b' : 'fixture:4b',
+    }});
+  });
+  await page.reload();
+  await page.route('**/api/sessions/*/retry', route => {
+    attempts.push(route.request().postDataJSON());
+    if (attempts.length === 1) {
+      return route.fulfill({status:409,json:{error:{code:'SESSION_CHANGED',message:'The last message changed.'}}});
+    }
+    return route.fulfill({json:{run_id:'retry-run'}});
+  });
+  const input = page.getByLabel('Message', {exact:true});
+  await input.fill('unsent text');
+  const retry = async () => {
+    await page.getByRole('button', {name:'Session tools',exact:true}).click();
+    await page.getByRole('button', {name:'Retry last message'}).click();
+  };
+  await retry();
+  const warning = page.getByRole('alert').filter({hasText:'The last message changed.'});
+  await expect(warning).toBeVisible();
+  await expect(page.getByLabel('Model',{exact:true})).toHaveValue('alternate:4b');
+  await expect(input).toHaveValue('unsent text');
+  expect(attempts).toEqual([{expected_model:'fixture:4b',expected_message_id:'old-id'}]);
+  await retry();
+  await expect.poll(() => attempts.length).toBe(2);
+  await expect(warning).toHaveCount(0);
+  await expect(input).toHaveValue('unsent text');
+  expect(attempts[1]).toEqual({expected_model:'alternate:4b',expected_message_id:'new-id'});
+});

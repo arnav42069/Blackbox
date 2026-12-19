@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 260 — Send the reviewed prompt identity from the browser
-Issue: send-the-reviewed-prompt-identity-from-the-browser
+Phase: 261 — Return coherent session snapshots
+Issue: return-coherent-session-snapshots
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Pass latest_user_message_id from the current session when retrying. Test one stale conflict followed by an explicit retry targeting the refreshed ID and model. Keep the draft intact.
+Re-read session after awaiting model availability. Compute the correct status from the same catalog if the model changed, then read goals and transcript. Verify concurrent model change and deletion.
 
-## Phase 260 backlog
+## Phase 261 backlog
 
-The retry endpoint can now validate the prompt, but the UI sends only the model.
-1. Use the session snapshot ID including explicit null for an empty session. Fall back to the visible user row for older snapshots.
-2. Verify expected identity, refresh and no automatic resend with Playwright and a real fixture retry.
+GET session currently combines pre-await metadata with post-await messages. A conflict refresh can show a stale model or deleted session.
+1. Keep model availability consistent without extra provider requests.
+2. Exercise changed selection, unavailable provider and deletion during lookup.
+
+## Phase 260 results
+
+Send reviewed prompt identity with browser retries. Build and 14 units passed. Three browser checks passed immediately and explicit retry passed after adding the alternate model to the fixture catalog.
 
 ## Phase 259 results
 

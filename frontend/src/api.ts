@@ -128,8 +128,8 @@ export async function createSession() {
 export function submitMessage(sid: string, form: FormData) {
   return submitRun(`/sessions/${sid}/messages`, form);
 }
-export function retryMessage(sid: string, model: string) {
-  return submitRun(`/sessions/${sid}/retry`, JSON.stringify({expected_model:model}));
+export function retryMessage(sid: string, model: string, messageID: string | null) {
+  return submitRun(`/sessions/${sid}/retry`, JSON.stringify({expected_model:model, expected_message_id:messageID}));
 }
 async function submitRun(path: string, form: FormData | string) {
   const receipt = await api(path, { method: 'POST', body: form });

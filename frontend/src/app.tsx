@@ -1171,7 +1171,10 @@ export function App() {
     if (!setSending(sid, true)) return;
     setError('');
     try {
-      await retryMessage(sid, current.model);
+      const reviewed = current.latest_user_message_id === undefined
+        ? current.messages.findLast((row:any)=>row.role === "user")?.id ?? null
+        : current.latest_user_message_id;
+      await retryMessage(sid, current.model, reviewed);
       if (revision !== pairingRevision.current) return;
       await Promise.all([refreshBackground(sid, 'session'), refreshBackground(sid, 'session list')]);
     } catch (e) {
