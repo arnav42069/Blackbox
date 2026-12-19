@@ -1,15 +1,15 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 234 — Keep artifact cleanup within local storage
 Issue: keep-artifact-cleanup-within-local-storage
 Consecutive failures: 0
-Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
-Lease expires UTC: 2026-12-19T22:11:22Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Inspect generated session IDs and guard prune against redirected artifact roots and invalid session path components. Add temporary directory tests for outside data and normal expired artifact cleanup.
+Database uid() generates uuid4 hex strings. Verify legacy session formats and guard prune against redirected artifact roots and invalid session path components. Add temporary directory tests for outside data and normal expired artifact cleanup.
 
 ## Phase 234 backlog
 
