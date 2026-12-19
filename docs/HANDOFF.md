@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 254 — Keep retries on the reviewed model
 Issue: keep-retries-on-the-reviewed-model
 Consecutive failures: 0
-Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
-Lease expires UTC: 2026-12-19T22:29:58Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
@@ -19,7 +19,7 @@ Retry independently reads the session model across awaits. A concurrent switch c
 
 ## Phase 253 results
 
-Reject pending sends if their selected model changes during validation. Six targeted pytest API cases passed including a mid-check switch, no writes, invalid uploads and successful image delivery.
+Reject pending sends if their selected model changes during validation. Six targeted pytest API cases passed including a mid-check switch, no writes, invalid uploads and successful image delivery. Final pytest run of test_storage, test_receipt_recovery, test_api and test_images passed 63 cases. git diff --check clean.
 
 ## Phase 252 results
 
