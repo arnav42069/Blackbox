@@ -66,9 +66,20 @@ class Settings(BaseModel):
         return value.rstrip("/")
 
     def prepare(self) -> None:
-        for path in (self.data_dir, self.data_dir / "attachments", self.data_dir / "artifacts", self.data_dir / "workspace"):
+        for path in (self.data_dir, self.data_dir / "workspace"):
             path.mkdir(parents=True, exist_ok=True, mode=0o700)
             path.chmod(0o700)
+        for name in ("attachments", "artifacts"):
+            path = self.data_dir / name
+            path.mkdir(exist_ok=True, mode=0o700)
+            try:
+                fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+            except NotADirectoryError:
+                raise ValueError(f"Symbolic links are unsupported for {name}.") from None
+            try:
+                os.fchmod(fd, 0o700)
+            finally:
+                os.close(fd)
         config = self.config_dir / "config.yaml"
         if config.exists():
             self.prefs = Preferences.model_validate(yaml.safe_load(config.read_text()) or {})

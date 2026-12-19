@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 243 — Protect redirected storage during preparation
-Issue: protect-redirected-storage-during-preparation
+Phase: 244 — Keep upload writes in managed storage
+Issue: keep-upload-writes-in-managed-storage
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Ensure Settings.prepare rejects redirected attachments and artifacts before touching the target. Test both folders in temporary storage, verify existing contents and metadata stay intact and confirm ordinary preparation still works.
+Inspect images.store, atomic_write and message rollback. Pin the attachments directory through image creation and cleanup. Test replacing the folder after preparation and failing a database write. Preserve atomic publication and generic error messages.
 
-## Phase 243 backlog
+## Phase 244 backlog
 
-Settings.prepare follows redirected managed folders during startup and may modify unrelated directories, even though cleanup now skips those links.
-1. Open managed child folders without following links before private directory initialization.
-2. Test linked and ordinary roots. Keep explicit data directory configuration intact.
+Startup and reads now reject redirected folders but uploads and rollback still use absolute paths after startup. Session images should remain private even if the directory changes.
+1. Scope upload and rollback operations to a validated directory without changing other atomic_write callers.
+2. Verify redirected folders receive no writes and failed uploads leave no rows or partial images. Run storage, image and API suites.
+
+## Phase 243 results
+
+Reject linked attachments and artifacts during startup without modifying their targets. pytest test_storage, test_receipt_recovery, test_api, test_images and missing-directory CLI check passed 51 cases. Configured data root behavior remains unchanged.
 
 ## Phase 242 results
 

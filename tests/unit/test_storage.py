@@ -257,3 +257,24 @@ def test_moving_database_and_images_preserves_referenced_files(tmp_path):
     assert not (folder/path.name).exists()
     assert path.read_bytes() == b'other'
     db.close()
+
+
+@pytest.mark.parametrize('name', ['attachments', 'artifacts'])
+def test_prepare_rejects_redirected_managed_folders(tmp_path, name):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.data_dir.mkdir()
+    outside = tmp_path/'unrelated'
+    outside.mkdir()
+    (outside/'file').write_text('preserve')
+    before = outside.stat()
+    folder = settings.data_dir/name
+    folder.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match=name):
+        settings.prepare()
+    assert outside.stat().st_mode == before.st_mode
+    assert outside.stat().st_ctime_ns == before.st_ctime_ns
+    assert (outside/'file').read_text() == 'preserve'
+    folder.unlink()
+    settings.prepare()
+    assert folder.is_dir()
+    assert folder.stat().st_mode & 0o777 == 0o700
