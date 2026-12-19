@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 255 — Find the latest user message in long sessions
-Issue: find-the-latest-user-message-in-long-sessions
+Phase: 256 — Prevent a stale retry after a newer prompt
+Issue: prevent-a-stale-retry-after-a-newer-prompt
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Replace retry history materialization with one session-scoped query for the latest user row. Preserve timestamp and rowid ordering and metadata decoding. Test more than 1000 later assistant rows, ties and session isolation.
+After retry model validation and before copying the user turn, verify the latest user ID is unchanged. Simulate a newer completed turn with the same text, preserve its history and return a conflict without starting a run.
 
-## Phase 255 backlog
+## Phase 256 backlog
 
-Retry currently loads up to 1000 messages and can miss the user turn behind many assistant entries.
-1. Select the user row directly using the existing index.
-2. Verify ordering, attachment IDs, metadata and empty sessions.
+Model checks await network work. Another send can finish during that interval so an idle check alone does not preserve the intended source.
+1. Compare IDs inside the retry transaction.
+2. Verify same-text replacements, separate sessions and unchanged retry.
+
+## Phase 255 results
+
+Select the latest user message directly for retries. Five focused pytest cases passed including tied timestamps, session isolation and 1001 later assistant messages.
 
 ## Phase 254 results
 

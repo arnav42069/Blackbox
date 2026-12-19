@@ -546,10 +546,9 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.post("/api/sessions/{sid}/retry")
     async def retry(sid: str):
         idle(sid)
-        users = [m for m in db.messages(sid, 1000) if m['role']=='user']
-        if not users:
+        last = db.latest_user_message(sid)
+        if last is None:
             raise HTTPException(400, 'No message to retry')
-        last = users[-1]
         await check_message_model(sid, session(sid)['model'], bool(last['attachment_ids']))
         assessment_id = last['metadata'].get('defensive_assessment_id')
         metadata = {}

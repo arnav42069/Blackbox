@@ -278,3 +278,22 @@ def test_prepare_rejects_redirected_managed_folders(tmp_path, name):
     settings.prepare()
     assert folder.is_dir()
     assert folder.stat().st_mode & 0o777 == 0o700
+
+
+def test_latest_user_message_ignores_transcript_window_and_other_sessions(tmp_path):
+    db = Database(tmp_path/'test.db')
+    sid = db.create_session('fixture')['id']
+    other = db.create_session('fixture')['id']
+    db.message(other, 'user', 'unrelated')
+    assert db.latest_user_message(sid) is None
+    with db.transaction():
+        db.message(sid, 'user', 'earlier')
+        mid = db.message(sid, 'user', 'latest', ['image'], {'source': 'fixture'})
+        db.execute('UPDATE messages SET created_at=1 WHERE session_id=?', (sid,))
+        for _ in range(1001):
+            db.message(sid, 'assistant', 'progress')
+    row = db.latest_user_message(sid)
+    assert row['id'] == mid
+    assert row['attachment_ids'] == ['image']
+    assert row['metadata'] == {'source': 'fixture'}
+    db.close()

@@ -185,10 +185,20 @@ class Database:
         )
         # Read the newest records with one index scan, then present them chronologically.
         rows.reverse()
-        for row in rows:
-            row["attachment_ids"] = json.loads(row.pop("attachment_ids_json"))
-            row["metadata"] = json.loads(row.pop("metadata_json"))
-        return rows
+        return [self._decode_message(row) for row in rows]
+
+    @staticmethod
+    def _decode_message(row):
+        row["attachment_ids"] = json.loads(row.pop("attachment_ids_json"))
+        row["metadata"] = json.loads(row.pop("metadata_json"))
+        return row
+
+    def latest_user_message(self, sid):
+        row = self.one(
+            "SELECT * FROM messages WHERE session_id=? AND role='user' "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1", (sid,),
+        )
+        return self._decode_message(row) if row else None
 
     def export_message_rows(self, sid: str, limit: int):
         """Read only public transcript fields, ordered by insertion for equal timestamps."""
