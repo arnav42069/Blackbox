@@ -1,15 +1,15 @@
 # BlackBox continuous development
 
-State: active
+State: ready
 Phase: 244 — Keep upload writes in managed storage
 Issue: keep-upload-writes-in-managed-storage
 Consecutive failures: 0
-Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
-Lease expires UTC: 2026-12-19T22:20:24Z
+Lease owner: none
+Lease expires UTC: none
 
 ## Next prompt
 
-Inspect images.store, atomic_write and message rollback. Pin the attachments directory through image creation and cleanup. Test replacing the folder after preparation and failing a database write. Preserve atomic publication and generic error messages.
+images.store uses atomic_write and both store and message rollback unlink by path. Start with a temporary-directory regression for redirect after startup. Pin the attachments directory through image creation and cleanup. Test replacing the folder after preparation and failing a database write. Preserve atomic publication and generic error messages.
 
 ## Phase 244 backlog
 
