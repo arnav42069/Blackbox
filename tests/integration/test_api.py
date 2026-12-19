@@ -520,3 +520,32 @@ async def test_retry_tracks_message_identity_during_validation(client, app, mock
         assert response.status_code == 200
         assert (await finish(app, sid))['status'] == 'completed'
         assert db.latest_user_message(target)['id'] == added[0]
+
+
+@pytest.mark.parametrize('retry', [False, True])
+async def test_stale_model_before_submission(client, app, mock_ollama, monkeypatch, retry):
+    sid = await new(client)
+    db = app.state.db
+    db.message(sid, 'user', 'original')
+    before = db.messages(sid)
+
+    async def send(model):
+        body = {'expected_model': model}
+        if retry:
+            return await client.post(f'/api/sessions/{sid}/retry', json=body)
+        return await client.post(f'/api/sessions/{sid}/messages', data={**body, 'text':'new'})
+
+    async def unexpected(*args):
+        pytest.fail('stale request reached the model service')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app.state.ollama, 'capabilities', unexpected)
+        rejected = await send('private-model:4b')
+    assert rejected.status_code == 409
+    assert rejected.json()['error']['code'] == 'SESSION_CHANGED'
+    assert 'private-model' not in rejected.text
+    assert db.messages(sid) == before
+    assert not db.events(sid)
+    mock_ollama.replies = [{'role':'assistant','content':'done'}]
+    assert (await send('fixture:4b')).status_code == 200
+    assert (await finish(app, sid))['status'] == 'completed'

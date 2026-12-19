@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 257 — Reject stale model selections on arrival
-Issue: reject-stale-model-selections-on-arrival
+Phase: 258 — Refresh the reviewed model after submission conflicts
+Issue: refresh-the-reviewed-model-after-submission-conflicts
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-Accept optional expected_model in multipart sends and a retry JSON body. Refuse mismatches before model calls with a specific conflict code and generic guidance. Keep existing clients working.
+Send expected_model from the composer and retry action. Handle SESSION_CHANGED by refreshing current session and list through guarded reads, retaining draft and warning without auto-resend. Test both actions in Playwright.
 
-## Phase 257 backlog
+## Phase 258 backlog
 
-A different tab can switch models before the server receives the request. In-flight checks cannot detect an already stale selection.
-1. Check client expectations and use a distinct stale-session error for preflight and in-flight conflicts.
-2. Verify matching, omitted, mismatched and unchanged busy responses. Then wire the composer.
+The server accepts model expectations but the UI currently omits them and a conflict leaves the stale model displayed.
+1. Include current model in both writes and distinguish conflict responses.
+2. Test fresh selection, retained text and image, one write per action and no automatic resend.
+
+## Phase 257 results
+
+Reject stale model expectations before service calls and distinguish session changes from busy conflicts. pytest storage, recovery, API and images passed 70 cases including matching and legacy requests.
 
 ## Phase 256 results
 

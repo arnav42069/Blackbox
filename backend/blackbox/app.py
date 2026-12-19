@@ -49,6 +49,15 @@ class NewSession(BaseModel):
     model: str | None = Field(default=None, max_length=160)
 
 
+class RetryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_model: str = Field(min_length=1, max_length=160)
+
+
+class SessionChanged(Exception):
+    pass
+
+
 class Pair(BaseModel):
     token: str = Field(max_length=128)
 
@@ -149,6 +158,10 @@ def create_app(settings: Settings | None = None, transport=None):
     app.state.dependencies = dependencies
     app.state.draining_events = False
     app.add_middleware(SecurityMiddleware, auth=auth, port=settings.port)
+
+    @app.exception_handler(SessionChanged)
+    async def session_changed(request, exc):
+        return error_response("SESSION_CHANGED", str(exc), 409)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -487,21 +500,21 @@ def create_app(settings: Settings | None = None, transport=None):
         item[1].set_result(body.approve)
         return {"ok": True}
 
-    async def check_message_model(sid, model, has_images):
-        def ensure_current():
-            idle(sid)
-            if session(sid)["model"] != model:
-                raise HTTPException(409, "Session model changed. Review the selection and resend.")
+    def ensure_model(sid, expected):
+        idle(sid)
+        if session(sid)["model"] != expected:
+            raise SessionChanged("Session model changed. Review the selection before sending again.")
 
-        ensure_current()
+    async def check_message_model(sid, model, has_images):
+        ensure_model(sid, model)
         await ollama.capabilities(model)
-        ensure_current()
+        ensure_model(sid, model)
         if has_images:
             try:
                 await ollama.vision_model(model)
             except OllamaError as e:
                 raise HTTPException(400, str(e))
-            ensure_current()
+            ensure_model(sid, model)
 
     @app.post("/api/sessions/{sid}/messages")
     async def send_message(sid: str, request: Request):
@@ -510,6 +523,8 @@ def create_app(settings: Settings | None = None, transport=None):
         normalized = []
         async with request.form(max_files=4, max_fields=4, max_part_size=9 * 1024 * 1024) as form:
             text = clean_text(str(form.get("text", ""))).strip()
+            if "expected_model" in form:
+                ensure_model(sid, form["expected_model"])
             uploads = form.getlist("images")
             assessment_id = form.get("assessment_id")
             if len(uploads) > 4:
@@ -544,8 +559,10 @@ def create_app(settings: Settings | None = None, transport=None):
         return {"run_id": rid}
 
     @app.post("/api/sessions/{sid}/retry")
-    async def retry(sid: str):
+    async def retry(sid: str, body: RetryRequest | None = None):
         idle(sid)
+        if body is not None:
+            ensure_model(sid, body.expected_model)
         last = db.latest_user_message(sid)
         if last is None:
             raise HTTPException(400, 'No message to retry')
@@ -560,7 +577,7 @@ def create_app(settings: Settings | None = None, transport=None):
         with db.transaction():
             latest = db.latest_user_message(sid)
             if latest is None or latest['id'] != last['id']:
-                raise HTTPException(409, 'The last message changed. Review the session before retrying.')
+                raise SessionChanged('The last message changed. Review the session before retrying.')
             mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'], metadata=metadata)
             db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
             db.event(sid, rid, 'user_message', {'message_id':mid, 'content':last['content'], 'attachment_ids':last['attachment_ids'], 'metadata':metadata})
