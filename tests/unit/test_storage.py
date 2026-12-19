@@ -97,3 +97,17 @@ def test_retention_only_removes_unreferenced_local_attachments(tmp_path):
     assert not stale.exists()
     assert shared.read_bytes() == unrelated.read_bytes() == b'keep unless expired'
     db.close()
+
+
+def test_retention_skips_redirected_attachment_folder(tmp_path):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    folder = settings.data_dir/'attachments'
+    folder.rename(tmp_path/'other')
+    folder.symlink_to(tmp_path/'other', target_is_directory=True)
+    unrelated = tmp_path/'other'/'personal.png'
+    unrelated.write_bytes(b'preserve')
+    prune(settings, db)
+    assert unrelated.read_bytes() == b'preserve'
+    db.close()

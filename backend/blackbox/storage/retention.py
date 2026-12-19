@@ -10,7 +10,10 @@ def prune(settings, db):
         shutil.rmtree(settings.data_dir/'artifacts'/sid, ignore_errors=True)
         db.execute('DELETE FROM sessions WHERE id=?', (sid,))
     # Cascades remove expired rows first. Only sweep local files with no surviving reference.
+    folder = settings.data_dir/'attachments'
+    if folder.is_symlink():
+        return
     referenced = {r['path'] for r in db.rows('SELECT path FROM attachments')}
-    for path in (settings.data_dir/'attachments').iterdir():
+    for path in folder.iterdir():
         if path.is_file() and str(path) not in referenced:
             path.unlink()

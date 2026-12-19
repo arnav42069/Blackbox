@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 233 — Avoid sweeping redirected attachment folders
-Issue: avoid-sweeping-redirected-attachment-folders
+Phase: 234 — Keep artifact cleanup within local storage
+Issue: keep-artifact-cleanup-within-local-storage
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Skip the orphan sweep when the attachments directory itself is a symlink. Use temporary directories to prove redirected files survive and ordinary cleanup still passes.
+Inspect generated session IDs and guard prune against redirected artifact roots and invalid session path components. Add temporary directory tests for outside data and normal expired artifact cleanup.
 
-## Phase 233 backlog
+## Phase 234 backlog
 
-The orphan loop follows directory symlinks and could remove files outside local storage.
-1. Guard the sweep against a linked directory.
-2. Test redirected and normal directories and rerun storage and receipt recovery tests.
+Retention still passes artifacts/sid to rmtree before deleting session rows. A redirected parent can point outside local storage.
+1. Skip unsafe artifact paths and preserve unrelated files.
+2. Verify normal cleanup, linked roots and invalid stored IDs with storage and receipt tests.
+
+## Phase 233 results
+
+Skip orphan cleanup in symlinked attachment directories. All 11 storage and receipt recovery tests passed including redirected and ordinary cleanup.
 
 ## Phase 232 results
 
