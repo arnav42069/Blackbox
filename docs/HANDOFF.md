@@ -1,22 +1,26 @@
 # BlackBox continuous development
 
 State: active
-Phase: 228 — Retry model list reads
-Issue: retry-model-list-reads
+Phase: 229 — Identify unlisted default models
+Issue: identify-unlisted-default-models
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Offer a keyboard accessible retry after a successful probe and failed catalog refresh. Reuse guarded refresh and test one POST across failure and recovery.
+Describe an unlisted default model beside its selector, distinguish an empty list from a missing entry, and preserve the current choice until explicitly changed.
 
-## Phase 228 backlog
+## Phase 229 backlog
 
-Settings reports a refresh failure but repeating the probe sends another model request.
-1. Retry the read independently and retain results.
-2. Verify recovery clears the warning and avoids a second POST.
-3. Verify stopping a pending retry preserves results.
+Settings inserts an absent default into the selector as though it were installed. Users need to distinguish retained preferences from current availability.
+1. Add a visible accessible description without changing option values.
+2. Test a missing default, explicit selection and no automatic writes.
+3. Check empty lists and recovery.
+
+## Phase 228 results
+
+Retry failed or cancelled model list reads without repeating probes. Build, 14 units and five browser checks passed after narrowing an ambiguous alert locator. Cancellation kept the result and recovery used one POST.
 
 ## Phase 227 results
 

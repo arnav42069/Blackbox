@@ -112,6 +112,7 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
   const [probing,setProbing]=useState(false);
   const [probe,setProbe]=useState('');
   const [probeTarget,setProbeTarget]=useState<string>(selectedModel || prefs.model);
+  const [refreshNote,setRefreshNote]=useState('');
   const [probeError,setProbeError]=useState('');
   const [probeResult,setProbeResult]=useState<any>(null);
   const [profiles,setProfiles]=useState<ProfileSummary[]|null>(null);
@@ -147,8 +148,8 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     request.abort();
     restoreProbeFocus.current = true;
     setProbing(false);
-    setProbe(probeResult ? probe + ' Model list refresh cancelled.' :
-      'Stopped waiting. The model check may still be running on the server.');
+    if (probeResult) setRefreshNote('Model list refresh cancelled.');
+    else setProbe('Stopped waiting. The model check may still be running on the server.');
   }
 
   async function checkProfiles() {
@@ -182,28 +183,32 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
     void save(value);
   }
   function targetProbe(model:string) {
+    setRefreshNote('');
     setProbeTarget(model);
     setProbeResult(null);
     setProbe('');
     setProbeError('');
   }
-  async function runProbe() {
+  async function runProbe(refreshOnly = false) {
     if (probeRequest.current || saving) return;
     const request = new AbortController();
     probeRequest.current = request;
     const target = probeTarget;
     setProbeError('');
-    setProbeResult(null);
+    setRefreshNote(refreshOnly ? 'Refreshing model list…' : '');
     cancel.current?.focus();
     setProbing(true);
-    setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
     try {
-      const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: request.signal});
-      if (probeRequest.current !== request) return;
-      if (!validModelCheck(result)) throw new Error('Invalid model check response. Please try again.');
-      setProbeResult(result);
-      const measured = {...result, probes: result};
-      setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
+      if (!refreshOnly) {
+        setProbeResult(null);
+        setProbe(`Testing ${target} with an image, echo tool and JSON schema…`);
+        const result = await api(`/models/${encodeURIComponent(target)}/probe`, {method:'POST', signal: request.signal});
+        if (probeRequest.current !== request) return;
+        if (!validModelCheck(result)) throw new Error('Invalid model check response. Please try again.');
+        setProbeResult(result);
+        const measured = {...result, probes: result};
+        setProbe(`Vision ${capabilityStatus(measured, 'vision')} · Tools ${capabilityStatus(measured, 'tools')} · Structured output ${capabilityStatus(measured, 'structured')}`);
+      }
       try {
         const warning = await refresh(request);
         if (probeRequest.current === request && warning) {
@@ -219,7 +224,9 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       setProbeError(String(err));
     } finally {
       if (probeRequest.current === request) {
-        restoreProbeFocus.current = document.activeElement === stopButton.current;
+        if (refreshOnly) setRefreshNote('');
+        restoreProbeFocus.current = document.activeElement === stopButton.current ||
+          (refreshOnly && document.activeElement === cancel.current);
         probeRequest.current = null;
         setProbing(false);
       }
@@ -238,10 +245,12 @@ export function SettingsDialog({release,prefs,models,selectedModel,close,save,sa
       {value.num_ctx !== prefs.num_ctx && <span> · Probes use the saved context of {prefs.num_ctx} tokens.</span>}
     </small>
     {metadata.length>0 && <p aria-label="Model metadata">{metadata.join(' · ')}</p>}
-    <button type="button" ref={probeButton} aria-describedby="probe-target" disabled={probing} onClick={runProbe}>Probe capabilities</button>
+    <button type="button" ref={probeButton} aria-describedby="probe-target" disabled={probing} onClick={()=>runProbe()}>Probe capabilities</button>
     <div>
       {probing && <button type="button" ref={stopButton} onClick={stopWaiting}>Stop waiting</button>}
-      {probe&&<p role="status">{probe}</p>}
+      {probe&&<p role="status">{probe} {refreshNote}</p>}
+      {!probing && probeResult && (probeError || refreshNote) &&
+        <button type="button" disabled={saving} onClick={()=>runProbe(true)}>Retry model list refresh</button>}
       {probeError && <p role="alert" class="error">{probeError}</p>}
     </div>
     <label class="field">Vision fallback model
