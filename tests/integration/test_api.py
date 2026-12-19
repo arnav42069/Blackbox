@@ -255,3 +255,24 @@ async def test_current_image_unavailable(client, app, png, tmp_path, change):
         path.write_bytes(b'broken')
     with pytest.raises(images.AttachmentUnavailable, match='Attach it again'):
         await app.state.agent.history(sid)
+    preview = await client.get(f'/api/sessions/{sid}/attachments/{aid}')
+    assert preview.status_code == 404
+    assert preview.json() == {'error': {'code': 'NOT_FOUND', 'message': 'Attachment not found', 'details': {}}}
+
+
+@pytest.mark.parametrize('fmt', ['PNG', 'JPEG'])
+async def test_attachment_preview_matches_normalized_bytes(client, app, fmt):
+    import io
+    from PIL import Image
+    from blackbox.storage import images
+
+    sid = await new(client)
+    buffer = io.BytesIO()
+    Image.new('RGB', (12, 12), 'blue').save(buffer, format=fmt)
+    normalized = images.normalize(buffer.getvalue())
+    aid, _ = images.store(app.state.settings, app.state.db, sid, normalized)
+    response = await client.get(f'/api/sessions/{sid}/attachments/{aid}')
+    assert response.status_code == 200
+    assert response.content == normalized[0]
+    assert response.headers['content-type'] == normalized[1]
+    assert 'no-store' in response.headers['cache-control']

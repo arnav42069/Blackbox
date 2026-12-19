@@ -7,11 +7,10 @@ import math
 import shutil
 import stat
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -572,9 +571,11 @@ def create_app(settings: Settings | None = None, transport=None):
     async def attachment(sid: str, aid: str):
         session(sid)
         row = db.one('SELECT * FROM attachments WHERE session_id=? AND id=?', (sid, aid))
-        if not row or not Path(row['path']).is_file():
-            raise HTTPException(404, 'Attachment not found')
-        return FileResponse(row['path'], media_type=row['mime'])
+        try:
+            data = await asyncio.to_thread(images.read_attachment, settings, row)
+        except images.AttachmentUnavailable:
+            raise HTTPException(404, "Attachment not found") from None
+        return Response(data, media_type=row["mime"], headers={"Cache-Control": "no-store"})
 
     @app.get("/api/sessions/{sid}/export")
     def export(sid: str):

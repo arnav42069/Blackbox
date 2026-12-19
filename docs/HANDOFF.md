@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 240 — Align attachment previews with session reads
-Issue: align-attachment-previews-with-session-reads
+Phase: 241 — Keep relocated images during startup
+Issue: keep-relocated-images-during-startup
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Reuse read_attachment for session image previews in a worker thread. Return a generic 404 when unavailable. Verify normal PNG and JPEG previews plus redirected, truncated and cross-session errors.
+Preserve referenced attachment filenames when the data directory moves. Test a real closed database and attachment directory moved together before prune, including a genuine orphan.
 
-## Phase 240 backlog
+## Phase 241 backlog
 
-Preview currently checks a path then reopens it via FileResponse. It can display a file that the message reader would reject.
-1. Reuse the bounded reader without blocking the event loop.
-2. Assert status, media type and bytes and no local paths in errors.
+Independent review found that stored paths include the previous directory. String comparison during startup can delete moved images.
+1. Compare local filenames against surviving references, retaining shared names conservatively.
+2. Verify moved files survive while expired and orphan files disappear. Follow with safe local reads.
+
+## Phase 240 results
+
+Serve bounded session previews from the validated reader with no-store caching. Corrected expected API error envelope. pytest storage, receipt recovery, API and images passed 47 cases including normalized JPEG and PNG.
 
 ## Phase 239 results
 
