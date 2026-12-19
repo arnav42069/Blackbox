@@ -490,6 +490,7 @@ def create_app(settings: Settings | None = None, transport=None):
     @app.post("/api/sessions/{sid}/messages")
     async def send_message(sid: str, request: Request):
         idle(sid)
+        model = session(sid)["model"]
         normalized = []
         async with request.form(max_files=4, max_fields=4, max_part_size=9 * 1024 * 1024) as form:
             text = clean_text(str(form.get("text", ""))).strip()
@@ -511,7 +512,8 @@ def create_app(settings: Settings | None = None, transport=None):
                 except ValueError as e:
                     raise HTTPException(400, prefix + str(e))
         idle(sid)
-        model = session(sid)["model"]
+        if session(sid)["model"] != model:
+            raise HTTPException(409, "Session model changed. Review the selection and resend.")
         await ollama.capabilities(model)
         if normalized:
             try:
@@ -519,6 +521,8 @@ def create_app(settings: Settings | None = None, transport=None):
             except OllamaError as e:
                 raise HTTPException(400, str(e))
         idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
+        if session(sid)["model"] != model:
+            raise HTTPException(409, "Session model changed. Review the selection and resend.")
         assessment_guard = None
         if assessment_id is not None:
             if normalized:

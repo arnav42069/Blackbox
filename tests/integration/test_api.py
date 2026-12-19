@@ -453,3 +453,20 @@ async def test_history_image_work_is_ordered_and_cancellable(client, app, monkey
         history = await task
         assert seen == ids
         assert [base64.b64decode(item) for item in history[-1]['images']] == data
+
+
+async def test_model_change_during_send_preserves_new_selection(client, app, monkeypatch):
+    sid = await new(client)
+    db = app.state.db
+
+    async def switch_model(model):
+        assert model == 'fixture:4b'
+        db.execute('UPDATE sessions SET model=? WHERE id=?', ('alternate:4b', sid))
+
+    monkeypatch.setattr(app.state.ollama, 'capabilities', switch_model)
+    response = await client.post(f'/api/sessions/{sid}/messages', data={'text':'pending'})
+    assert response.status_code == 409
+    assert 'Session model changed' in response.json()['error']['message']
+    assert db.session(sid)['model'] == 'alternate:4b'
+    assert not db.messages(sid)
+    assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))

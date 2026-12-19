@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 253 — Prevent model changes during pending sends
-Issue: prevent-model-changes-during-pending-sends
+Phase: 254 — Keep retries on the reviewed model
+Issue: keep-retries-on-the-reviewed-model
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Capture the session model before awaiting form parsing, recheck before model calls and before committing. Return a conflict if the selection changed and test a model switch during capability checks.
+Inspect POST retry and share a model consistency check with send_message. Reject selection changes during capability or vision checks without starting a run. Verify an unchanged retry still works.
 
-## Phase 253 backlog
+## Phase 254 backlog
 
-Session model updates are possible during asynchronous validation. An image could otherwise reach a different model than the one checked.
-1. Preserve the selection for the pending send or reject without writes.
-2. Verify conflict, no run or message, and retained new selection. Review retry separately.
+Retry independently reads the session model across awaits. A concurrent switch can invalidate its checks just as on initial send.
+1. Guard selection and busy state across retry awaits.
+2. Test conflict, unchanged retry and original session history. Run full focused backend suites.
+
+## Phase 253 results
+
+Reject pending sends if their selected model changes during validation. Six targeted pytest API cases passed including a mid-check switch, no writes, invalid uploads and successful image delivery.
 
 ## Phase 252 results
 
