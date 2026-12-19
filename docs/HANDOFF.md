@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 246 — Make upload completion durable
-Issue: make-upload-completion-durable
+Phase: 247 — Keep failed image drafts retryable
+Issue: keep-failed-image-drafts-retryable
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Sync published directory entries before committing the message. Distinguish precommit storage failures from directory close errors after successful commit. Inject both failures and verify rollback versus agent startup.
+Simulate an image storage validation error through the composer. Verify text and preview persist, retry sends the original image exactly once and success clears the draft and error.
 
-## Phase 246 backlog
+## Phase 247 backlog
 
-Independent review found file fsync alone omits directory persistence. A close exception after commit can also prevent agent startup.
-1. Sync the directory before final identity check and commit.
-2. Verify a failed sync rolls back and postcommit close errors do not report a failed upload.
+API recovery is covered but client state after storage rejection needs direct verification.
+1. Test one rejected multipart send and an explicit retry using Playwright.
+2. Verify no automatic resend, no stale warning and the same session and bytes.
+
+## Phase 246 results
+
+Sync the attachment directory before commit and preserve committed outcomes on close failure. pytest storage, recovery, API and images passed 56 cases including simulated sync failure and postcommit close failure.
 
 ## Phase 245 results
 

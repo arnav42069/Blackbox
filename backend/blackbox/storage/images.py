@@ -76,6 +76,7 @@ def message_transaction(settings, db, sid, normalized):
                                (aid, sid, str(path), mime, f'{dimensions[0]}x{dimensions[1]}', len(data), now()))
                     stored.append((aid, path))
                 yield stored
+                os.fsync(root)
                 if not os.path.samestat(os.fstat(root), folder.lstat()):
                     raise OSError('Attachment directory changed')
         except BaseException:
@@ -84,7 +85,9 @@ def message_transaction(settings, db, sid, normalized):
                     os.unlink(name, dir_fd=root)
             raise
         finally:
-            os.close(root)
+            # The database outcome is final. A close error must not prevent agent startup.
+            with suppress(OSError):
+                os.close(root)
     except OSError:
         raise ValueError('Image storage unavailable. Check local storage and try again.') from None
 

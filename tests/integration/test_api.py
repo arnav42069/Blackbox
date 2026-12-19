@@ -326,3 +326,48 @@ async def test_failed_image_upload_can_be_retried(client, app, mock_ollama, png,
     assert (await finish(app, sid))['status'] == 'completed'
     assert len([m for m in db.messages(sid) if m['role'] == 'user']) == 1
     assert len(mock_ollama.vision_requests) == 1
+
+
+@pytest.mark.parametrize('failure', ['sync', 'close'])
+async def test_upload_directory_io_outcome(client, app, mock_ollama, png, monkeypatch, failure):
+    import os
+    import stat
+    from blackbox.storage import images
+
+    sid = await new(client)
+    db = app.state.db
+    mock_ollama.replies = [{'role':'assistant','content':'Image received.'}]
+    triggered = []
+
+    class DirectoryFault:
+        def __getattr__(self, key):
+            return getattr(os, key)
+
+        def fsync(self, fd):
+            if failure == 'sync' and stat.S_ISDIR(os.fstat(fd).st_mode):
+                triggered.append('sync')
+                raise OSError('private sync diagnostic')
+            os.fsync(fd)
+
+        def close(self, fd):
+            os.close(fd)
+            if failure == 'close' and not triggered:
+                triggered.append('close')
+                raise OSError('private close diagnostic')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(images, 'os', DirectoryFault())
+        response = await client.post(f'/api/sessions/{sid}/messages', data={'text':'Describe image'},
+                                     files={'images':('screen.png', png, 'image/png')})
+    assert triggered == [failure]
+    assert 'private' not in response.text
+    if failure == 'sync':
+        assert response.status_code == 400
+        assert not db.messages(sid)
+        assert not list((app.state.settings.data_dir/'attachments').iterdir())
+        assert db.session(sid)['status'] == 'idle'
+        assert not mock_ollama.vision_requests
+    else:
+        assert response.status_code == 200
+        assert (await finish(app, sid))['status'] == 'completed'
+        assert len(mock_ollama.vision_requests) == 1
