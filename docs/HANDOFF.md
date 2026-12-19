@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 242 — Read moved images from current storage
-Issue: read-moved-images-from-current-storage
+Phase: 243 — Protect redirected storage during preparation
+Issue: protect-redirected-storage-during-preparation
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Allow an old parent path only when its attachments folder and filename match the generated ID and MIME. Read exclusively from current storage and apply the same rule to manual cleanup. Verify an old directory with different bytes is untouched.
+Ensure Settings.prepare rejects redirected attachments and artifacts before touching the target. Test both folders in temporary storage, verify existing contents and metadata stay intact and confirm ordinary preparation still works.
 
-## Phase 242 backlog
+## Phase 243 backlog
 
-Moved database paths still prevent previews and chat reads despite the file surviving cleanup.
-1. Centralize generated attachment naming and reject mismatched metadata.
-2. Test moved reads and explicit deletion with an old copy present and run storage and API tests.
+Settings.prepare follows redirected managed folders during startup and may modify unrelated directories, even though cleanup now skips those links.
+1. Open managed child folders without following links before private directory initialization.
+2. Test linked and ordinary roots. Keep explicit data directory configuration intact.
+
+## Phase 242 results
+
+Read and remove relocated images only from current storage with matching generated names and media types. pytest storage, receipt recovery, API and images passed 48 cases including an untouched old copy.
 
 ## Phase 241 results
 

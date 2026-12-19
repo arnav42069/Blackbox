@@ -56,19 +56,27 @@ class AttachmentUnavailable(ValueError):
         super().__init__('Image unavailable or changed. Attach it again in a new message.')
 
 
+def attachment_name(row):
+    """Validate stored metadata without using its parent path for I/O."""
+    if not row or not isinstance(row['id'], str) or not re.fullmatch(r'[0-9a-f]{32}', row['id']):
+        return None
+    extension = {'image/png': '.png', 'image/jpeg': '.jpg'}.get(row['mime'])
+    if not extension or not isinstance(row['path'], str):
+        return None
+    name = row['id'] + extension
+    return name if Path(row['path']).parts[-2:] == ('attachments', name) else None
+
+
 def read_attachment(settings, row):
     """Read a single normalized image without following redirected paths."""
-    if not row or not isinstance(row['id'], str) or not re.fullmatch(r'[0-9a-f]{32}', row['id']):
+    name = attachment_name(row)
+    if not name:
         raise AttachmentUnavailable()
-    extension = {'image/png': '.png', 'image/jpeg': '.jpg'}.get(row['mime'])
     size = row['size_bytes']
     # A normalized 1600x1600 RGBA PNG can exceed the compressed upload limit.
-    if not extension or not isinstance(size, int) or not 0 < size <= 12 * 1024 * 1024:
+    if not isinstance(size, int) or not 0 < size <= 12 * 1024 * 1024:
         raise AttachmentUnavailable()
     folder = settings.data_dir/'attachments'
-    name = row['id'] + extension
-    if row['path'] != str(folder/name):
-        raise AttachmentUnavailable()
     try:
         root = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:

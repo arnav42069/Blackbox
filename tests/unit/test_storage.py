@@ -245,4 +245,15 @@ def test_moving_database_and_images_preserves_referenced_files(tmp_path):
     assert not orphan.exists()
     assert db.one('SELECT id FROM attachments WHERE id=?', (aid,))
     assert (folder/path.name).read_bytes() == b'image'
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'other')
+    row = db.one('SELECT * FROM attachments WHERE id=?', (aid,))
+    assert images.read_attachment(moved, row) == b'image'
+    for overrides in ({'mime':'image/jpeg'}, {'id':uid()}, {'path':str(tmp_path/path.name)}):
+        with pytest.raises(images.AttachmentUnavailable):
+            images.read_attachment(moved, {**row, **overrides})
+    from blackbox.storage.retention import delete_session_data
+    delete_session_data(moved, db, sid)
+    assert not (folder/path.name).exists()
+    assert path.read_bytes() == b'other'
     db.close()

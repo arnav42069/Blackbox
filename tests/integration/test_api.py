@@ -226,7 +226,7 @@ async def test_delete_session_attachment_scope(client, app, tmp_path, redirected
         path.write_bytes(b'image')
     for path in (shared, owned, unrelated):
         app.state.db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
-                             (path.stem, sid, str(path), 'image/png', '1x1', 5, now()))
+                             (path.stem, sid, str(path), 'image/jpeg' if path == owned else 'image/png', '1x1', 5, now()))
     app.state.db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
                          (uid(), retained, str(shared), 'image/png', '1x1', 5, now()))
     assert (await client.delete(f'/api/sessions/{sid}')).status_code == 200

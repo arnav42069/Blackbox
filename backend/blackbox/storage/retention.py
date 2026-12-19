@@ -4,6 +4,7 @@ import shutil
 from contextlib import contextmanager, suppress
 
 from .db import now
+from .images import attachment_name
 
 
 def remove_session_artifacts(settings, sid):
@@ -68,7 +69,7 @@ def prune(settings, db):
 def delete_session_data(settings, db, sid):
     """Remove only this session's files after its database deletion succeeds."""
     folder = settings.data_dir/'attachments'
-    rows = db.rows('SELECT id, path FROM attachments WHERE session_id=?', (sid,))
+    rows = db.rows('SELECT id, path, mime FROM attachments WHERE session_id=?', (sid,))
     if db.execute('DELETE FROM sessions WHERE id=?', (sid,)).rowcount != 1:
         return
     remove_session_artifacts(settings, sid)
@@ -79,10 +80,7 @@ def delete_session_data(settings, db, sid):
         if root is None:
             return
         for row in rows:
-            aid = row['id']
-            if not isinstance(aid, str) or not re.fullmatch(r'[0-9a-f]{32}', aid):
-                continue
-            for name in (aid + '.png', aid + '.jpg'):
-                if name not in referenced and row['path'] == str(folder/name):
-                    with suppress(FileNotFoundError):
-                        os.unlink(name, dir_fd=root)
+            name = attachment_name(row)
+            if name and name not in referenced:
+                with suppress(FileNotFoundError):
+                    os.unlink(name, dir_fd=root)
