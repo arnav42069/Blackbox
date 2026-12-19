@@ -189,3 +189,21 @@ async def test_old_images_are_not_loaded_for_every_followup(client,app):
     app.state.db.message(sid,'user','Text followup')
     history=await app.state.agent.history(sid)
     assert not any(m.get('images') or '_attachment_ids' in m for m in history)
+
+
+@pytest.mark.parametrize('redirected', [False, True])
+async def test_delete_session_artifact_scope(client, app, tmp_path, redirected):
+    sid = await new(client)
+    retained = await new(client)
+    folder = app.state.settings.data_dir/'artifacts'
+    if redirected:
+        folder.rename(tmp_path/'outside')
+        folder.symlink_to(tmp_path/'outside', target_is_directory=True)
+    for session_id in (sid, retained):
+        (folder/session_id).mkdir(exist_ok=True)
+        (folder/session_id/'report.txt').write_text('keep')
+    assert (await client.delete(f'/api/sessions/{sid}')).status_code == 200
+    assert app.state.db.session(sid) is None
+    assert app.state.db.session(retained) is not None
+    assert (folder/sid/'report.txt').exists() == redirected
+    assert (folder/retained/'report.txt').read_text() == 'keep'

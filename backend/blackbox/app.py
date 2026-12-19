@@ -24,7 +24,7 @@ from .core.ollama_client import OllamaClient, OllamaError
 from .settings import Preferences, Settings
 from .storage.db import Database, now, uid
 from .storage import images
-from .storage.retention import prune
+from .storage.retention import prune, remove_session_artifacts
 from .storage.files import atomic_write, clean_text
 from .core.scope import AuthorizationScope, approve_scope
 from .tools.ssh import public_profiles
@@ -647,7 +647,7 @@ def create_app(settings: Settings | None = None, transport=None):
         await report_browser.dispose(sid)
         for attachment in db.rows("SELECT path FROM attachments WHERE session_id=?", (sid,)):
             Path(attachment["path"]).unlink(missing_ok=True)
-        shutil.rmtree(settings.data_dir / "artifacts" / sid, ignore_errors=True)
+        remove_session_artifacts(settings, sid)
         db.execute("DELETE FROM sessions WHERE id=?", (sid,))
         return {"ok": True}
 

@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 235 — Protect manual session artifact cleanup
-Issue: protect-manual-session-artifact-cleanup
+Phase: 236 — Preserve shared attachments on manual deletion
+Issue: preserve-shared-attachments-on-manual-deletion
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Use remove_session_artifacts in DELETE session. Test ordinary deletion and a redirected root, preserving outside files and removing only the requested session.
+Delete the session row before cleanup, then unlink only its generated attachment names without surviving references through a non-following directory descriptor. Test shared, external, redirected and unrelated files.
 
-## Phase 235 backlog
+## Phase 236 backlog
 
-Manual deletion duplicates the unchecked path removal in app.py.
-1. Reuse the guarded helper after existing busy checks.
-2. Run focused API and storage pytest cases.
+Manual deletion unlinks every stored attachment path before the database commits. This can remove a surviving session image or an unrelated file.
+1. Restrict manual cleanup to owned candidates and leave unrelated orphans alone.
+2. Test normal and redirected directories with focused API and storage pytest cases.
+
+## Phase 235 results
+
+Guard artifact cleanup during explicit session deletion. Focused pytest storage, recovery and API selection passed 12 cases including ordinary and linked roots.
 
 ## Phase 234 results
 
