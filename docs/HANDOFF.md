@@ -1,11 +1,11 @@
 # BlackBox continuous development
 
-State: ready
+State: active
 Phase: 244 — Keep upload writes in managed storage
 Issue: keep-upload-writes-in-managed-storage
 Consecutive failures: 0
-Lease owner: none
-Lease expires UTC: none
+Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
+Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
