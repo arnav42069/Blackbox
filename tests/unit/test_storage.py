@@ -75,3 +75,25 @@ def test_recent_history_keeps_latest_ties_after_index_upgrade(tmp_path):
         ]
     finally:
         db.close()
+
+
+def test_retention_only_removes_unreferenced_local_attachments(tmp_path):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    expired = db.create_session('fixture')['id']
+    retained = db.create_session('fixture')['id']
+    db.execute('UPDATE sessions SET updated_at=0 WHERE id=?', (expired,))
+    folder = settings.data_dir/'attachments'
+    shared, stale, unrelated = folder/'shared.png', folder/'stale.png', tmp_path/'other.png'
+    for path in (shared, stale, unrelated):
+        path.write_bytes(b'keep unless expired')
+    for sid, path in [(expired, shared), (retained, shared), (expired, stale), (expired, unrelated)]:
+        db.execute('INSERT INTO attachments VALUES (?,?,?,?,?,?,?)',
+                   (uid(), sid, str(path), 'image/png', '1x1', path.stat().st_size, now()))
+    prune(settings, db)
+    assert db.session(expired) is None
+    assert db.session(retained) is not None
+    assert not stale.exists()
+    assert shared.read_bytes() == unrelated.read_bytes() == b'keep unless expired'
+    db.close()

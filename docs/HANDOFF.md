@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 232 — Preserve referenced attachments during retention
-Issue: preserve-referenced-attachments-during-retention
+Phase: 233 — Avoid sweeping redirected attachment folders
+Issue: avoid-sweeping-redirected-attachment-folders
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Remove per-session path unlinks and rely on the existing orphan sweep after cascading session deletion. Test shared references, external paths and expired-only attachments in temporary storage.
+Skip the orphan sweep when the attachments directory itself is a symlink. Use temporary directories to prove redirected files survive and ordinary cleanup still passes.
 
-## Phase 232 backlog
+## Phase 233 backlog
 
-Saving preferences runs prune. It unlinks stored paths before checking surviving references, risking unrelated file loss.
-1. Limit cleanup to orphaned files in the attachment directory.
-2. Verify surviving references and unrelated files remain and expired-only files disappear. Run storage and receipt tests.
+The orphan loop follows directory symlinks and could remove files outside local storage.
+1. Guard the sweep against a linked directory.
+2. Test redirected and normal directories and rerun storage and receipt recovery tests.
+
+## Phase 232 results
+
+Preserve shared and unrelated files when sessions expire. New regression failed before the fix. All 10 storage and receipt recovery tests passed after removing direct stored-path deletion.
 
 ## Phase 231 results
 
