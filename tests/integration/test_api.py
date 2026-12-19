@@ -490,3 +490,33 @@ async def test_retry_refuses_changed_model(client, app, monkeypatch, stage):
     assert db.messages(sid) == before
     assert db.session(sid)['model'] == 'alternate:4b'
     assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))
+
+
+@pytest.mark.parametrize('same_session', [True, False])
+async def test_retry_tracks_message_identity_during_validation(client, app, mock_ollama, monkeypatch, same_session):
+    sid = await new(client)
+    target = sid if same_session else await new(client)
+    db = app.state.db
+    original = db.message(sid, 'user', 'repeat')
+    capabilities = app.state.ollama.capabilities
+    added = []
+
+    async def concurrent_turn(model):
+        if not added:
+            added.append(db.message(target, 'user', 'repeat'))
+            db.message(target, 'assistant', 'newer answer')
+        return await capabilities(model)
+
+    monkeypatch.setattr(app.state.ollama, 'capabilities', concurrent_turn)
+    mock_ollama.replies = [{'role':'assistant', 'content':'retried'}]
+    response = await client.post(f'/api/sessions/{sid}/retry')
+    if same_session:
+        assert response.status_code == 409
+        assert 'last message changed' in response.json()['error']['message']
+        assert [m['id'] for m in db.messages(sid) if m['role'] == 'user'] == [original, *added]
+        assert db.messages(sid)[-1]['content'] == 'newer answer'
+        assert not db.rows('SELECT id FROM runs WHERE session_id=?', (sid,))
+    else:
+        assert response.status_code == 200
+        assert (await finish(app, sid))['status'] == 'completed'
+        assert db.latest_user_message(target)['id'] == added[0]

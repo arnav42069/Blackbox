@@ -558,6 +558,9 @@ def create_app(settings: Settings | None = None, transport=None):
             metadata['defensive_assessment_id'] = assessment_id
         rid = uid()
         with db.transaction():
+            latest = db.latest_user_message(sid)
+            if latest is None or latest['id'] != last['id']:
+                raise HTTPException(409, 'The last message changed. Review the session before retrying.')
             mid = db.message(sid, 'user', last['content'], attachments=last['attachment_ids'], metadata=metadata)
             db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running','{}','{}')", (rid, sid, now()))
             db.event(sid, rid, 'user_message', {'message_id':mid, 'content':last['content'], 'attachment_ids':last['attachment_ids'], 'metadata':metadata})

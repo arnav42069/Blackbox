@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 256 — Prevent a stale retry after a newer prompt
-Issue: prevent-a-stale-retry-after-a-newer-prompt
+Phase: 257 — Reject stale model selections on arrival
+Issue: reject-stale-model-selections-on-arrival
 Consecutive failures: 0
 Lease owner: bb9ddc63-dcb0-4eac-ba89-a87340594d85
 Lease expires UTC: 2026-12-19T22:40:31Z
 
 ## Next prompt
 
-After retry model validation and before copying the user turn, verify the latest user ID is unchanged. Simulate a newer completed turn with the same text, preserve its history and return a conflict without starting a run.
+Accept optional expected_model in multipart sends and a retry JSON body. Refuse mismatches before model calls with a specific conflict code and generic guidance. Keep existing clients working.
 
-## Phase 256 backlog
+## Phase 257 backlog
 
-Model checks await network work. Another send can finish during that interval so an idle check alone does not preserve the intended source.
-1. Compare IDs inside the retry transaction.
-2. Verify same-text replacements, separate sessions and unchanged retry.
+A different tab can switch models before the server receives the request. In-flight checks cannot detect an already stale selection.
+1. Check client expectations and use a distinct stale-session error for preflight and in-flight conflicts.
+2. Verify matching, omitted, mismatched and unchanged busy responses. Then wire the composer.
+
+## Phase 256 results
+
+Check the retry source inside the write transaction. Seven focused pytest cases passed including a newer identical prompt and concurrent activity in a different session.
 
 ## Phase 255 results
 
