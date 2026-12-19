@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 251 — Keep the event loop responsive during image reads
-Issue: keep-the-event-loop-responsive-during-image-reads
+Phase: 252 — Reject invalid uploads before model checks
+Issue: reject-invalid-uploads-before-model-checks
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Move current image file reads and base64 encoding in Agent.history to a worker, keeping database selection session-scoped and on the caller thread. Test order and worker execution.
+Perform local upload validation before capability and vision calls. Keep the final idle check and verify invalid uploads do not invoke model services, even if unavailable.
 
-## Phase 251 backlog
+## Phase 252 backlog
 
-History synchronously reads and encodes up to four normalized images on the event loop while previews already use a worker.
-1. Offload only the expensive image work without unbounded parallelism.
-2. Verify ordering, missing files, older message exclusion and cancellation with focused pytest.
+The API requests capabilities before parsing image data. Unavailable services can mask a local file error and waste work on rejected messages.
+1. Move model checks after normalization and recheck session eligibility before contacting the service.
+2. Verify invalid file, field and size errors without model calls and successful image delivery.
+
+## Phase 251 results
+
+Read and encode current images sequentially on worker threads. pytest storage, recovery, API and images passed 62 cases including ordered images and cancellation before the next read.
 
 ## Phase 250 results
 

@@ -398,3 +398,52 @@ async def test_image_validation_identifies_position(client, app, mock_ollama, pn
     assert not app.state.db.messages(sid)
     assert not list((app.state.settings.data_dir/'attachments').iterdir())
     assert not mock_ollama.vision_requests
+
+
+@pytest.mark.parametrize('cancel', [False, True])
+async def test_history_image_work_is_ordered_and_cancellable(client, app, monkeypatch, cancel):
+    import threading
+    from blackbox.storage import images
+
+    sid = await new(client)
+    db = app.state.db
+    settings = app.state.settings
+    data = [b'first', b'second']
+    ids = [images.store(settings, db, sid, (item, 'image/png', (1, 1)))[0] for item in data]
+    db.message(sid, 'user', 'Compare images', attachments=ids)
+    loop = asyncio.get_running_loop()
+    caller = threading.get_ident()
+    started = asyncio.Event()
+    release = threading.Event()
+    finished = asyncio.Event()
+    seen = []
+    original = images.read_attachment
+
+    def held_read(settings, row):
+        assert threading.get_ident() != caller
+        seen.append(row['id'])
+        loop.call_soon_threadsafe(started.set)
+        try:
+            assert release.wait(5)
+            return original(settings, row)
+        finally:
+            loop.call_soon_threadsafe(finished.set)
+
+    monkeypatch.setattr(images, 'read_attachment', held_read)
+    task = asyncio.create_task(app.state.agent.history(sid))
+    try:
+        await asyncio.wait_for(started.wait(), 3)
+        assert seen == ids[:1]
+        if cancel:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        release.set()
+    await asyncio.wait_for(finished.wait(), 3)
+    if cancel:
+        assert seen == ids[:1]
+    else:
+        history = await task
+        assert seen == ids
+        assert [base64.b64decode(item) for item in history[-1]['images']] == data

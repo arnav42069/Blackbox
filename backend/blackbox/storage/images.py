@@ -1,3 +1,4 @@
+import base64
 import io
 import os
 import re
@@ -142,3 +143,7 @@ def read_attachment(settings, row):
     if len(data) != size:
         raise AttachmentUnavailable()
     return data
+
+
+def encode_attachment(settings, row):
+    return base64.b64encode(read_attachment(settings, row)).decode('ascii')

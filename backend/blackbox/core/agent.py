@@ -131,13 +131,16 @@ class Agent:
             messages.extend(complete_tool_messages(group))
         # Only current-turn images are needed for tool continuation. Older images stay in UI history.
         latest = max((i for i,m in enumerate(messages) if m['role']=='user'), default=0)
-        import base64
-        from ..storage.images import read_attachment
+        from ..storage.images import encode_attachment
         for i, message in enumerate(messages):
             attachment_ids = message.pop('_attachment_ids', [])
             if i == latest and attachment_ids:
                 image_rows = [self.db.one('SELECT * FROM attachments WHERE id=? AND session_id=?', (aid, sid)) for aid in attachment_ids]
-                message['images'] = [base64.b64encode(read_attachment(self.settings, row)).decode() for row in image_rows]
+                # Keep image order and allow cancellation before starting the next read.
+                message['images'] = [
+                    await asyncio.to_thread(encode_attachment, self.settings, row)
+                    for row in image_rows
+                ]
         return messages
 
     async def run(self, sid, rid, assessment_guard=None):
