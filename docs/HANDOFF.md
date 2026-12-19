@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 234 — Keep artifact cleanup within local storage
-Issue: keep-artifact-cleanup-within-local-storage
+Phase: 235 — Protect manual session artifact cleanup
+Issue: protect-manual-session-artifact-cleanup
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Database uid() generates uuid4 hex strings. Verify legacy session formats and guard prune against redirected artifact roots and invalid session path components. Add temporary directory tests for outside data and normal expired artifact cleanup.
+Use remove_session_artifacts in DELETE session. Test ordinary deletion and a redirected root, preserving outside files and removing only the requested session.
 
-## Phase 234 backlog
+## Phase 235 backlog
 
-Retention still passes artifacts/sid to rmtree before deleting session rows. A redirected parent can point outside local storage.
-1. Skip unsafe artifact paths and preserve unrelated files.
-2. Verify normal cleanup, linked roots and invalid stored IDs with storage and receipt tests.
+Manual deletion duplicates the unchecked path removal in app.py.
+1. Reuse the guarded helper after existing busy checks.
+2. Run focused API and storage pytest cases.
+
+## Phase 234 results
+
+Confine retention artifact removal to generated IDs under a pinned directory. Available shallow history and create_session use lowercase UUID hex. Unknown formats skip file removal. pytest test_storage and test_receipt_recovery passed 12 cases.
 
 ## Phase 233 results
 

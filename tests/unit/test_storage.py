@@ -111,3 +111,30 @@ def test_retention_skips_redirected_attachment_folder(tmp_path):
     prune(settings, db)
     assert unrelated.read_bytes() == b'preserve'
     db.close()
+
+
+def test_retention_confines_artifact_cleanup(tmp_path):
+    settings = Settings(data_dir=tmp_path/'data', config_dir=tmp_path/'config')
+    settings.prepare()
+    db = Database(settings.data_dir/'blackbox.db')
+    root = settings.data_dir/'artifacts'
+    expired = db.create_session('fixture')['id']
+    (root/expired).mkdir()
+    other = settings.data_dir/'other'
+    other.mkdir()
+    malformed = db.create_session('fixture')['id']
+    db.execute('UPDATE sessions SET id=? WHERE id=?', ('../other', malformed))
+    db.execute('UPDATE sessions SET updated_at=0')
+    prune(settings, db)
+    assert other.is_dir()
+    assert not (root/expired).exists()
+
+    root.rename(tmp_path/'outside')
+    root.symlink_to(tmp_path/'outside', target_is_directory=True)
+    redirected = db.create_session('fixture')['id']
+    (tmp_path/'outside'/redirected).mkdir()
+    db.execute('UPDATE sessions SET updated_at=0')
+    prune(settings, db)
+    assert (tmp_path/'outside'/redirected).is_dir()
+    assert db.session(redirected) is None
+    db.close()
