@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 231 — Verify saved model choices
-Issue: verify-saved-model-choices
+Phase: 232 — Preserve referenced attachments during retention
+Issue: preserve-referenced-attachments-during-retention
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Intercept config PATCH after replacing or restoring an unlisted default. Verify one explicit write, retention draft, dialog closure and unchanged session model.
+Remove per-session path unlinks and rely on the existing orphan sweep after cascading session deletion. Test shared references, external paths and expired-only attachments in temporary storage.
 
-## Phase 231 backlog
+## Phase 232 backlog
 
-Settings sends the whole preference object. Draft coverage stops before the save boundary.
-1. Exercise both replacement and restoration through Save.
-2. Confirm exact submitted model, unrelated preference and session isolation.
+Saving preferences runs prune. It unlinks stored paths before checking surviving references, risking unrelated file loss.
+1. Limit cleanup to orphaned files in the attachment directory.
+2. Verify surviving references and unrelated files remain and expired-only files disappear. Run storage and receipt tests.
+
+## Phase 231 results
+
+Verify both restored and replacement defaults at save time. Build, 14 units and two save browser cases passed with one explicit write and the session model unchanged.
 
 ## Phase 230 results
 

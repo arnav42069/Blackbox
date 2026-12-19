@@ -127,3 +127,35 @@ test('an unlisted default stays selected until explicitly changed', async ({page
   await expect(model).toHaveValue('fixture:4b');
   expect(writes).toBe(0);
 });
+
+for (const restore of [false, true]) {
+  test('save an unlisted default after ' + (restore ? 'restoring' : 'replacing') + ' it', async ({page}) => {
+    const writes: unknown[] = [];
+    await page.route('**/api/config', async route => {
+      if (route.request().method() === 'PATCH') {
+        const json = route.request().postDataJSON();
+        writes.push(json);
+        return route.fulfill({json});
+      }
+      const response = await route.fetch();
+      await route.fulfill({json:{...await response.json(), model:'absent:4b'}});
+    });
+    await page.route('**/api/models', route =>
+      route.fulfill({json:[{name:'fixture:4b'}, {name:'alternate:4b'}]}));
+    await page.reload();
+    const session = page.getByLabel('Model', {exact:true});
+    await expect(session).toHaveValue('fixture:4b');
+    await page.getByRole('button', {name:'Settings', exact:true}).click();
+    const dialog = page.getByRole('dialog', {name:'Settings'});
+    await dialog.getByLabel('Retention days').fill('23');
+    await dialog.getByLabel('Default model').selectOption('alternate:4b');
+    if (restore) await dialog.getByRole('button', {name:'Restore saved default absent:4b'}).click();
+    expect(writes).toHaveLength(0);
+    await dialog.getByRole('button', {name:'Save settings'}).click();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([expect.objectContaining({
+      model:restore ? 'absent:4b' : 'alternate:4b', retention_days:23,
+    })]);
+    await expect(session).toHaveValue('fixture:4b');
+  });
+}
