@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 248 — Identify rejected images by position
-Issue: identify-rejected-images-by-position
+Phase: 249 — Explain partial image selection
+Issue: explain-partial-image-selection
 Consecutive failures: 0
 Lease owner: fbda742a-01c8-465e-a8f7-c87ae83611af
 Lease expires UTC: 2026-12-19T22:29:58Z
 
 ## Next prompt
 
-Report image position and count for invalid multipart entries, oversized images and normalization errors in multi-image messages. Keep single-file errors stable. Test a defective second image and zero persisted data.
+For multiple picker or drop files, show how many files were skipped and the position of the first failed validation. Distinguish an all-or-nothing mixed paste. Keep filenames private and valid preview order intact.
 
-## Phase 248 backlog
+## Phase 249 backlog
 
-The API returns a generic image error for up to four attachments. Users cannot tell which file to remove, especially with duplicate filenames.
-1. Include ordinal feedback without filenames or paths.
-2. Verify statuses, privacy, unchanged single-file response and no partial delivery.
+addFiles overwrites earlier warnings with the last failure and does not quantify omissions.
+1. Preserve the first reason and report skipped count in the incoming selection.
+2. Verify multiple failures, valid preview order, mixed paste atomicity and maximum count handling.
+
+## Phase 248 results
+
+Identify invalid multipart images by position without filenames. pytest test_api -k image_validation passed four cases including oversized, invalid, non-file and unchanged single-file errors.
 
 ## Phase 247 results
 

@@ -505,16 +505,17 @@ def create_app(settings: Settings | None = None, transport=None):
                     await ollama.vision_model(session(sid)['model'])
                 except OllamaError as e:
                     raise HTTPException(400, str(e))
-            for upload in uploads:
+            for position, upload in enumerate(uploads, 1):
+                prefix = f"Image {position} of {len(uploads)}. " if len(uploads) > 1 else ""
                 if not hasattr(upload, 'read'):
-                    raise HTTPException(400, "Images must be multipart file uploads")
+                    raise HTTPException(400, prefix + "Images must be multipart file uploads")
                 data = await upload.read(images.MAX_BYTES + 1)
                 if len(data) > images.MAX_BYTES:
-                    raise HTTPException(413, "Image exceeds 8 MiB")
+                    raise HTTPException(413, prefix + "Image exceeds 8 MiB")
                 try:
                     normalized.append(await asyncio.to_thread(images.normalize, data))
                 except ValueError as e:
-                    raise HTTPException(400, str(e))
+                    raise HTTPException(400, prefix + str(e))
         idle(sid)  # Recheck after all network and upload awaits to avoid concurrent sends.
         assessment_guard = None
         if assessment_id is not None:

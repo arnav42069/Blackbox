@@ -371,3 +371,30 @@ async def test_upload_directory_io_outcome(client, app, mock_ollama, png, monkey
         assert response.status_code == 200
         assert (await finish(app, sid))['status'] == 'completed'
         assert len(mock_ollama.vision_requests) == 1
+
+
+@pytest.mark.parametrize('failure', ['invalid', 'oversized', 'field', 'single'])
+async def test_image_validation_identifies_position(client, app, mock_ollama, png, failure):
+    from blackbox.storage.images import MAX_BYTES
+
+    sid = await new(client)
+    name = 'sensitive-name.png'
+    bad = (name, b'bad image', 'image/png')
+    status, reason = 400, 'Invalid or unsafe image contents'
+    if failure == 'oversized':
+        bad = (name, b'x' * (MAX_BYTES + 1), 'image/png')
+        status, reason = 413, 'Image exceeds 8 MiB'
+    elif failure == 'field':
+        bad = (None, 'not a file')
+        reason = 'Images must be multipart file uploads'
+    parts = [('images', bad)]
+    if failure != 'single':
+        parts.insert(0, ('images', (name, png, 'image/png')))
+        reason = 'Image 2 of 2. ' + reason
+    response = await client.post(f'/api/sessions/{sid}/messages', files=parts)
+    assert response.status_code == status
+    assert response.json()['error']['message'] == reason
+    assert name not in response.text
+    assert not app.state.db.messages(sid)
+    assert not list((app.state.settings.data_dir/'attachments').iterdir())
+    assert not mock_ollama.vision_requests
