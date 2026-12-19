@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 226 — Show only valid context counts
-Issue: show-only-valid-context-counts
+Phase: 227 — Explain saved probe context
+Issue: explain-saved-probe-context
 Consecutive failures: 0
 Lease owner: c1939d9c-e895-45e0-8de4-d5a726922d67
 Lease expires UTC: 2026-12-19T22:11:22Z
 
 ## Next prompt
 
-Filter nonpositive context counts in Settings modelMetadata and test catalog and probe output.
+When Settings context differs from saved prefs, describe the saved token count beside the probe and include it in its accessible description. Test reverting and probing without saving.
 
-## Phase 226 backlog
+## Phase 227 backlog
 
-Safe integer checks currently accept negative limits. Users should see trustworthy context counts.
-1. Filter invalid fields independently.
-2. Verify valid sibling counts remain visible in both views and run build and units.
+The backend uses self.settings.prefs.num_ctx even with a draft open. Users need to know which value applies.
+1. Show saved context when editing.
+2. Verify reverting removes the hint and probing preserves the draft without writes.
+
+## Phase 226 results
+
+Hide nonpositive context metadata independently. Build, 14 units and the catalog and probe browser case passed.
 
 ## Phase 225 results
 

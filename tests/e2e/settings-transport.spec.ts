@@ -41,7 +41,7 @@ test('probe follows a changed Settings model and distinguishes declared and requ
     const response=await route.fetch();
     const models=await response.json();
     await route.fulfill({json:[...models,{name:'alternate:4b',completion_advertised:true,completion_only_advertised:true,
-      thinking:false,context_max_advertised:32768}]});
+      thinking:false,context_max_advertised:32768,context_requested:0,context_effective:-1}]});
   });
   await page.reload();
   await page.getByRole('button',{name:'Settings',exact:true}).click();
@@ -51,14 +51,18 @@ test('probe follows a changed Settings model and distinguishes declared and requ
   await dialog.getByLabel('Default model').selectOption('alternate:4b');
   await expect(probeButton).toHaveAccessibleDescription('Probe model alternate:4b');
   await expect(dialog.getByLabel('Model metadata')).toContainText('Model-declared context limit 32768 tokens');
+  await expect(dialog.getByLabel("Model metadata")).not.toContainText("0 tokens");
+  await expect(dialog.getByLabel("Model metadata")).not.toContainText("-1 tokens");
   let sent=0;
   await page.route('**/api/models/*/probe', async route=>{
     expect(decodeURIComponent(new URL(route.request().url()).pathname)).toBe('/api/models/alternate:4b/probe');
     sent++;
-    await route.fulfill({json:{tools:false,vision:false,structured:true,context_requested:8192}});
+    await route.fulfill({json:{tools:false,vision:false,structured:true,context_requested:8192,context_max_advertised:-2,context_effective:4096}});
   });
   await dialog.getByRole('button',{name:'Probe capabilities'}).click();
   await expect(dialog.getByLabel('Model metadata')).toContainText('Requested context 8192 tokens');
+  await expect(dialog.getByLabel("Model metadata")).toContainText("Effective request context 4096 tokens");
+  await expect(dialog.getByLabel("Model metadata")).not.toContainText("-2 tokens");
   expect(sent).toBe(1);
 });
 

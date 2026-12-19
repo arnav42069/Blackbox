@@ -82,9 +82,9 @@ function modelMetadata(model: any) {
   if (typeof model.completion_advertised === 'boolean') fields.push(`Completion advertised ${model.completion_advertised ? 'yes' : 'no'}`);
   if (typeof model.completion_only_advertised === 'boolean') fields.push(`Completion-only metadata ${model.completion_only_advertised ? 'yes' : 'no'}`);
   if (typeof model.thinking === 'boolean') fields.push(`Thinking advertised ${model.thinking ? 'yes' : 'no'}`);
-  if (Number.isSafeInteger(model.context_max_advertised)) fields.push(`Model-declared context limit ${model.context_max_advertised} tokens`);
-  if (Number.isSafeInteger(model.context_requested)) fields.push(`Requested context ${model.context_requested} tokens`);
-  if (Number.isSafeInteger(model.context_effective)) fields.push(`Effective request context ${model.context_effective} tokens`);
+  if (Number.isSafeInteger(model.context_max_advertised) && model.context_max_advertised > 0) fields.push(`Model-declared context limit ${model.context_max_advertised} tokens`);
+  if (Number.isSafeInteger(model.context_requested) && model.context_requested > 0) fields.push(`Requested context ${model.context_requested} tokens`);
+  if (Number.isSafeInteger(model.context_effective) && model.context_effective > 0) fields.push(`Effective request context ${model.context_effective} tokens`);
   return fields;
 }
 
