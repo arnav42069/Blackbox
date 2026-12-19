@@ -233,3 +233,25 @@ async def test_delete_session_attachment_scope(client, app, tmp_path, redirected
     assert owned.exists() == redirected
     for path in (shared, unrelated, orphan):
         assert path.read_bytes() == b'image'
+
+
+@pytest.mark.parametrize('change', ['missing', 'other session', 'redirected', 'truncated', 'missing row'])
+async def test_current_image_unavailable(client, app, png, tmp_path, change):
+    from blackbox.storage import images
+
+    sid = await new(client)
+    db = app.state.db
+    owner = await new(client) if change == 'other session' else sid
+    aid, path = images.store(app.state.settings, db, owner, images.normalize(png))
+    db.message(sid, 'user', 'Current image', attachments=[aid])
+    if change == 'missing':
+        path.unlink()
+    elif change == 'missing row':
+        db.execute('DELETE FROM attachments WHERE id=?', (aid,))
+    elif change == 'redirected':
+        path.rename(tmp_path/'other.png')
+        path.symlink_to(tmp_path/'other.png')
+    elif change == 'truncated':
+        path.write_bytes(b'broken')
+    with pytest.raises(images.AttachmentUnavailable, match='Attach it again'):
+        await app.state.agent.history(sid)

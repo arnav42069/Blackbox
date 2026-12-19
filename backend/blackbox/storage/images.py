@@ -1,4 +1,7 @@
 import io
+import os
+import re
+import stat
 import warnings
 from pathlib import Path
 
@@ -46,3 +49,42 @@ def store(settings, db, sid, normalized):
         path.unlink(missing_ok=True)
         raise
     return aid, path
+
+
+class AttachmentUnavailable(ValueError):
+    def __init__(self):
+        super().__init__('Image unavailable or changed. Attach it again in a new message.')
+
+
+def read_attachment(settings, row):
+    """Read a single normalized image without following redirected paths."""
+    if not row or not isinstance(row['id'], str) or not re.fullmatch(r'[0-9a-f]{32}', row['id']):
+        raise AttachmentUnavailable()
+    extension = {'image/png': '.png', 'image/jpeg': '.jpg'}.get(row['mime'])
+    size = row['size_bytes']
+    # A normalized 1600x1600 RGBA PNG can exceed the compressed upload limit.
+    if not extension or not isinstance(size, int) or not 0 < size <= 12 * 1024 * 1024:
+        raise AttachmentUnavailable()
+    folder = settings.data_dir/'attachments'
+    name = row['id'] + extension
+    if row['path'] != str(folder/name):
+        raise AttachmentUnavailable()
+    try:
+        root = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root)
+        finally:
+            os.close(root)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size != size:
+                raise AttachmentUnavailable()
+            with open(fd, 'rb', closefd=False) as stream:
+                data = stream.read(size + 1)
+        finally:
+            os.close(fd)
+    except OSError:
+        raise AttachmentUnavailable() from None
+    if len(data) != size:
+        raise AttachmentUnavailable()
+    return data

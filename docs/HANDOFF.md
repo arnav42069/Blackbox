@@ -1,21 +1,25 @@
 # BlackBox continuous development
 
 State: active
-Phase: 239 — Validate current turn attachment reads
-Issue: validate-current-turn-attachment-reads
+Phase: 240 — Align attachment previews with session reads
+Issue: align-attachment-previews-with-session-reads
 Consecutive failures: 0
 Lease owner: 0b4ca870-0fe4-42dc-845a-a5557350fc3f
 Lease expires UTC: 2026-12-19T22:20:24Z
 
 ## Next prompt
 
-Read current turn images using generated names relative to a pinned attachments folder. Require regular files, stored MIME and byte count, reject missing rows without sending incomplete prompts and test historical images remain lazy.
+Reuse read_attachment for session image previews in a worker thread. Return a generic 404 when unavailable. Verify normal PNG and JPEG previews plus redirected, truncated and cross-session errors.
 
-## Phase 239 backlog
+## Phase 240 backlog
 
-History reads paths directly and silently skips missing current image records. Users need reliable feedback when image input cannot be recovered.
-1. Implement a bounded local reader and use it for current images only.
-2. Exercise valid, missing, redirected and truncated images and cross-session IDs with pytest.
+Preview currently checks a path then reopens it via FileResponse. It can display a file that the message reader would reject.
+1. Reuse the bounded reader without blocking the event loop.
+2. Assert status, media type and bytes and no local paths in errors.
+
+## Phase 239 results
+
+Reject missing or mismatched current image references before model delivery. pytest storage, receipt recovery, API and image suites passed 45 cases including historical lazy loading.
 
 ## Phase 238 results
 
